@@ -21,7 +21,8 @@ export function story(g: Game) {
     [[plunk, 'I asked for no salt. I like to cry my own.', 'smile'], [iris, 'He\u2019s joking. He can\u2019t cry. We checked.', 'smirk']],
     [[iris, 'There are four fries left. We\u2019re not talking about it.', 'flat'], [plunk, 'I\u2019m thinking about it, though. Loudly.', 'grin']],
     [[plunk, 'Do you think that planet knows it\u2019s wearing a ring?', 'oh'], [iris, 'Nobody\u2019s told it. It seems happy.', 'smile']],
-    [[iris, 'I blinked earlier. Missed an entire shuttle.', 'flat'], [plunk, 'It was a good one, too. It had a door.', 'laugh']],
+    [[iris, 'I blinked earlier. Missed the entire Saturday Club.', 'flat'], [plunk, 'They\u2019ll be back. It\u2019s a roundabout.', 'laugh']],
+    [[plunk, 'That\u2019s the third bath this week.', 'smirk'], [iris, 'Same bath.', 'flat'], [plunk, 'Same bath?', 'oh'], [iris, 'He won\u2019t get out.', 'flat']],
     [[plunk, 'My mum says if I sit here any longer I\u2019ll count as furniture.', 'grin'], [iris, 'She\u2019s already had you valued.', 'smirk']],
   ])
   let met = false
@@ -55,7 +56,7 @@ export function story(g: Game) {
   g.spot({ id: 'gerald', kind: 'use', verb: 'Pat Gerald', r: 1.5, at: () => gerald.head().add(V(0, 0.35, 0)), act: async () => { gerald.pet = 3; g.player.play('reach', 1.6); sound.blip(75, 'sawtooth', gerald.pos); g.bark(gerald, choose(['BLORF!', 'blorf blorf blorf', 'hrrrnnk \u2665', '*all ten feet*']), 2.4); g.face(gerald.pos); await g.wait(0.9) } })
   const pi = bag<Line[]>([
     [[pip, 'I can go as far as the big lamp. That\u2019s the rule.', 'smile'], [pip, 'They\u2019re ALL big lamps. Don\u2019t tell my mum.', 'grin']],
-    [[pip, 'I did a ticket for the shuttle. It didn\u2019t even read it.', 'frown']],
+    [[pip, 'I did a ticket for the bus. They made it into a plane.', 'frown'], [pip, 'It flew really well.', 'smile']],
     [[pip, 'This flag means I\u2019m important. Bigger flag, more important. That\u2019s science.', 'laugh']],
     [[pip, 'I\u2019ve been round nine hundred times. I started today.', 'grin']],
   ])
@@ -63,10 +64,11 @@ export function story(g: Game) {
   const fe = bag<Line[]>([
     [[fenn, 'Three pencils, two spare pencils, and one pencil for emergencies.', 'smile'], [fenn, 'I hope I never have to use it.', 'flat']],
     [[fenn, 'If it comes early, I\u2019m ready. If it comes late, I\u2019m right.', 'smirk']],
-    [[fenn, 'I did wave at the last one. The driver waved back, in a \u201Cplease go home\u201D sort of way.', 'smile']],
+    [[fenn, 'I wave at the Saturday Club every time. One of them always sticks their tongue out. We\u2019ve got a rapport.', 'smile']],
+    [[fenn, 'That isn\u2019t my bus. My bus has fewer planes coming out of it.', 'smirk']],
     [[fenn, 'It smells of damp under here. That\u2019s me. I find it calming.', 'smile']],
   ])
-  g.person(fenn, 2.1, async () => { if (fenn.talkCount === 1) { await say(fenn, 'The school shuttle\u2019s at eight on Monday. I like to be early.', 'smile'); const k = await ask(fenn, 'Are you early too?', ['It\u2019s Saturday, Fennimore.', 'I\u2019m the most early.'], 'oh'); return k ? run([[fenn, 'You can\u2019t be. I brought a cushion.', 'smirk']]) : run([[fenn, 'Is it?', 'oh'], [fenn, 'Then I\u2019m doing extremely well.', 'laugh']]) } await run(fe()) })
+  g.person(fenn, 2.1, async () => { if (fenn.talkCount === 1) { await say(fenn, 'My bus is at eight on Monday. That one\u2019s only the Saturday Club. They\u2019re on an outing.', 'smile'); const k = await ask(fenn, 'Are you early too?', ['It\u2019s Saturday, Fennimore.', 'I\u2019m the most early.'], 'oh'); return k ? run([[fenn, 'You can\u2019t be. I brought a cushion.', 'smirk']]) : run([[fenn, 'Is it?', 'oh'], [fenn, 'Then I\u2019m doing extremely well.', 'laugh']]) } await run(fe()) })
   g.spot({ id: 'oort', kind: 'talk', verb: 'Mrs. Oort', r: 6.4, tall: true, at: () => oort.head().add(V(0, 0.45, 0)), act: () => g.converse(oort, async () => {
     const n = oort.talkCount; if (n === 1) return run([[oort, 'I wasn\u2019t watching. I happened to be facing you for twenty minutes.', 'smirk'], [oort, 'You\u2019ve grown. Sideways, mostly. It\u2019s the head.', 'grin']])
     if (q.met && !q.done && !flags.oh) { flags.oh = true; return run([[oort, 'Dough? Three lumps. One sad, one loud, one after my television.', 'smirk'], [oort, 'Not that I noticed.', 'flat']]) }
@@ -140,4 +142,7 @@ export function story(g: Game) {
   const seat = (id: string, n: string, side: number, verb: string, h: number, fwd = 0.02, view?: { yaw: number; pitch: number }) => g.spot({ id, kind: 'sit', verb, r: 1.7, at: () => { const y = town.yaw(n); return town.at(n).add(V(Math.cos(y) * side, 0.75, -Math.sin(y) * side)) }, act: () => { const y = town.yaw(n), p = town.at(n).add(V(Math.cos(y) * side, 0, -Math.sin(y) * side)).addScaledVector(town.facing(n), fwd); g.sit(p, y, h, view) } })
   seat('bench2', 'bench2', 0.45, 'Sit down', 0.5); seat('deckbench', 'deckbench', 0.55, 'Sit and look', 0.5, 0.02, { yaw: town.yaw('deckbench') + Math.PI, pitch: rad(2) }); seat('couch', 'couch', -0.42, 'Sink into the couch', 0.5, 0.04)
   g.spot({ id: 'telescope', kind: 'look', verb: 'Telescope', r: 1.5, at: () => up('telescope', 1.75), act: () => g.lookThrough() })
+  // ---------------------------------------------------------------- the help
+  const { crumb, sprout } = g.robots, cr = bag<Line[]>([[[crumb, 'I have swept this square four thousand times. It gets a little sadder each time. So do I.', 'smile']], [[crumb, 'You have shoes. Shoes are how it starts.', 'smile']], [[crumb, 'There is a pizza place. Outside it there is a me. This is not a coincidence.', 'smile']]]), sp = bag<Line[]>([[[sprout, 'I talk to them. They don\u2019t answer. It\u2019s the best conversation I get.', 'smile']], [[sprout, 'That stripy one plays a note at night. Just the one. It\u2019s practising.', 'smile']], [[sprout, 'The leaf on my hat? No idea. It arrived. I\u2019m not going to be rude about it.', 'smile']]])
+  g.person(crumb, 1.7, async () => { sound.beep(crumb.pos); crumb.a.happy = 1.2; await run(cr()) }); g.person(sprout, 1.7, async () => { sound.beep(sprout.pos); sprout.a.happy = 1.2; await run(sp()) })
 }

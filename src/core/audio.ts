@@ -38,6 +38,11 @@ export class Sound {
   boing(p?: THREE.Vector3) { this.tone(150, 420, 0.22, 'sine', 0.2, p); this.tone(420, 240, 0.15, 'sine', 0.12, p, 0.2) }
   squelch(p?: THREE.Vector3) { this.puff(700, 4, 0.16, 1.2, p); this.tone(260, 90, 0.16, 'triangle', 0.13, p) }
   bounce(p: THREE.Vector3) { this.tone(190, 80, 0.12, 'triangle', 0.22, p) }
+  /** a busload of nobody's language, through a window */
+  chat(pitch: number, wave: OscillatorType, p: THREE.Vector3) { const f = pitch * rnd(0.85, 1.35); this.tone(f, f * rnd(0.8, 1.25), rnd(0.05, 0.11), wave === 'sine' ? 'triangle' : wave, wave === 'sawtooth' || wave === 'square' ? 0.035 : 0.08, p) }
+  beep(p: THREE.Vector3) { [880, 1175, 1568].forEach((f, i) => this.tone(f, f, 0.07, 'square', 0.045, p, i * 0.08)) }
+  /** a parcel arriving by tube */
+  thoomp(p: THREE.Vector3) { this.puff(340, 1.6, 0.26, 1.3, p); this.tone(210, 74, 0.20, 'sine', 0.20, p); this.tone(1180, 1170, 0.18, 'sine', 0.035, p, 0.16) }
   arcade(p: THREE.Vector3) { [880, 660, 990, 440, 1320, 220].forEach((f, i) => this.tone(f, f * 1.2, 0.07, 'square', 0.05, p, i * 0.07)) }
   /** listener, jukebox distance, shuttle and hatch loops */
   update(pos: THREE.Vector3, right: THREE.Vector3, juke: THREE.Vector3, inside: boolean, open: number, shuttle: { p: THREE.Vector3; v: number }, hatch: THREE.Vector3, awake: boolean, dt: number) {

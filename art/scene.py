@@ -14,14 +14,14 @@ def r3(a): return [round(float(x), 3) for x in a]
 def g3(p): return r3((p[0], p[2], -p[1]))          # to three.js axes
 
 class World:
-    def __init__(s): s.static = Model(); s.dyn = {}; s.win = Model(); s.nwin = 0; s.cols = []; s.lamps = []; s.anch = {}; s.rng = random.Random(4); s.glow = []; s.doors = []
+    def __init__(s): s.static = Model(); s.dyn = {}; s.win = Model(); s.nwin = 0; s.bubble = []; s.cols = []; s.lamps = []; s.anch = {}; s.rng = random.Random(4); s.glow = []; s.doors = []
     def add(s, F, *q): s.static.add(*q, xf=F); return s
-    def line(s, F, pts, w=1., closed=False): s.static.line(F(np.asarray(pts, float)), w, closed)
+    def line(s, F, pts, w=1., closed=False, sway=None): s.static.line(F(np.asarray(pts, float)), w, closed, sway)
     def node(s, name, F, *q, pivot=(0, 0, 0)):
         """a movable object; geometry stays in its local frame, the node carries position and yaw"""
         m = s.dyn.setdefault(name, [Model(), None, 0]); m[0].add(*[x.copy().move(*(-V(*pivot))) for x in flat(q)]); m[1] = F.pt(*pivot); m[2] = F.dir(); return m
-    def window(s, F, *q, off=False, extra=()):
-        i = s.nwin; s.nwin += 1
+    def window(s, F, *q, off=False, extra=(), same=None):
+        i = s.nwin if same is None else same; s.nwin += same is None
         for x in flat(q): x = x.copy(); x.glow = 1; x.win = i; s.win.add(x, xf=F)
         for x in extra: x = x.copy(); x.glow = 1; x.win = i; s.win.add(x, xf=F)
         return i

@@ -36,6 +36,10 @@ PAL = dict(
     nino='#d4583f', ninobelly='#ea8a62', chef='#f0e8e8', apron='#ece2dc', dough='#f0dcb4', doughdk='#d8bd8c', moustache='#3a2830',
     oort='#9ab07a', oortdk='#7f9462', curler='#e07aa8', robe='#c87fb0', rumi='#6a8fd6',
     mouthdk='#5a1a26', tongue='#e0606a', tooth='#fbf4ec',
+    # atomic-age garden and gadgets
+    bushlt='#8a9c4c', bushlo='#4f6138', fern='#4a8a7c', fernlt='#74b39a', ferndk='#376a66', plum='#7d5f9c', plumlt='#a484bf', moss='#5e7a45', mosslt='#8fa552',
+    coral='#df6b58', corallt='#ee9175', coraldk='#b34e48', mint='#8fc4a8', mintdk='#639a88', aqua='#5fa9ae', aqualt='#8fcac6', aquadk='#427f8a', mustard='#dba63c', mustarddk='#b5822c', salmon='#e8a08a', bone='#e9dcc8', bonedk='#c4b29c',
+    chrome='#b9b6cc', chromedk='#7f7b98', chromelt='#dedbe8', neonpink='#ff7fb0', neonteal='#7ff0dc', neonamber='#ffc64d', bulbon='#fff0b0', screenblue='#8fb8f0', foam='#f4eef6', tubcol='#efe3dc', grape='#8a5fc0', lime='#a8cc4a', limedk='#86a838', peach='#f2b28a', sky='#6aa2dc', skydk='#4b7cb8', rust='#b8603c',
     farhull='#4b4964', farhull2='#5b5674', farlit='#ffc83c',
 )
 NAMES = list(PAL)

@@ -1,4 +1,5 @@
 """Street furniture, plants, vehicles, the dome and the distant station."""
+from flora import *
 from arch import *
 from kit import _quads as _q
 from shapely.geometry import Polygon, Point, LineString, box as sbox
@@ -23,42 +24,6 @@ def trash(W, F):
     b = stack(.82, .72, .13, [(-.03, 0), (0, .06), (.0, .98), (-.02, 1.05)], 'trash', seg=2, smooth=20); t = stack(.90, .80, .15, [(0, 1.03), (.02, 1.10), (.0, 1.20), (-.08, 1.28)], 'trashdk', seg=2, smooth=20)
     W.add(F, cut(b, box(.50, .5, .16, 'ink').move(0, -.4, .82)), t); W.add(F, front(star2p(.10)+V(0, .50), -.375, -.36, 'gold', line=.6, hull=.5)); W.cbox(F, 0, 0, .86, .76, 0, 1.26)
 def star2p(r, r2=.45, n=5, ph=90): a = np.radians(ph+np.arange(2*n)*180/n); k = np.where(np.arange(2*n) % 2, r*r2, r); return np.stack([np.cos(a)*k, np.sin(a)*k], 1)
-def bush(W, F, s=1., seed=0, c='bush', n=3):
-    """chunky faceted shrub: a few chopped blobs"""
-    r = random.Random(seed); W_ = []
-    for i in range(n):
-        a = r.random()*TAU; d = (0 if i == 0 else .62)*s; R = (.72 if i == 0 else .42+.18*r.random())*s; m = 7; ph = r.random()*TAU; j = lambda: 1+(r.random()-.5)*.22
-        rows = [ring(circ(R*k, m, ph)*np.array([[j()] for _ in range(m)]), z*R*1.05) for k, z in ((.86, -.05), (1.06, .42), (.86, 1.02), (.40, 1.36))]; W_.append(loft(rows, c, smooth=10, ink=26, line=.75).move(d*math.cos(a), d*math.sin(a), 0))
-    for q in W_: q.paint('bushdk', q.cen()[:, 2] < .16*s) if False else None; W.add(F, q)
-    W.ccyl(F, 0, 0, .62*s, 0, .9*s)
-def hedge(W, F, L, h=.95, w=.75, seed=1, col=True):
-    r = random.Random(seed); n = max(2, int(L/.95)); xs = np.linspace(-L/2, L/2, n+1); R = []
-    for i, x in enumerate(xs): k = 1+(r.random()-.5)*.16; e = .80 if i in (0, n) else 1; R.append(np.array([(x, -w/2*k*e, -.05), (x, -w/2*k*1.1*e, h*.45), (x, -w*.30*k*e, h*k*e), (x, w*.30*k*e, h*k*e), (x, w/2*k*1.1*e, h*.45), (x, w/2*k*e, -.05)]))
-    W.add(F, fix_out(loft(R, 'bush', smooth=10, ink=26, line=.7))); col and W.cbox(F, 0, 0, L, w, 0, h)
-def grow(s, z0, h, k=.35): s.sway = lambda q: np.clip((q[:, 2]-z0)/h, 0, 1)**1.6*k; return s
-def curl_plant(W, F, s=1., c='stalk', tip='petal2', seed=0):
-    """fiddlehead stalk ending in a spiral"""
-    z0 = F.pt(0, 0, 0)[2]; a = np.linspace(0, TAU*1.35, 18); q = [(0, 0, 0), (.05, 0, .35), (.02, 0, .75), (-.06, 0, 1.05)]; r = .26*(1-a/(TAU*1.6)); sp = np.stack([-.06+.0-(.26-r*np.cos(a)), 0*a, 1.05+r*np.sin(a)], 1); p = np.concatenate([crom(q, 4)[:-1], sp])*s; rs = np.linspace(.075, .028, len(p))*s
-    W.add(F, grow(tube(p, .05*s, c, 6, rs=rs, smooth=60, ink=180), z0, 1.3*s, .5), grow(ball(.085*s, tip, 8, 6).move(*p[-1]), z0, 1.3*s, .5))
-def bulb_plant(W, F, s=1., c='leafblue', tip='petal', n=5, seed=0):
-    z0 = F.pt(0, 0, 0)[2]; r = random.Random(seed)
-    for i in range(n):
-        a = i/n*TAU+r.random(); h = (.5+.45*r.random())*s; e = V(math.cos(a)*.34*s, math.sin(a)*.34*s, h); W.add(F, grow(tube(bez([(0, 0, 0), (e[0]*.2, e[1]*.2, h*.8), e], 6), .03*s, c, 5, smooth=60, ink=180), z0, h, .5), grow(lathe([(.02, -.09), (.10, -.02), (.115, .05), (.05, .16), (.0, .18)], tip, 7, smooth=40, ink=180).scale(s).move(*e), z0, h, .5))
-def leafy(W, F, s=1., c='leaf', n=6, seed=0):
-    z0 = F.pt(0, 0, 0)[2]; r = random.Random(seed)
-    for i in range(n):
-        a = i/n*TAU+r.random()*.5; h = (.55+.35*r.random())*s; w = .13*s; p = bez([(0, 0, 0), (.10*s, 0, h*.9), (.42*s, 0, h*.72)], 6); k = np.array([.5, .9, 1.1, 1, .7, .08])*w; A = np.stack([p+V(0, 1, 0)*k[:, None], p-V(0, 1, 0)*k[:, None]], 1); m = p-V(0, 0, .02*s)
-        T = np.concatenate([_q([A[:, 0], m])[:0]]) if False else np.concatenate([np.stack([A[:-1, 0], m[:-1], m[1:]], 1), np.stack([A[:-1, 0], m[1:], A[1:, 0]], 1), np.stack([m[:-1], A[:-1, 1], A[1:, 1]], 1), np.stack([m[:-1], A[1:, 1], m[1:]], 1)]); q = Soup(np.concatenate([T, T[:, ::-1]-V(0, 0, .012)]), c, smooth=30, ink=60, line=.6).rot('z', math.degrees(a)); W.add(F, grow(q, z0, h, .4))
-def mushroom(W, F, s=1., c='petal3', dots='white'):
-    z0 = F.pt(0, 0, 0)[2]; W.add(F, lathe([(.11, 0), (.07, .2), (.08, .5)], 'offwhite', 8, smooth=50).scale(s), lathe([(.10, .44), (.36, .40), (.40, .47), (.32, .66), (.14, .78), (.0, .80)], c, 10, smooth=30, ink=50).scale(s)); r = random.Random(5)
-    for i in range(5): a = i*TAU/5+.4; W.add(F, ball(.05*s, dots, 6, 4, sq=(1, 1, .5), hull=.4).move(.27*s*math.cos(a), .27*s*math.sin(a), .64*s))
-def tree(W, F, s=1., c='leafblue', c2='leaf', seed=0):
-    """umbrella tree: twisting trunk, stacked pads"""
-    z0 = F.pt(0, 0, 0)[2]; p = crom([(0, 0, -.1), (.12, .05, .8), (-.12, -.05, 1.7), (.18, .08, 2.6), (.05, 0, 3.3)], 5)*s; W.add(F, tube(p, .16*s, 'stalk', 8, rs=np.linspace(.24, .10, len(p))*s, smooth=50, ink=180), *[tube(bez([(0, 0, .5), (.25*math.cos(a), .25*math.sin(a), .15), (.55*math.cos(a), .55*math.sin(a), -.05)], 5)*s, .07*s, 'stalk', 6, ink=180) for a in (0.3, 2.2, 4.3)])
-    for x, y, z, r, k in ((.05, 0, 3.15, 1.35, c), (-.75, .35, 2.45, .82, c2), (.95, -.25, 2.25, .72, c)):
-        q = lathe([(r*.35, -.06), (r*.92, -.02), (r, .12), (r*.80, .40), (r*.42, .60), (0, .66)], k, 9, ph=r, smooth=14, ink=26, line=.8).scale(s).move(x*s, y*s, z*s); W.add(F, grow(q, z0+1*s, 3*s, .32)); W.add(F, tube(bez([(.0, 0, z-.9), (x*.5, y*.5, z-.5), (x, y, z)], 5)*s, .06*s, 'stalk', 6, ink=180))
-    W.ccyl(F, 0, 0, .30*s, 0, 4)
-def pot(W, F, c='petal2', plant=curl_plant, s=.6, **k): W.add(F, lathe([(.17, 0), (.22, .22), (.26, .24), (.26, .32)], c, 9, smooth=30), cyl(.22, .02, 'soil', 9).move(0, 0, .30)); plant(W, F.sub(z=.3), s, **k); W.ccyl(F, 0, 0, .24, 0, .34)
 def mailbox(W, F, kind, num):
     post = lambda h, c='metaldk': cyl(.05, h, c, 6)
     if kind == 'saucer': W.add(F, post(1.0), lathe([(.08, 0), (.34, .10), (.36, .16), (.18, .26), (0, .28)], 'doorteal', 12, smooth=25).move(0, 0, .98), lathe([(.16, 0), (.12, .10), (0, .15)], 'glassblue', 10, smooth=30).move(0, 0, 1.22), box(.2, .03, .04, 'black').move(0, -.33, 1.10))
@@ -78,22 +43,6 @@ def scooter(c='scoot', ck='scootdk'):
     """step-through scooter; nose towards -y, ground at z=0"""
     wheel = lambda y: [torus(.15, .062, 'rubber', 14, 6).rot('y', 90).move(0, y, .21), cyl(.11, .07, 'metal', 10).rot('y', 90).move(-.035, y, .21), cyl(.05, .09, 'gold', 8).rot('y', 90).move(-.045, y, .21)]; pr = lambda p, w, col, **k: bevel(fix_out(loft([np.column_stack([np.full(len(p), x), np.array(p)]) for x in (-w/2, w/2)], col, **k)), .02)
     return [wheel(-.52), wheel(.48), pr([(-.34, .20), (.12, .20), (.12, .29), (-.30, .29)], .36, ck), pr([(-.36, .24), (-.28, .24), (-.40, .86), (-.50, .82)], .34, c), tube([(0, -.52, .22), (0, -.47, .55), (0, -.40, .98)], .045, 'metaldk', 7), pr([(-.68, .38), (-.38, .42), (-.40, .52), (-.62, .50)], .17, c), bevel(box(.30, .17, .16, c), .035).move(0, -.42, .93), box(.70, .05, .05, ck).move(0, -.36, 1.03), *[cyl(.034, .15, 'black', 7).rot('y', 90).move(x-.075, -.36, 1.055) for x in (-.36, .36)], cyl(.055, .04, 'lampglow', 10, glow=0).rot('x', 90).move(0, -.50, 1.01), pr([(.08, .22), (.62, .30), (.70, .48), (.56, .60), (.14, .58), (.06, .34)], .34, c), pr([(.10, .60), (.56, .62), (.66, .69), (.60, .75), (.14, .72)], .30, 'black'), box(.14, .06, .08, 'doorred').move(0, .69, .45), cyl(.035, .3, 'metal', 6).rot('x', -80).move(.16, .45, .24)]
-def shuttle():
-    """yellow school shuttle; nose towards -y. 2.15 wide, 5.6 long"""
-    w, L = 2.12, 5.6; z = .42; b = [loft([ring(rrect(w*.97, L*.985, .32, 3), z), ring(rrect(w, L, .36, 3), z+.12), ring(rrect(w, L, .36, 3), z+1.22)], 'bus', smooth=24), loft([ring(rrect(w, L, .36, 3), z+1.22), ring(rrect(w*.94, L*.965, .36, 3), z+2.0), ring(rrect(w*.86, L*.92, .34, 3), z+2.24), ring(rrect(w*.62, L*.80, .30, 3), z+2.34)], 'bus', smooth=24)]
-    def slab(z0, t, c, g=.02): return loft([ring(rrect(w+g, L+g, .36, 3), z0), ring(rrect(w+g, L+g, .36, 3), z0+t)], c, smooth=24)
-    b += [slab(z+.50, .07, 'black'), slab(z+.86, .07, 'black'), slab(z+.02, .16, 'busdk', .05)]
-    lean = lambda y0: (w/2-.004-(y0-1.22)*.0)
-    for sx in (-1, 1):
-        for i in range(5):
-            y = -1.75+i*.86; o = np.array([(y-.34, z+1.34), (y+.34, z+1.34), (y+.34, z+1.88), (y-.34, z+1.88)]); xs = lambda zz: sx*(w/2-(zz-z-1.22)*(w*.03/.78)+.012); T = np.array([(xs(a[1]), a[0], a[1]) for a in o]); q = Soup(np.array([[T[0], T[1], T[2]], [T[0], T[2], T[3]]]), 'buswin', ink=60, line=1); b.append(q if sx > 0 else q.flip())
-        b += [bevel(box(.10, .22, .32, 'black'), .02).move(sx*(w/2+.12), -L/2+.42, z+1.35), box(.2, .04, .04, 'black').move(sx*(w/2+.02), -L/2+.42, z+1.5)]
-    fr = [front(octo(1.72, .74, .12), -L/2-.0, -L/2+.1, 'buswin', smooth=20).rot('x', -5).move(0, .05, z+1.22), *[front(circ(.15, 10), -L/2-.05, -L/2+.1, 'lampglow').move(x, 0, z+.32) for x in (-.72, .72)], box(1.0, .06, .26, 'black').move(0, -L/2-.01, z+.18), box(1.1, .1, .2, 'red').move(0, -L/2+.12, z+2.02)]
-    re = [front(octo(.62, 1.62, .1), 0, .06, 'busdk').rot('z', 180).move(0, L/2+.03, z+.22), front(rectp(.44, .52), 0, .03, 'buswin').rot('z', 180).move(0, L/2+.06, z+1.22), *[front(rectp(.42, .42), 0, .05, 'buswin').rot('z', 180).move(x, L/2-.0, z+1.32) for x in (-.62, .62)], *[front(circ(.12, 10), 0, .06, 'doorred').rot('z', 180).move(x, L/2+.03, z+.72) for x in (-.74, .74)], box(.56, .1, .16, 'red').move(0, L/2-.12, z+2.02), box(1.9, .1, .14, 'black').move(0, L/2+.02, z+.04)]
-    wh = []
-    for sx in (-1, 1):
-        for y in (-1.75, 1.7): wh += [cyl(.40, .28, 'rubber', 14, bev=.04).rot('y', 90).move(sx*(w/2-.12)-.14, y, .40), cyl(.20, .30, 'metal', 10).rot('y', 90).move(sx*(w/2-.12)-.15, y, .40)]
-    return [b, fr, re, wh]
 def bus_stop(W, F):
     W.add(F, box(2.9, 1.2, .05, 'hatch'), *[box(.09, .09, 2.3, 'lampdk').move(x, y, 0) for x in (-1.35, 1.35) for y in (-.5, .5)], loft([ring(rrect(3.2, 1.7, .2, 2), 2.28), ring(rrect(3.25, 1.75, .2, 2), 2.40), ring(rrect(2.7, 1.2, .2, 2), 2.56)], 'teal', smooth=15).move(0, -.05, 0), box(2.7, .04, 1.3, 'glassblue').move(0, .5, .65), box(2.0, .42, .07, 'bench').move(-.2, .22, .44), *[box(.08, .36, .44, 'benchleg').move(x, .22, 0) for x in (-1.0, .6)])
     W.add(F, box(.9, .03, .7, 'offwhite').move(-.2, .465, 1.0), box(.8, .02, .14, 'doorred', hull=0).move(-.2, .445, 1.5), *[box(.7-.1*(i % 2), .02, .03, 'greydk', hull=0, line=0).move(-.2, .445, 1.12+.09*i) for i in range(4)], cyl(.045, 2.7, 'metaldk', 6).move(1.85, -.6, 0), front(circ(.36, 12), -.03, .03, 'bus').move(1.85, -.6, 2.7), bevel(box(.36, .04, .2, 'black'), .01).move(1.85, -.64, 2.62), box(.28, .02, .07, 'buswin', hull=0).move(1.85, -.67, 2.70)); W.cbox(F, 0, .5, 2.8, .14, 0, 2.3); [W.ccyl(F, x, -.5, .08, 0, 2.3) for x in (-1.35, 1.35)]; W.cbox(F, -.2, .24, 2.0, .44, 0, .5); W.ccyl(F, 1.85, -.6, .1, 0, 3); W.anchor('busstop', F, (.4, -.75, .05)); W.cbox(F, 0, 0, 3.2, 1.7, 2.28, 2.6)

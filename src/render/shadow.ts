@@ -3,6 +3,8 @@ import { U } from './shared'
 
 /** One small sun-style shadow map that only moving things draw into. Static shadows are baked in Blender. */
 export const CAST = 1 // layer
+/** let an object throw a shadow; outlines and crease lines don't */
+export const casts = (o: THREE.Object3D, on = true) => o.traverse(q => { if (on && q.name !== 'hull' && q.name !== 'ink') q.layers.enable(CAST); else q.layers.disable(CAST) })
 export class Shadow {
   cam: THREE.OrthographicCamera; rt: THREE.WebGLRenderTarget
   private mat = new THREE.ShaderMaterial({

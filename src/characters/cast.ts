@@ -31,7 +31,7 @@ export class Bench {
   async load(ground: number) {
     await Promise.all([this.plunk.load(), this.iris.load()]); const l = V(Math.cos(this.yaw), 0, -Math.sin(this.yaw)), f = V(Math.sin(this.yaw), 0, Math.cos(this.yaw)), P = this.plunk, I = this.iris
     const a = this.c.clone().addScaledVector(l, -0.50), b = this.c.clone().addScaledVector(l, 0.40); P.put(a.x, ground, a.z, this.yaw + 0.10); I.put(b.x, ground, b.z, this.yaw - 0.10); const h = this.top - ground
-    P.a.sit = 1; P.a.seat = { h: h + 0.16, z: 0.13, knee: 0.05, spread: 0.12, feet: 0.10, swing: 0.5 }; I.a.sit = 1; I.a.seat = { h: h + 0.065, z: 0.03, knee: 0.02, spread: 0.05, feet: 0.0, swing: 0.25 }
+    P.a.sit = 1; P.a.seat = { h: h + 0.16, z: 0.13, knee: 0.05, spread: 0.12, feet: 0.10, swing: 0.5 }; I.a.sit = 1; I.a.seat = { h: h + 0.075, z: 0.02, knee: 0.27, spread: 0.07, feet: 0.015, swing: 0.3 }
     this.carton.position.copy(this.c).addScaledVector(l, 0.06).addScaledVector(f, 0.30); this.carton.position.y = this.top + 0.20; this.carton.rotation.y = this.yaw
     P.a.bones.handR.add(this.fry[0]); this.fry[0].position.set(0.01, -0.09, 0.09); this.fry[0].rotation.x = 1.0; I.a.bones.handL.add(this.fry[1]); this.fry[1].position.set(0.03, -0.10, 0.03); this.fry[1].rotation.x = 1.1
     P.a.mood = { open: 0.9, low: 0, mouth: 'laugh' }; I.a.mood = { open: 0.80, low: 0, mouth: 'smile' }; P.lookRange = I.lookRange = 5.5; P.headH = 1.4

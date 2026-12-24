@@ -8,7 +8,7 @@ import { Collide } from './collide'
 export interface Anchor { p: number[]; yaw: number; w?: number; d?: number }
 /** The static neighbourhood plus its small moving parts: signs, doors, windows, halos. */
 export class Town {
-  g = new THREE.Group(); data!: any; col!: Collide; nodes!: Map<string, THREE.Object3D>; private win = new Float32Array(64).fill(1); private winGoal = new Float32Array(64).fill(1); private winT = 4
+  g = new THREE.Group(); data!: any; col!: Collide; nodes!: Map<string, THREE.Object3D>; private win = new Float32Array(96).fill(1); private winGoal = new Float32Array(96).fill(1); private winT = 4
   door = { open: 0, want: 0 }; gate = { open: 0, want: 0 }; private halos!: THREE.InstancedMesh; sign = new THREE.Group(); swing = { a: 0.1, v: 0 }
   at(n: string): THREE.Vector3 { const a = this.data.anchors[n]; if (!a) throw new Error('no anchor ' + n); return new THREE.Vector3(...(a.p as [number, number, number])) }
   yaw(n: string): number { return this.data.anchors[n].yaw }
@@ -16,9 +16,9 @@ export class Town {
   facing(n: string) { const y = this.yaw(n); return new THREE.Vector3(Math.sin(y), 0, Math.cos(y)) }
   async load() {
     this.data = JSON.parse(new TextDecoder().decode(await track(bytes('town.json')))); const tex = track(new THREE.TextureLoader().loadAsync(BASE + 'ground.png')); this.col = new Collide(this.data.cols, this.data.rect); await track(this.col.heights(BASE + 'height.png'))
-    const s = await track(loadGLB('town.glb')); this.g.add(s); this.nodes = dress(s, 'world', { ground: n => n.startsWith('ground'), hull: n => !n.startsWith('ground') && !/glass|windows/.test(n) })
+    const s = await track(loadGLB('town.glb')); this.g.add(s); this.nodes = dress(s, 'world', { ground: n => n.startsWith('ground'), hull: n => !n.startsWith('ground') && !/glass|windows|bubbles/.test(n) })
     const t = await tex; t.colorSpace = THREE.NoColorSpace; t.flipY = false; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.needsUpdate = true; U.uGround.value = t; U.uGroundRect.value.fromArray(this.data.rect); U.uPaint.value = paintTexture()
-    for (const [k, o] of this.nodes) { if (o.userData.yaw !== undefined) o.rotation.y = o.userData.yaw; if (/^(town|ground|dome)/.test(k)) { o.updateMatrixWorld(); o.matrixAutoUpdate = false; o.traverse(c => { c.matrixAutoUpdate = false }) } }
+    for (const [k, o] of this.nodes) { if (o.userData.yaw !== undefined) o.rotation.y = o.userData.yaw; if (/^(town|ground|dome|bubbles)/.test(k)) { o.updateMatrixWorld(); o.matrixAutoUpdate = false; o.traverse(c => { c.matrixAutoUpdate = false }) } }
     this.windows(); this.glass(); this.makeHalos(); this.marquees()
     const pz = this.nodes.get('pizza')!, rg = this.nodes.get('pizzaring')!; this.sign.position.copy(this.at('sign')); this.sign.rotation.set(0, this.yaw('sign'), 0); const tilt = new THREE.Group(); tilt.rotation.set(0.12, 0, 0.36); tilt.add(pz, rg); rg.rotation.x = 0.30; this.sign.add(tilt); this.g.add(this.sign)
     for (let i = 0; i < this.data.windows; i++) this.win[i] = this.winGoal[i] = i % 7 === 3 ? 0 : 1
@@ -26,13 +26,16 @@ export class Town {
   }
   private windows() {
     const m = this.nodes.get('windows') as THREE.Mesh
-    m.material = new THREE.ShaderMaterial({ uniforms: { uWin: { value: this.win }, uTime: U.uTime }, vertexShader: `attribute vec4 color; attribute vec4 _fx; uniform float uWin[64]; varying vec3 vC; varying float vL; varying vec3 vW; void main() { vC = color.rgb; vL = uWin[int(_fx.x * 255.0 + 0.5)]; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+    m.material = new THREE.ShaderMaterial({ uniforms: { uWin: { value: this.win }, uTime: U.uTime }, vertexShader: `attribute vec4 color; attribute vec4 _fx; uniform float uWin[96]; varying vec3 vC; varying float vL; varying vec3 vW; void main() { vC = color.rgb; vL = uWin[int(_fx.x * 255.0 + 0.5)]; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
       fragmentShader: `varying vec3 vC; varying float vL; varying vec3 vW; void main() { float q = fract((vW.x + vW.z) * 0.33 + vW.y * 0.42), f = fwidth(q); float s = smoothstep(0.55 - f, 0.55 + f, q); vec3 on = vC * mix(vec3(0.97, 0.90, 0.86), vec3(1.0, 1.02, 1.12), s), off = mix(vec3(0.20, 0.20, 0.31), vec3(0.25, 0.25, 0.38), s) * mix(1.0, 0.7, step(vC.g, 0.6)); gl_FragColor = vec4(mix(off, on, vL), 1.0); }` })
   }
   private glass() {
     const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, vertexShader: `varying vec3 vW; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
       fragmentShader: `varying vec3 vW; void main() { float q = fract((vW.x + vW.z) * 0.42 + vW.y * 0.5), f = fwidth(q); float s = smoothstep(0.62 - f, 0.62 + f, q) * (1.0 - smoothstep(0.80 - f, 0.80 + f, q)); float d = distance(cameraPosition, vW); gl_FragColor = vec4(1.0, 0.80, 0.30, 0.10 + 0.24 * smoothstep(3.0, 13.0, d) + 0.10 * s); }` })
     for (const [k, o] of this.nodes) if (/glass$/.test(k)) { (o as THREE.Mesh).material = m; o.renderOrder = 3 }
+    // domes and parcel tubes: a clear rim, a window-shaped glint, and otherwise good manners
+    const bub = this.nodes.get('bubbles') as THREE.Mesh; bub.renderOrder = 2; bub.material = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.FrontSide, vertexShader: `varying vec3 vN; varying vec3 vV; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vN = mat3(modelMatrix) * normal; vV = cameraPosition - w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+      fragmentShader: `varying vec3 vN; varying vec3 vV; void main() { vec3 n = normalize(vN), v = normalize(vV); float f = 1.0 - abs(dot(n, v)), w = fwidth(f) * 1.5; float rim = smoothstep(0.62 - w, 0.62 + w, f) * 0.16 + smoothstep(0.84 - w, 0.84 + w, f) * 0.34; float g = dot(n, normalize(vec3(-0.35, 0.72, 0.60))), gw = fwidth(g) * 1.5; float gl = smoothstep(0.80 - gw, 0.80 + gw, g) * (1.0 - smoothstep(0.93 - gw, 0.93 + gw, g)); gl_FragColor = vec4(mix(vec3(0.62, 0.84, 0.96), vec3(1.0), gl), 0.10 + rim + gl * 0.42); }` })
     for (const s of ['L', 'R']) { const d = this.nodes.get('shopdoor' + s)!, gl = this.nodes.get('shopdoor' + s + '_glass'); d.userData.home = d.position.clone(); if (gl) { gl.position.set(0, 0, 0); gl.rotation.set(0, 0, 0); d.add(gl) } const g = this.nodes.get('gate' + s)!; g.userData.home = g.position.clone() }
   }
   private makeHalos() {

@@ -16,6 +16,11 @@ async function model(name: string): Promise<ArrayBuffer> {
 }
 export async function loadGLB(name: string): Promise<THREE.Group> { const b = await model(name); return new Promise((ok, no) => gltf.parse(b, BASE, g => ok(g.scene as THREE.Group), no)) }
 
+/** the same geometry, minus every triangle that asked for no outline */
+function inked(g: THREE.BufferGeometry) {
+  const I = g.index, F = g.getAttribute('_fx'); if (!I || !F) return g; const out: number[] = []; for (let i = 0; i < I.count; i += 3) { const a = I.getX(i), b = I.getX(i + 1), c = I.getX(i + 2); if (F.getW(a) > 0.012 || F.getW(b) > 0.012 || F.getW(c) > 0.012) out.push(a, b, c) }
+  if (out.length > I.count * 0.97) return g; const h = new THREE.BufferGeometry(); for (const k in g.attributes) h.setAttribute(k, g.attributes[k]); h.setIndex(out); h.boundingSphere = g.boundingSphere; h.boundingBox = g.boundingBox; return h
+}
 /** Swap loaded materials for the toon set and add hull + crease lines. Returns every node by name. */
 export function dress(root: THREE.Object3D, kind: 'world' | 'actor' = 'world', o: { ground?: (n: string) => boolean; hull?: (n: string) => boolean; unique?: boolean } = {}) {
   const nodes = new Map<string, THREE.Object3D>(), list: THREE.Object3D[] = []; root.traverse(n => list.push(n))
@@ -29,7 +34,7 @@ export function dress(root: THREE.Object3D, kind: 'world' | 'actor' = 'world', o
     const m = n as THREE.SkinnedMesh; if (!m.isMesh || n.name === 'mouth') continue
     m.material = toon(kind === 'actor' ? 'actor' : o.ground?.(n.name) ? 'ground' : 'world', { unique: o.unique })
     if (o.hull && !o.hull(n.name)) continue
-    const hm = kind === 'actor' ? actorHull : hullMat, h: THREE.Mesh = m.isSkinnedMesh ? new THREE.SkinnedMesh(m.geometry, hm) : new THREE.Mesh(m.geometry, hm)
+    const hm = kind === 'actor' ? actorHull : hullMat, hg = inked(m.geometry), h: THREE.Mesh = m.isSkinnedMesh ? new THREE.SkinnedMesh(hg, hm) : new THREE.Mesh(hg, hm)
     if (m.isSkinnedMesh) (h as unknown as THREE.SkinnedMesh).bind(m.skeleton, m.bindMatrix)
     h.name = 'hull'; h.renderOrder = 1; m.add(h)
   }

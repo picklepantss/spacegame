@@ -27,7 +27,7 @@ npm run build      # static site in dist/, works from any folder
 - `src/gameplay/story.ts` is all the dialogue, the things you can poke at, and the Dolores quest. Start here to add a line or an object.
 - `src/gameplay/player.ts`, `camera.ts` are movement and camera feel. The speeds are named constants at the top of `player.ts`.
 - `src/characters/actor.ts` is the procedural animation rig; `cast.ts` is each neighbour's behaviour.
-- `src/world/` is the town, collision, traffic and outer space.
+- `src/world/` is the town, collision, traffic and outer space. `robots.ts` runs the delivery robots, the flying bathtub, the sweeper and the gardener; `crew.ts` is the kids on the school bus; `gear.ts` is the parcel tubes and moving gadgets.
 - `src/render/materials.ts` is the look: three-band toon shading, ink outlines, crease lines.
 - `src/ui/` is the title, dialogue box, prompts and menus.
 
@@ -39,14 +39,17 @@ The results are already in `public/assets`, so you only need this to change the 
 ```
 python art/world.py --fast   # the whole street, quick lighting
 python art/world.py          # the same with final lighting
+python art/world.py --draft  # shapes only, no lighting, for a quick check
+python art/robots.py         # robots, their cargo, and the bus kids
 python art/player.py         # Ham
 python art/npcs.py plunk     # one neighbour, or no name for all of them
 python art/bits.py           # fries, pizza slice, drinks can
 ```
 
-Colours live in `art/palette.py`.
+Colours live in `art/palette.py`. Houses are in `art/homes.py` (one function per home), plants in `art/flora.py`, the diner in `art/arch.py`, the bus in `art/bus.py`, tubes and gadgets in `art/tech.py`.
 
 ## Development pages
 
 - `viewer.html?m=ham&mode=walk&yaw=30` shows one character.
+- `gallery.html?f=robots` shows the loose models in a file.
 - `look.html?eye=x,y,z&at=x,y,z` shows the town from any point.

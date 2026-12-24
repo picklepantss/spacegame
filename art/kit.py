@@ -171,7 +171,13 @@ def sweep(path, sec, c, up=(0, 0, 1), caps=(True, True), closed=False, scale=Non
     if closed: R.append(R[0]); caps = (False, False)
     return fix_out(loft(R, c, caps, **k))
 def tube(path, r, c, n=8, rs=None, **k):
-    return sweep(path, circ(r, n, TAU/n/2), c, scale=None if rs is None else np.array(rs)/r, **k)
+    """round tube with a frame carried along the path, so it never pinches or twists"""
+    p = np.asarray(path, float); m = len(p); t = np.zeros_like(p); t[1:-1] = p[2:]-p[:-2]; t[0] = p[1]-p[0]; t[-1] = p[-1]-p[-2]; t /= np.maximum(np.linalg.norm(t, axis=1, keepdims=True), 1e-9)
+    u = V(0, 0, 1) if abs(t[0][2]) < .9 else V(0, 1, 0); u = u-t[0]*(u@t[0]); u /= np.linalg.norm(u); sec = circ(1, n, TAU/n/2); rs = np.full(m, r) if rs is None else np.asarray(rs, float); R = []
+    for i in range(m):
+        if i: u = u-t[i]*(u@t[i]); u /= max(np.linalg.norm(u), 1e-9)
+        R.append(p[i]+rs[i]*(np.outer(sec[:, 0], np.cross(t[i], u))+np.outer(sec[:, 1], u)))
+    return fix_out(loft(R, c, **k))
 def bez(p, n=12):
     p = np.asarray(p, float); t = np.linspace(0, 1, n)[:, None]
     if len(p) == 3: return (1-t)**2*p[0]+2*t*(1-t)*p[1]+t*t*p[2]
@@ -271,10 +277,10 @@ class Model:
             if xf: q.P = xf(q.P.reshape(-1, 3)).reshape(-1, 3, 3)
             s.parts.append(q)
         return s
-    def line(s, pts, w=1., closed=False):
+    def line(s, pts, w=1., closed=False, sway=None):
         pts = np.asarray(pts, float); q = np.stack([pts[:-1], pts[1:]], 1)
         if closed: q = np.concatenate([q, [[pts[-1], pts[0]]]])
-        s.extra_lines.append((q, w))
+        s.extra_lines.append((q, w, sway))
     def build(s, maxlen=1.0):
         P, N, S, C, F, L, LW = [], [], [], [], [], [], []
         for q in s.parts:
@@ -288,7 +294,7 @@ class Model:
             P.append(p); N.append(n); S.append(h); C.append(col); F.append(fx)
             if len(l):
                 sw = 0 if q.sway is None else np.clip(q.sway(l.reshape(-1, 3)).reshape(-1, 2), 0, 1); L.append(l); LW.append(np.stack([np.full(l.shape[:2], float(q.line)), np.broadcast_to(sw, l.shape[:2])], 2))
-        for q, w in s.extra_lines: L.append(q); LW.append(np.stack([np.full(q.shape[:2], w), np.zeros(q.shape[:2])], 2))
+        for q, w, sw in s.extra_lines: L.append(q); LW.append(np.stack([np.full(q.shape[:2], w), np.zeros(q.shape[:2]) if sw is None else np.clip(sw(q.reshape(-1, 3)).reshape(-1, 2), 0, 1)], 2))
         cc = lambda x, sh: np.concatenate(x) if x else np.zeros(sh)
         s.P, s.N, s.S, s.C, s.F = cc(P, (0, 3, 3)), cc(N, (0, 3, 3)), cc(S, (0, 3, 3)), cc(C, (0, 3, 3)), cc(F, (0, 3, 4))
         s.L, s.LW = cc(L, (0, 2, 3)), cc(LW, (0, 2, 2)); s.AO = np.ones(s.P.shape[:2]); return s

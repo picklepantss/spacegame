@@ -40,20 +40,34 @@ export class Npc<A extends Actor = Actor> {
 
 /** Follows a path, pauses at stops, gives way to people and faces whoever is talking to them. */
 export class Walker<A extends Actor = Actor> extends Npc<A> {
-  s = 0; v = 0; dir = 1; cruise = 1; stops: { s: number; secs: number; what?: string }[] = []; private wait = 0; doing = ''; private passed = -1; doingT = 0; path!: Path; private homeYaw = 0
+  s = 0; v = 0; dir = 1; cruise = 1; stops: { s: number; secs: number; what?: string }[] = []; private wait = 0; doing = ''; private passed = -1; doingT = 0; path!: Path; private homeYaw = 0; private side = 0; private off = 0; private held = 0
   start(path: Path, s: number) { this.path = path; this.s = s; path.at(s, this.pos); return this }
   live(c: Ctx) {
     const { dt } = c; let want = this.cruise; const P = this.path
     if (this.talking) want = 0
     else if (this.wait > 0) { this.wait -= dt; this.doingT += dt; want = 0; if (this.wait <= 0) this.doing = '' }
     else for (let i = 0; i < this.stops.length; i++) { const st = this.stops[i], d = (st.s - this.s) * this.dir; if (d > -0.05 && d < 0.25 && this.passed !== i) { this.passed = i; this.wait = st.secs * rnd(0.8, 1.2); this.doing = st.what ?? ''; this.doingT = 0; want = 0 } }
-    const ahead = P.at(this.s + this.dir * 0.8), f = new THREE.Vector3().subVectors(ahead, this.pos).setY(0).normalize()
-    for (const m of c.movers) { const dx = m.p.x - this.pos.x, dz = m.p.z - this.pos.z, d = Math.hypot(dx, dz) - m.r - this.radius; if (d < 0.75 && d > -0.4 && dx * f.x + dz * f.z > 0.25 * (d + m.r) && Math.abs(m.p.y - this.pos.y) < 1.5) want = Math.min(want, clamp((d - 0.15) * 1.4, 0, 1) * this.cruise) }
+    const f = P.at(this.s + this.dir * 0.8).sub(P.at(this.s)).setY(0); if (f.lengthSq() < 1e-6) f.set(Math.sin(this.yaw), 0, Math.cos(this.yaw)); f.normalize()
+    // wait for whoever is in the way; if they aren't going anywhere either, step round them
+    const nx = f.z, nz = -f.x; let wall: { p: THREE.Vector3; r: number } | null = null, beside = false
+    for (const m of c.movers) {
+      if (Math.abs(m.p.y - this.pos.y) > 1.5) continue; const dx = m.p.x - this.pos.x, dz = m.p.z - this.pos.z, R = m.r + this.radius, d = Math.hypot(dx, dz) - R, on = dx * f.x + dz * f.z; if (this.side && d < 0.6 && on > -R) beside = true
+      if (d < 0.75 && d > -0.4 && on > 0.25 * (d + m.r) && Math.abs(dx * nx + dz * nz) < R + 0.03) { const w = clamp((d - 0.15) * 1.4, 0, 1) * this.cruise; if (w < want) { want = w; wall = m } }
+    }
+    this.held = wall && this.v < 0.12 && !this.talking && this.wait <= 0 ? this.held + dt : 0
+    if (wall && this.held > 1) { this.held = 0.4; this.side = this.round(c, wall, nx, nz); beside = true } else if (!beside && this.side) this.side = 0
+    this.off = damp(this.off, this.side, 3, dt); if (!this.side && Math.abs(this.off) < 0.004) this.off = 0
     this.v = damp(this.v, want, want < this.v ? 7 : 2.6, dt); this.s += this.v * this.dir * dt
     if (P.loop) this.s = ((this.s % P.len) + P.len) % P.len; else if (this.s >= P.len && this.dir > 0) { this.dir = -1; this.passed = -1 } else if (this.s <= 0 && this.dir < 0) { this.dir = 1; this.passed = -1 }
-    P.at(this.s, this.pos); const y = c.col.ground(this.pos.x, this.pos.z); this.pos.y = Math.abs(this.a.root.position.y - y) > 1 ? y : damp(this.a.root.position.y, y, 12, dt)
+    P.at(this.s, this.pos); this.pos.x += nx * this.off; this.pos.z += nz * this.off; const y = c.col.ground(this.pos.x, this.pos.z); this.pos.y = Math.abs(this.a.root.position.y - y) > 1 ? y : damp(this.a.root.position.y, y, 12, dt)
     if (this.talking && this.facePlayer) this.turnTo(Math.atan2(c.player.x - this.pos.x, c.player.z - this.pos.z), dt, 5); else if (this.v > 0.05) { this.homeYaw = Math.atan2(f.x, f.z); this.turnTo(this.homeYaw, dt, 5) }
-    ;(this.a as any).speed = this.v
+    ;(this.a as any).speed = Math.max(this.v, Math.abs(this.side - this.off) * 1.2)
+  }
+  /** how far to one side of the path clears them: the nearer side first, and never through a hedge */
+  private round(c: Ctx, m: { p: THREE.Vector3; r: number }, nx: number, nz: number) {
+    const q = this.path.at(this.s), lat = (m.p.x - q.x) * nx + (m.p.z - q.z) * nz, need = m.r + this.radius + 0.14, was = this.solid.off, t = new THREE.Vector3(); this.solid.off = true
+    const ok = (o: number) => { for (const k of [0, 0.6, 1.2]) { const p = this.path.at(this.s + this.dir * k); p.x += nx * o; p.z += nz * o; p.y = c.col.ground(p.x, p.z) + 0.02; t.copy(p); if (c.col.resolve(t, this.radius * 0.9, 1.2, 0.3) && Math.hypot(t.x - p.x, t.z - p.z) > 0.05) return false } return true }
+    const both = [lat - need, lat + need].sort((a, b) => Math.abs(a) - Math.abs(b)), got = both.find(o => Math.abs(o) < 1.7 && ok(o)); this.solid.off = was; return got ?? this.side
   }
 }
 export { Biped }

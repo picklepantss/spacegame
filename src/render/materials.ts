@@ -27,7 +27,7 @@ const FRAG = /* glsl */`
     vec3 V = normalize(cameraPosition - vW); float nl = dot(N, uKey); vec3 base = vC * mix(uTint, vec3(1.0), step(0.5, vFx.z));
     #ifndef ACTOR
       vec3 a = abs(N); vec2 q = a.y > max(a.x, a.z) ? vW.xz : a.x > a.z ? vW.zy : vW.xy;
-      base *= 1.0 + (texture(uPaint, q * 0.21).r - 0.5) * 0.20 + (texture(uPaint, q.yx * 0.057).r - 0.5) * 0.15;
+      base *= 1.0 + (texture(uPaint, q * 0.21).r - 0.5) * 0.14 + (texture(uPaint, q.yx * 0.057).r - 0.5) * 0.11;
     #endif
     float v = nl * 0.5 + 0.5, warm = vFx.x, sh = castShadow(vW, nl);
     #ifdef GROUND

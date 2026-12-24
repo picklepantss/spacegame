@@ -10,12 +10,6 @@ SHAPES = {   # little silhouettes behind lit windows
     'lamp': [[(-.03, 0), (.03, 0), (.03, .4), (-.03, .4)], [(-.2, .38), (.2, .38), (.1, .66), (-.1, .66)]],
     'cat': [[(-.2, 0), (.2, 0), (.17, .3), (.12, .36), (.14, .56), (.07, .5), (-.05, .5), (-.12, .57), (-.12, .36), (-.18, .25)]],
     'jar': [[(-.12, 0), (.12, 0), (.15, .3), (.07, .42), (.09, .5), (-.09, .5), (-.07, .42), (-.15, .3)]]}
-def round_window(W, F, x, z, r, y, sil=None, n=14, depth=.11, off=False):
-    """returns a wall cutter; adds frame, mullions and glass"""
-    c = at(circ(r, n, TAU/n/2), x, z); o = at(circ(r+.17, n, TAU/n/2), x, z); W.add(F, frame2(o, c, y-.09, y+.05, 'frame', smooth=20), frame2(c, at(circ(r-.05, n, TAU/n/2), x, z), y+.02, y+depth, 'framedk', smooth=20))
-    b = .035; W.add(F, box(b*2, .06, r*2, 'frame').move(x, y+depth-.05, z-r), box(r*2, .06, b*2, 'frame').move(x, y+depth-.052, z-b))
-    ex = [panel(at(np.array(p)*r*1.5, x+r*.3, z-r*.72), y+depth-.012, 'crust', ink=180) for p in SHAPES.get(sil, [])]
-    W.window(F, panel(c, y+depth, 'window', ink=180), extra=ex); return front(at(circ(r+.02, n, TAU/n/2), x, z), y-.5, y+depth+.06, 'creamdk')
 def laundry(W, F, pts, seed=0, kinds=('tee', 'towel')):
     """pegged washing along a rail from pts[0] to pts[1] (local). Free edges sway."""
     a, b = V(*pts[0]), V(*pts[1]); n = len(kinds)
@@ -33,59 +27,6 @@ def laundry(W, F, pts, seed=0, kinds=('tee', 'towel')):
         if k == 'tee':
             for q in (front(at(circ(.10, 12), 0, -.38), -.028, -.014, 'doorpurple', ink=180, hull=0, line=0), front(at(circ(.2, 14, 0, .045)@rotm('z', 12)[:2, :2], 0, -.38), -.034, -.02, 'petal2', ink=180, hull=0, line=0)): q.sway = s.sway; W.add(Fp, q)
         for sx in (-.3, .3): W.add(Fp, box(.045, .07, .13, 'tan', line=.6, hull=.6).move(sx*w, 0, -.03))
-def door_alcove(W, F, x, y, col, num, lampk=1., w=2.05, h=2.85, depth=.95):
-    """octagonal recessed doorway with lamp; returns wall cutters"""
-    c1 = front(at(octo(w, h, .62), x, -.12), y-.6, y+depth, 'creamwarm'); c2 = front(at(octo(w+.62, h+.31, .80), x, -.12), y-.3, y+.30, 'creamdk', s1=.80, cy=h*.42)
-    yb = y+depth; dw, dh = 1.16, 2.32
-    W.add(F, frame2(at(octo(dw+.16, dh+.09, .34), x, 0), at(octo(dw, dh, .30), x, 0), yb-.10, yb+.02, 'framedk'), bevel(front(at(octo(dw, dh, .30), x, 0), yb-.07, yb+.05, col), .012))
-    W.add(F, frame2(at(circ(.255, 14), x-.08, 1.62), at(circ(.19, 14), x-.08, 1.62), yb-.10, yb-.05, col, smooth=20), front(at(circ(.2, 14), x-.08, 1.62), yb-.078, yb-.06, 'glassblue', ink=180), bevel(box(.15, .05, .42, 'scoot'), .015).move(x+.38, yb-.09, .86))
-    W.add(F, lathe([(.10, .30), (.13, .20), (.30, .02), (.31, 0)][::-1], 'black', 8, ph=TAU/16).move(x, y+.45, 2.36), lathe([(.24, -.055), (.27, 0)], 'lampglow', 12, glow=1, ink=180, line=0).move(x, y+.45, 2.37), box(.03, .03, .2, 'black').move(x, y+.45, 2.62))
-    W.lamp(F, (x, y+.40, 2.2), 4.6, 1.0*lampk); W.glowat(F, (x, y+.42, 2.30), .62)
-    W.add(F, box(1.5, .5, .035, 'reddk' if col != 'doorred' else 'doorteal').move(x, yb-.42, .0))  # doormat
-    pl = bevel(box(.30, .03, .20, 'framedk'), .01).move(x-.86, y-.02, 1.75) ; W.anchor('door%d' % num, F, (x, yb-.9, 0)); return [c1, c2]
-def french(W, F, x, z, w, h, y, id_off=False):
-    o = octo(w, h, .22); g = octo(w-.2, h-.12, .16); W.add(F, frame2(at(o, x, z), at(g, x, z+.05), y-.08, y+.04, 'frame'))
-    for xx in (-w*.16, w*.16): W.add(F, box(.06, .05, h-.15, 'frame').move(x+xx, y-.03, z+.05))
-    for zz in (.36, .70): W.add(F, box(w-.2, .045, .05, 'frame').move(x, y-.03, z+h*zz))
-    W.window(F, panel(at(g, x, z+.05), y, 'window', ink=180))
-def roofkit(W, F, kind, z):
-    if kind == 'dish':
-        W.add(F, cyl(.05, 1.5, 'metaldk', 6).move(1.2, .6, z), lathe([(.05, 0), (.34, .07), (.55, .22), (.60, .34), (.56, .34), (.3, .14), (.02, .08)], 'steel', 14, smooth=40).rot('x', 58).move(1.2, .55, z+1.45), cyl(.02, .5, 'metal', 5).rot('x', 58).move(1.2, .55, z+1.5), cyl(.05, 2.4, 'metaldk', 6, .025).move(-1.6, .9, z-.1), ball(.09, 'doorred', 8, 6).move(-1.6, .9, z+2.35))
-    elif kind == 'tank':
-        W.add(F, cyl(.95, 1.35, 'stoneblue', 12, bev=.16, smooth=20).move(-1.2, .5, z+.35), cyl(.98, .14, 'tealdk', 12).move(-1.2, .5, z+.95), *[cyl(.06, .6, 'metaldk', 5).move(-1.2+a, .5+b, z-.15) for a in (-.6, .6) for b in (-.5, .5)], tube([(-.3, .5, z+.7), (.5, .5, z+.7), (.8, .5, z+.4), (.8, .5, z-.3)], .07, 'pipe', 7))
-    elif kind == 'vent':
-        for i, (a, b, s) in enumerate(((-1.5, .5, 1.), (-.5, 1.0, .72))): W.add(F, cyl(.26*s, .7*s, 'lav', 10).move(a, b, z-.1), lathe([(.42*s, 0), (.46*s, .1), (.2*s, .36), (.0, .4)], 'lavdk', 10).move(a, b, z+.62*s))
-        W.add(F, cyl(.045, 1.9, 'metaldk', 6, .02).move(1.7, .7, z-.1), *[box(.7-.16*i, .03, .03, 'metal').move(1.7, .7, z+.9+.28*i) for i in range(3)])
-    elif kind == 'glass':
-        W.add(F, lathe([(1.25, 0), (1.3, .12), (1.3, .28), (1.18, .3)], 'lav', 12, smooth=20).move(0, .5, z-.08), lathe([(1.16, .2), (1.08, .62), (.8, .98), (.4, 1.16), (0, 1.2)], 'leafblue', 12, smooth=20).move(0, .5, z-.02), *[tube(bez([(1.2*math.cos(a), .5+1.2*math.sin(a), z+.2), (1.05*math.cos(a), .5+1.05*math.sin(a), z+1.05), (0, .5, z+1.24)], 7), .035, 'lav', 5) for a in np.arange(6)*TAU/6])
-def house(W, F, num, w=9.2, d=7.4, door='doorred', dx=-2.0, wx=1.75, up='balcony', bx=-1.6, ux=2.2, roof='dish', wash=('tee', 'towel'), sil=('plant', 'lamp'), h1=3.45, h2=2.95, trim='teal', wall='cream', side=(1, 1)):
-    r = 2.0; y = -d/2; zu = h1+.72
-    low = stack(w, d, r, [(0, -.15), (.0, h1)], wall); up_w = stack(w, d, r, [(-.38, h1+.3), (-.46, zu+h2)], wall)
-    cuts = door_alcove(W, F, dx, y, door, num); cuts.append(round_window(W, F, wx, 1.72, .62, y, sil[0])); yu = y+.40
-    for sx, on in zip((-1, 1), side):   # flank windows
-        if on: G = F.sub(sx*w/2, .3, 90*sx); q = round_window(W, G, 0, 1.75, .5, 0, 'jar' if sx > 0 else None); q.P = G.p and (q.P.reshape(-1, 3)@rotm('z', 90*sx).T+V(sx*w/2, .3, 0)).reshape(-1, 3, 3); cuts.append(q)
-    W.add(F, cut(low, *cuts)); bz = [(.0, h1-.14), (.34, h1+.02), (.42, h1+.34), (.36, h1+.62), (.16, zu), (-.42, zu+.02)]; W.add(F, stack(w, d, r, bz, trim, ink=30))
-    cu = []
-    if up in ('balcony', 'twin'):
-        if up == 'balcony':
-            cu.append(front(at(octo(2.05, 2.25, .5), bx, zu+.02), yu-.5, yu+.80, 'creamdk')); cu.append(front(at(octo(2.5, 2.48, .62), bx, zu+.0), yu-.3, yu+.26, 'creamdk', s1=.82, cy=zu+1.0)); french(W, F, bx, zu+.06, 1.5, 1.98, yu+.76)
-            bw = 2.9; tub = loft([ring(rrect(bw*.72, 1.0, .4, 3), h1-.10), ring(rrect(bw*.94, 1.45, .5, 3), h1+.30), ring(rrect(bw, 1.62, .55, 3), h1+.95), ring(rrect(bw*.97, 1.55, .5, 3), h1+1.55)], trim, smooth=14, ink=36).move(bx-.55, y-.02, 0)
-            hole = loft([ring(rrect(bw*.84, 1.3, .4, 3), zu+.05), ring(rrect(bw*.88, 1.36, .42, 3), h1+1.7)], 'tealdk').move(bx-.55, y-.02, 0); W.add(F, cut(tub, hole)); x0 = bx+.86; x1 = min(bx+3.4, w/2-.9); zr = h1+1.62
-            W.add(F, tube([(x0-.3, y-.32, zr), (x1+.1, y-.32, zr)], .055, 'scoot', 7, smooth=40), box(.07, .07, zr-h1-.4, 'scootdk').move(x1, y-.32, h1+.4), ball(.09, 'scoot', 8, 6).move(x1+.1, y-.32, zr)); laundry(W, F, [(x0, y-.32, zr-.05), (x1, y-.32, zr-.05)], kinds=wash); W.anchor('balcony%d' % num, F, (bx, y+.35, zu+.02))
-        else: cu.append(round_window(W, F, bx, zu+1.35, .66, yu, sil[1]))
-        if ux is not None: cu.append(round_window(W, F, ux, zu+1.45, .56, yu, sil[1]))
-    if up == 'bay':     # bubble window: a faceted glass nose on a teal collar
-        z = zu+1.35; cu.append(front(at(circ(.95, 10, TAU/20), bx, z), yu-.5, yu+.6, 'creamdk')); W.add(F, frame2(at(circ(1.24, 10, TAU/20), bx, z), at(circ(.98, 10, TAU/20), bx, z), yu-.22, yu+.1, trim, smooth=14))
-        rs = [(.98, 0), (.86, .34), (.5, .62), (.05, .72)]; W.window(F, Soup(np.concatenate([_q([np.column_stack([at(circ(a, 10, TAU/20), bx, z)[:, 0], np.full(10, yu-.1-p), at(circ(a, 10, TAU/20), bx, z)[:, 1]]) for a, p in rs])]), 'window', ink=180, smooth=10))
-        for a in np.arange(5)*TAU/5+.3: W.add(F, tube([(bx+a_*math.cos(a), yu-.12-p, z+a_*math.sin(a)) for a_, p in rs], .035, 'frame', 5, ink=180))
-        if ux is not None: cu.append(round_window(W, F, ux, zu+1.45, .56, yu, sil[1]))
-    G = F.sub(0, d/2, 180); q = round_window(W, G, .8, zu+1.4, .55, .42, None); q.P = (q.P.reshape(-1, 3)@rotm('z', 180).T+V(0, d/2, 0)).reshape(-1, 3, 3); cu.append(q)
-    W.add(F, cut(up_w, *cu) if cu else up_w); zt = zu+h2
-    W.add(F, stack(w, d, r, [(-.46, zt-.12), (.06, zt), (.14, zt+.22), (.05, zt+.5), (-.75, zt+.86), (-1.7, zt+1.02)], trim, ink=30)); roofkit(W, F, roof, zt+1.0)
-    ow = rr(w, d, r, 0); x0, x1 = dx-1.02, dx+1.02   # collider: the pod with a notch for the doorway
-    W.cbox(F, (-w/2+x0)/2, y+.9, x0+w/2-.1, 1.8, 0, 8); W.cbox(F, (w/2+x1)/2, y+.9, w/2-x1-.1, 1.8, 0, 8); W.col(F, [p for p in ow if p[1] > y+.93]+[], 0, 8); W.cbox(F, dx, y+.5, 2.3, 1.3, 2.7, 8)
-    W.line(F, [(dx+1.6, y-.004, .0), (dx+1.6, y-.004, .9)], .6) if False else None
-
 # ------------------------------------------------------------------ Saturnino's
 def shop(W, F):
     w, d, r = 11.0, 8.6, 2.6; y = -d/2; H = 3.15; t = .3; wx, ww = -1.75, 5.0; dx = 2.55
@@ -103,7 +44,7 @@ def shop(W, F):
     for sx, n in ((-1, 'shopdoorL'), (1, 'shopdoorR')):
         W.node(n, F, frame2(rectp(1.0, 2.60, dx+sx*.5, .02), rectp(.78, 2.2, dx+sx*.5, .26), y+.10, y+.20, 'fascia', back=True), bevel(box(.05, .06, .5, 'metal'), .01).move(dx+sx*.12, y+.06, .95), pivot=(dx+sx*.5, y+.15, 0)); W.glass.append((F, panel(rectp(.80, 2.22, sx*0, .25), 0, 'window'), n))
     # fascia, roof and sign legs
-    W.add(F, stack(w, d, r, [(.02, H-.12), (.42, H+.02), (.50, H+.40), (.42, H+.68), (.10, H+.74)], 'fascia', seg=4, ink=30, caps=(False, True)), stack(w, d, r, [(-.05, H+.68), (-.15, H+.98), (-.9, H+1.36), (-2.0, H+1.55)], 'lav', seg=4, ink=30), stack(w, d, r, [(-2.1, H+1.50), (-2.15, H+1.70), (-2.5, H+1.80)], 'lavdk', seg=4))
+    W.add(F, stack(w, d, r, [(.02, H-.12), (.42, H+.02), (.50, H+.40), (.42, H+.68), (.10, H+.74)], 'fascia', seg=4, ink=30, caps=(False, True)), stack(w, d, r, [(.30, H+.66), (.78, H+.80), (.84, H+.92), (.74, H+1.04), (.05, H+1.22), (-1.1, H+1.55), (-2.2, H+1.72)], ['fascia', 'chrome', 'chrome', 'lav', 'lav', 'lav'], seg=5, ink=34, smooth=24), stack(w, d, r, [(-2.25, H+1.66), (-2.28, H+1.92), (-2.5, H+2.04)], 'lavdk', seg=4)); googie(W, F, w, d, r, H)
     # striped awning along the front, scalloped lip, wrapping a little round the corners
     n = 11; xs = np.linspace(-w/2+.75, w/2-.75, n+1); z0, z1, yo = H-.02, H-.66, y-1.42
     curve = lambda x: .75*max(0, (abs(x)-w/2+2.6)/2.0)**2
@@ -147,6 +88,28 @@ def shop(W, F):
             W.col(F, [(dx-1, y-.1), (dx+1, y-.1), (dx+1, y+t), (dx-1, y+t)], 2.62, H, 'wall')
         else: W.col(F, [a, b, e, f], 0, H, 'wall')
     W.col(F, rr(w, d, r, .45, 4), H-.12, H+1.2, 'roof')
+LETTERS = {'P': [[(0, 0), (0, 1), (.42, 1), (.62, .88), (.62, .62), (.42, .5), (0, .5)]], 'I': [[(.31, 0), (.31, 1)]], 'Z': [[(0, 1), (.62, 1), (0, 0), (.62, 0)]], 'A': [[(0, 0), (.31, 1), (.62, 0)], [(.13, .38), (.49, .38)]]}
+def neon(p, r, c): return tube(p, r, c, 6, smooth=70, ink=180, glow=1, hull=.6).set(line=0)
+def googie(W, F, w, d, r, H):
+    """the parts of the diner that are shouting: crossed arches, a neon belt, a blade sign and an arrow that insists"""
+    A = lambda sx, y0, y1: np.array([(7.35*math.cos(t)*sx, y0+(y1-y0)*(.5-.5*math.cos(t)), max(0., 8.5*math.sin(t)**.78)) for t in np.linspace(0, math.pi, 41)])
+    for sx in (1, -1):
+        P = A(sx, -2.7, 4.3); k = 1.25-.55*np.sin(np.linspace(0, math.pi, 41)); W.add(F, sweep(P, rrect(.62, .34, .10, 1), 'bone', up=(0, 1, 0), smooth=30, ink=40, scale=k)); [W.add(F, bevel(box(1.05, .8, .34, 'coral'), .05).move(q[0], q[1], -.02)) for q in (P[0], P[-1])]; [W.ccyl(F, q[0], q[1], .46, 0, 3.2) for q in (P[0], P[-1])]; W.ccyl(F, P[3][0], P[3][1], .3, 1, 4)
+        L = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; T = np.gradient(P, axis=0); T /= np.linalg.norm(T, axis=1, keepdims=True); O = np.cross(T, V(0, 1, 0)); O /= np.linalg.norm(O, axis=1, keepdims=True); N_ = np.cross(O, T); N_ *= -np.sign(N_[:, 1:2])
+        for s_ in np.arange(1.2, L[-1]-1, .62): q = V(*[np.interp(s_, L, P[:, j]+N_[:, j]*.20*k) for j in range(3)]); W.add(F, ball(.07, 'bulbon', 7, 5, glow=1, hull=.7).move(*q).set(line=0))
+    W.anchor('burst1', F, (0, .8, 9.25)); W.add(F, cyl(.06, .7, 'chrome', 6).move(0, .8, 8.45))
+    o = rr(w, d, r, .44, 5); belt = lambda z, dd: np.column_stack([rr(w, d, r, dd, 5), np.full(24, z)])
+    for z, dd, c in ((H+.22, .535, 'neonpink'), (H+.44, .535, 'neonteal')): q = sweep(belt(z, dd), circ(.036, 6), c, closed=True, smooth=70, ink=180, glow=1, hull=.5); W.add(F, q.set(line=0))
+    for x in np.linspace(-4.6, 4.6, 6): W.glowat(F, (x, -d/2-.6, H+.33), .8, 'halo', '#ff8fc0')
+    W.add(F, cyl(.80, .10, 'chrome', 20).move(-4.45, -.6, H+1.30), torus(.62, .05, 'neonamber', 20, 6, glow=1, hull=.4).move(-4.45, -.6, H+1.41).set(line=0), cyl(.50, .02, 'coral', 16).move(-4.45, -.6, H+1.40))     # where the porters load up
+    # blade sign: five neon letters on a boomerang, turned to catch the eye from the street
+    G = F.sub(1.35, -3.6, -42, H+1.32); o = np.array([(-.62, 0), (.42, -.1), (.74, 2.3), (.52, 4.7), (-.30, 5.3), (-.86, 4.7), (-.50, 2.3)]); W.add(G, bevel(front(o, -.15, .15, 'coral', ink=40), .03), bevel(front((o-o.mean(0))*V(1.24, 1.09)+o.mean(0), -.05, .20, 'framedk', ink=40), .02), cyl(.10, 1.2, 'chrome', 8).move(-.25, .05, -1.0), cyl(.10, 1.2, 'chrome', 8).move(.2, .05, -1.0)); u = lambda z: np.interp(z, [0, 2.3, 4.7], [-.10, .12, -.16])
+    for i, ch in enumerate('PIZZA'):
+        z = 4.02-i*.86
+        for st in LETTERS[ch]: W.add(G, neon([(u(z+q[1]*.6)+(q[0]-.31)*.92, -.21, z+q[1]*.64) for q in st], .042, 'neonamber' if ch != 'I' else 'neonteal')); W.add(G, neon([(-(u(z+q[1]*.6)+(q[0]-.31)*.92)*1, .26, z+q[1]*.64) for q in st], .042, 'neonamber')) if False else None
+        W.glowat(G, (u(z+.3), -.4, z+.3), .72, 'halo', '#ffc860')
+    W.anchor('burst2', G, (-.40, -.22, 5.55)); W.lamp(G, (0, -1.6, 2.4), 5, .4)
+    P = crom([(1.0, -3.95, H+1.55), (2.6, -5.35, H+2.15), (4.35, -6.1, H+1.35), (3.75, -6.25, H+.30), (2.75, -6.15, H-.28)], 7); W.add(F, sweep(P, rrect(.34, .10, .04, 1), 'coral', up=(0, 1, 0), smooth=40, ink=40)); t = P[-1]-P[-4]; t /= np.linalg.norm(t); s_ = V(-t[2], 0, t[0]); tip = P[-1]+t*.55; W.add(F, front([(q[0], q[2]) for q in (P[-1]-s_*.42, tip, P[-1]+s_*.42)] if t[0]*s_[2]-t[2]*s_[0] > 0 else [(q[0], q[2]) for q in (P[-1]+s_*.42, tip, P[-1]-s_*.42)], -6.21, -6.09, 'coral')); W.arrow = [g3(F.pt(*q)) for q in P]
 def tubular_counter():
     a = loft([ring(rrect(6.2, .74, .18, 3), 0), ring(rrect(6.2, .74, .18, 3), .10), ring(rrect(6.1, .64, .18, 3), .12), ring(rrect(6.1, .64, .18, 3), 1.0)], ['black', 'counter', 'counter'], smooth=20).move(.4, 1.35, 0); b = bevel(box(6.45, .96, .09, 'countertop'), .025).move(.4, 1.35, 1.0)
     c = [box(.07, .02, .80, 'awnwhite', hull=.5).move(-2.3+i*.6, 1.02, .16) for i in range(10)]; e = bevel(box(.6, 2.4, 1.0, 'counter'), .03).move(-2.35, 2.55, 0); f = bevel(box(.76, 2.6, .09, 'countertop'), .025).move(-2.35, 2.5, 1.0)

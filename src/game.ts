@@ -9,11 +9,14 @@ import { Ctx, Npc, Path } from './characters/npc'
 import { Rig } from './gameplay/camera'
 import { Player } from './gameplay/player'
 import { Quest, story } from './gameplay/story'
-import { CAST, Shadow } from './render/shadow'
+import { casts, Shadow } from './render/shadow'
 import { U } from './render/shared'
 import { UI } from './ui/ui'
+import { Gear } from './world/gear'
 import { Space, SPACE } from './world/space'
 import { Town } from './world/town'
+import { Crew } from './world/crew'
+import { Robots } from './world/robots'
 import { circuit, Scooter, Shuttle } from './world/traffic'
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), FACE = 3 // portrait layer
@@ -21,7 +24,7 @@ export interface Spot { id: string; who?: Npc; kind: string; verb: string; r: nu
 type Mode = 'title' | 'play' | 'talk' | 'scope' | 'pause'
 
 export class Game {
-  ui = new UI(); sound = new Sound(); input!: Input; r!: THREE.WebGLRenderer; scene = new THREE.Scene(); town = new Town(); space = new Space(); player!: Player; rig!: Rig; shadow!: Shadow
+  ui = new UI(); sound = new Sound(); input!: Input; r!: THREE.WebGLRenderer; scene = new THREE.Scene(); town = new Town(); space = new Space(); gear = new Gear(); robots = new Robots(); player!: Player; rig!: Rig; shadow!: Shadow
   cast!: { bench: Bench; dreel: Dreel; vander: Vander; gerald: Gerald; fenn: Fenn; nino: Nino; oort: Oort; dough: Dough[]; scooter: Scooter }; shuttle!: Shuttle; private rope = new Rope(); private bits!: Map<string, THREE.Object3D>; npcs: Npc[] = []
   mode: Mode = 'title'; private before: Mode = 'play'; private spots: Spot[] = []; private near: Spot | null = null; private cool = 0; quest: Quest = { met: false, found: 0, done: false, hummed: false, bits: [false, false, false] }; settings = { sound: true, sens: 1, invert: false, quality: 'Auto' }
   private face3 = new THREE.PerspectiveCamera(22, 1, 0.1, 30); private speaker: Npc | null = null; private lastSpeaker: Npc | null = null; private w = 1; private h = 1; private scale = 1; private maxScale = 1; private ft = 16; private ftN = 0; time = 0; counterTop = 1.24; private flick = 0; private lastDoor = 0; private far: { o: THREE.Object3D; p: THREE.Vector3 }[] = []; private timers: { t: number; ok: () => void }[] = []; private loose: { o: THREE.Object3D; v: THREE.Vector3; t: number; spin: number }[] = []; private dragHint = false; manual = false
@@ -32,11 +35,11 @@ export class Game {
     this.input = new Input(r.domElement, this.ui.touchEls); this.ui.input = this.input; this.ui.sound = this.sound; this.input.touch = touch; this.ui.setTouch(touch); this.input.onTouch = () => this.ui.setTouch(this.input.touch)
     try { Object.assign(this.settings, JSON.parse(localStorage.getItem('perigee') ?? '{}')) } catch { /* storage may be blocked */ } this.apply()
     this.maxScale = Math.min(devicePixelRatio || 1, touch ? 1.75 : 2); this.scale = this.settings.quality === 'Low' ? Math.min(1, this.maxScale) : Math.min(this.maxScale, 1.5)
-    const bits = track(loadGLB('bits.glb')), mov = track(loadGLB('movers.glb')); await Promise.all([this.town.load(), this.space.load()]); this.bits = dress(await bits, 'world'); const mv = dress(await mov, 'world'); this.scene.add(this.town.g, this.space.g); const col = this.town.col, T = this.town
+    const bits = track(loadGLB('bits.glb')), mov = track(loadGLB('movers.glb')); await Promise.all([this.town.load(), this.space.load()]); this.bits = dress(await bits, 'world'); const mv = dress(await mov, 'world'); this.scene.add(this.town.g, this.space.g); const col = this.town.col, T = this.town; await this.gear.load(T); this.scene.add(this.gear.g); this.gear.onThoomp = p => { if (this.mode !== 'title') this.sound.thoomp(p) }
     for (const [k, o] of T.nodes) if (/^town_/.test(k)) { const m = o as THREE.Mesh; m.geometry.computeBoundingSphere(); const h = m.children.find(c => c.name === 'hull'); if (h) this.far.push({ o: h, p: m.geometry.boundingSphere!.center.clone().add(m.position) }) }
     this.shadow = new Shadow(touch ? 1024 : 2048, 13); this.rig = new Rig(col); this.player = await new Player(col).load(); this.scene.add(this.player.a.root)
     // --- everybody else
-    const bit = (n: string) => { const o = this.bits.get(n)!.clone(); o.position.set(0, 0, 0); o.traverse(q => q.layers.enable(CAST)); return o }, fries = bit('fries'), disc = bit('disc'), b1 = T.at('bench1'), vander = new Vander(), dough = [new Dough(0), new Dough(1), new Dough(2)], road = T.data.road as number[][]
+    const bit = (n: string) => { const o = this.bits.get(n)!.clone(); o.position.set(0, 0, 0); casts(o); return o }, fries = bit('fries'), disc = bit('disc'), b1 = T.at('bench1'), vander = new Vander(), dough = [new Dough(0), new Dough(1), new Dough(2)], road = T.data.road as number[][]
     const bench = new Bench(b1, T.yaw('bench1'), b1.y, fries, bit('fry')), c = (this.cast = { bench, dreel: new Dreel(), vander, gerald: new Gerald(vander), fenn: new Fenn(), nino: new Nino(disc), oort: new Oort(), dough, scooter: new Scooter(new Path(circuit(road, 5, 31, 1.45, 4.3), true), mv.get('scooterpink')!) })
     this.npcs = [bench.plunk, bench.iris, c.dreel, c.vander, c.gerald, c.fenn, c.nino, c.oort, ...dough]
     await Promise.all([bench.load(col.ground(b1.x, b1.z)), c.scooter.load(), ...this.npcs.slice(2).map(n => n.load())])
@@ -47,7 +50,8 @@ export class Game {
     const lk = T.at('deckbench'), ly = T.yaw('deckbench'); dough[0].home = ly; dough[0].solid.off = true; dough[0].still = true; dough[0].put(lk.x - Math.cos(ly) * 0.55, lk.y, lk.z + Math.sin(ly) * 0.55, ly)
     const seat = T.nodes.get('swingseat')!, sw = (d: Dough) => { d.pos.copy(seat.localToWorld(V(0, -1.98, 0))); d.a.root.rotation.x = T.swing.a; d.home = T.yaw('swing') }; dough[1].mount = sw; dough[1].still = true; dough[1].solid.off = true; sw(dough[1]); const cc = T.at('couch'), cy = T.yaw('couch'); dough[2].home = cy; dough[2].still = true; dough[2].solid.off = true; dough[2].put(cc.x + Math.cos(cy) * 0.38, cc.y, cc.z - Math.sin(cy) * 0.38, cy)
     for (const x of [...this.npcs, c.scooter.pip]) { this.scene.add(x.a.root); if (!x.solid.off) col.solids.push(x.solid) } this.scene.add(fries, disc, this.rope.mesh, c.scooter.g); col.solids.push(c.scooter.solid)
-    this.shuttle = new Shuttle(new Path([[60, -34.7], [44, -34.6], ...circuit(road, 2, road.length - 3, 1.5, 4.25), [44, -31.6], [60, -31.4], [66, -33]], true), mv.get('shuttle')!, T, T.at('busstop')); this.scene.add(this.shuttle.g); col.solids.push(this.shuttle.solid); c.fenn.bus = this.shuttle.pos
+    await this.robots.load(T); this.scene.add(this.robots.g); this.robots.onDing = p => { if (this.mode !== 'title') this.sound.ding(p) }; for (const b of [this.robots.crumb, this.robots.sprout]) { this.npcs.push(b); this.scene.add(b.a.root); col.solids.push(b.solid) } const crew = await new Crew(this.robots.bubbles).load()
+    this.shuttle = new Shuttle(new Path([[60, -34.7], [44, -34.6], ...circuit(road, 2, road.length - 3, 1.5, 4.25), [44, -31.6], [60, -31.4], [66, -33]], true), mv.get('shuttle')!, T, T.at('busstop'), crew); { const w = mv.get('shuttle_glass') as THREE.Mesh; w.material = (T.nodes.get('bubbles') as THREE.Mesh).material; w.position.set(0, 0, 0); mv.get('shuttle')!.add(w) } for (let i = 0; i < 4; i++) { const o = this.robots.item('paperplane'); o.visible = false; this.scene.add(o); crew.planes.push({ o, v: V(), t: 0 }) } crew.onChat = (h, w, p) => { if (this.mode !== 'title') this.sound.chat(h, w, p) }; this.scene.add(this.shuttle.g); col.solids.push(this.shuttle.solid); c.fenn.bus = this.shuttle.pos
     { const P = this.shuttle.path; let best = 1e9; for (let s = P.len * 0.5; s < P.len; s += 0.5) { const q = P.at(s), d = Math.hypot(q.x - 3.4, q.z + 17.5); if (d < best) { best = d; this.shuttle.s = s } } this.shuttle.yaw = Math.PI }
     c.scooter.s = 66; story(this); this.wire(); this.resize(); addEventListener('resize', () => this.resize()); this.player.place(V(-0.15, 0.2, 4.2), 0.12); this.rig.snap(this.player.pos, 0); this.rig.shift = this.rig.portrait ? 0 : -1.25
     for (let i = 0; i < 40; i++) this.step(0.033); this.r.compile(this.scene, this.rig.cam); this.render(); this.ui.loading(1); this.ui.mode('title'); this.ui.showTitle(() => this.begin()); await this.ui.dark(false); let last = performance.now()
@@ -117,7 +121,7 @@ export class Game {
     // the neighbours
     const c = this.cast, all = [...this.npcs, c.scooter.pip], movers = [{ p: P.pos, r: 0.27 }, ...this.npcs.filter(n => n.a.root.visible && !n.solid.off).map(n => ({ p: n.pos, r: n.radius })), { p: c.scooter.pos, r: 0.5 }], x: Ctx = { dt, t: this.time, player: P.pos, eye: P.pos.clone().add(V(0, 1.2, 0)), col, movers: [], bark: (n, s, t) => { if (this.mode === 'play' || this.mode === 'title') this.bark(n, s, t) } }
     for (const n of this.npcs) { if (n instanceof Dough && n.state === 'gone') { n.solid.off = true; continue } const d = n.pos.distanceTo(P.pos); n.a.root.visible = n instanceof Dough || d < 62; x.movers = movers.filter(m => m.p !== n.pos && !(n === c.vander && m.p === c.gerald.pos) && !(n === c.gerald)); n.update(x) }
-    x.movers = movers.filter(m => m.p !== c.scooter.pos); const bus = this.shuttle; if (bus.g.visible) { const s = Math.sin(bus.yaw), k = Math.cos(bus.yaw); for (const o of [-2, 0, 2]) x.movers.push({ p: bus.pos.clone().add(V(s * o, 0, k * o)), r: 1.1 }) } c.scooter.update(x); if (c.scooter.bell) this.sound.ding(c.scooter.pos); x.movers = movers; bus.update(x); if (bus.blocked > 0.35 && bus.honk <= 0 && bus.g.visible) { bus.honk = 4; this.sound.honk(bus.pos) } bus.honk -= dt
+    x.movers = movers.filter(m => m.p !== c.scooter.pos); const bus = this.shuttle; if (bus.g.visible) { const s = Math.sin(bus.yaw), k = Math.cos(bus.yaw); for (const o of [-2, 0, 2]) x.movers.push({ p: bus.pos.clone().add(V(s * o, 0, k * o)), r: 1.1 }) } c.scooter.update(x); if (c.scooter.bell) this.sound.ding(c.scooter.pos); x.movers = movers; this.robots.update(x); bus.update(x); if (bus.blocked > 0.35 && bus.honk <= 0 && bus.g.visible) { bus.honk = 4; this.sound.honk(bus.pos) } bus.honk -= dt
     this.rope.mesh.visible = c.vander.a.root.visible; if (this.rope.mesh.visible) this.rope.set(c.vander.a.bonePos('handR').add(V(0, -0.05, 0)), c.gerald.a.bonePos('neck').add(V(0, 0.05, 0)), 1.9, c.gerald.pos.y)
     this.town.update(dt, [P.pos, c.dreel.pos]); if (this.town.door.want !== this.lastDoor) { this.lastDoor = this.town.door.want; this.sound.door(this.town.at('shopdoor')) }
     for (const l of this.loose) { l.t -= dt; l.v.y -= 14 * dt; l.o.position.addScaledVector(l.v, dt); l.o.rotation.x += l.spin * dt; const g = col.ground(l.o.position.x, l.o.position.z) + 0.12; if (l.o.position.y < g) { l.o.position.y = g; if (l.v.y < -1.2) this.sound.bounce(l.o.position); l.v.y *= -0.62; l.v.x *= 0.8; l.v.z *= 0.8; l.spin *= 0.8 } if (l.t < 0) l.o.removeFromParent() } this.loose = this.loose.filter(l => l.t > 0)
@@ -126,7 +130,7 @@ export class Game {
     const look = this.mode === 'play' || this.mode === 'scope' ? I.takeLook() : (I.takeLook(), { x: 0, y: 0 }); if (this.mode === 'title') { look.x = Math.cos(this.time * 0.22) * 0.0006; look.y = 0 }
     this.rig.update(dt, P.pos, look, P.heading, P.seat || this.mode !== 'play' ? 0 : Math.hypot(P.vel.x, P.vel.z), P.seat ? 1.12 : 1.30); if (this.mode !== 'scope') P.a.root.visible = this.rig.gap > 0.72
     if (this.mode === 'scope') { const s = this.rig.scope!; const d = this.rig.cam.getWorldDirection(V()); void s; this.ui.scope(true, this.space.sight(d, this.rig.cam.position) || (this.time % 9 < 4 && !this.dragHint ? '' : '')) }
-    this.space.update(dt, this.rig.cam.position); this.ui.update(dt, this.rig.cam, this.w, this.h, this.mode === 'talk' || this.mode === 'scope'); this.promptAt()
+    this.space.update(dt, this.rig.cam.position); this.gear.update(dt, P.pos, this.rig.cam.position); this.ui.update(dt, this.rig.cam, this.w, this.h, this.mode === 'talk' || this.mode === 'scope'); this.promptAt()
     const right = V(Math.cos(this.rig.yaw), 0, -Math.sin(this.rig.yaw)); this.sound.update(this.rig.cam.position, right, this.town.at('jukebox'), this.inside(), this.town.door.open, { p: bus.pos, v: bus.sound }, this.town.at('hatch'), this.quest.done, dt); void all
   }
   private scan() {
@@ -135,7 +139,7 @@ export class Game {
   }
   private promptAt() { const s = this.near; if (!s || this.mode !== 'play') { this.ui.setPrompt(null); return } const p = s.at().project(this.rig.cam); let x = (p.x * 0.5 + 0.5) * this.w, y = (0.5 - p.y * 0.5) * this.h; if (p.z > 1) { x = this.w / 2; y = this.h * 0.4 } this.ui.setPrompt({ x: clamp(x, 110, this.w - 110), y: clamp(y, 74, this.h * 0.80), verb: s.verb, kind: s.kind }) }
   render() {
-    const r = this.r, cam = this.rig.cam, P = this.player.pos; r.info.reset(); const f = this.rig.forward(); this.shadow.render(r, this.scene, P.clone().addScaledVector(f, 5)); const low = this.settings.quality === 'Low' || (this.settings.quality === 'Auto' && this.scale < 0.95); for (const h of this.far) h.o.visible = h.p.distanceTo(cam.position) < (low ? 34 : this.input.touch ? 50 : 1e4)
+    const r = this.r, cam = this.rig.cam, P = this.player.pos; r.info.reset(); const f = this.rig.forward(); this.shadow.render(r, this.scene, P.clone().addScaledVector(f, 5)); const low = this.settings.quality === 'Low' || (this.settings.quality === 'Auto' && this.scale < 0.95); for (const h of this.far) h.o.visible = h.p.distanceTo(cam.position) < (low ? 32 : this.input.touch ? 42 : 1e4)
     const ink = this.rig.portrait ? 0.80 : 1; U.uInk.value.set(3.4, 1.0, (2 * Math.tan(rad(cam.fov / 2)) / 1080) * ink, 0.62); const px = r.getPixelRatio(); U.uRes.value.set(this.w * px, this.h * px * 1); r.setViewport(0, 0, this.w, this.h); r.setScissorTest(false); r.setClearColor(SPACE); r.clear(); r.render(this.scene, cam); this.calls = [r.info.render.triangles, r.info.render.calls]
     if (this.speaker && this.ui.talking) this.portrait(this.speaker)
   } calls = [0, 0]
