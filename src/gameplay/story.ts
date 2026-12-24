@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import type { Npc } from '../characters/npc'
-import type { Mouth } from '../characters/face'
+import type { Mood } from '../acting/expressions'
 import { choose, rad } from '../core/math'
 import type { Game } from '../game'
 import type { Perigee } from '../places/perigee'
@@ -8,33 +8,36 @@ import type { Perigee } from '../places/perigee'
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
 /** shuffle bag, so nobody repeats themselves until they have run out of things to say */
 const bag = <T>(a: T[]) => { let q: T[] = [], last: T; return () => { if (!q.length) { q = [...a].sort(() => Math.random() - 0.5); if (q[0] === last && q.length > 1) q.push(q.shift()!) } return (last = q.shift()!) } }
-type Line = [Npc, string, Mouth?]
+/** who, what, how they feel about it, and anything else that happens as they start to say it */
+type Line = [Npc, string, Mood?, (() => void)?]
 
 export interface Quest { met: boolean; found: number; done: boolean; hummed: boolean; bits: boolean[] }
 
 /** Perigee Lane: all the words, and what happens when you say them. */
 export function story(g: Game, lane: Perigee) {
   const { ui, sound } = g, { town, cast: C } = lane, q: Quest = g.quest, { plunk, iris } = C.bench, { nino, dreel, vander, gerald, fenn, oort, dough } = C, pip = C.scooter.pip
-  const say = g.say.bind(g), ask = g.ask.bind(g), run = async (ls: Line[]) => { for (const [n, s, m] of ls) await say(n, s, m) }
+  const say = g.say.bind(g), ask = g.ask.bind(g), run = async (ls: Line[]) => { for (const [n, s, m, f] of ls) { f?.(); await say(n, s, m) } }
 
   // ---------------------------------------------------------------- the bench
+  const P = plunk.perf!, I = iris.perf!, soon = (p: typeof P, t: number, f: () => void) => () => p.after(t, f)
   const chat = bag<Line[]>([
-    [[plunk, 'I asked for no salt. I like to cry my own.', 'smile'], [iris, 'He\u2019s joking. He can\u2019t cry. We checked.', 'smirk']],
-    [[iris, 'There are four fries left. We\u2019re not talking about it.', 'flat'], [plunk, 'I\u2019m thinking about it, though. Loudly.', 'grin']],
-    [[plunk, 'Do you think that planet knows it\u2019s wearing a ring?', 'oh'], [iris, 'Nobody\u2019s told it. It seems happy.', 'smile']],
-    [[iris, 'I blinked earlier. Missed the entire Saturday Club.', 'flat'], [plunk, 'They\u2019ll be back. It\u2019s a roundabout.', 'laugh']],
-    [[plunk, 'That\u2019s the third bath this week.', 'smirk'], [iris, 'Same bath.', 'flat'], [plunk, 'Same bath?', 'oh'], [iris, 'He won\u2019t get out.', 'flat']],
-    [[plunk, 'My mum says if I sit here any longer I\u2019ll count as furniture.', 'grin'], [iris, 'She\u2019s already had you valued.', 'smirk']],
+    [[plunk, 'I asked for no salt. I like to cry my own.', 'proud'], [iris, 'He\u2019s joking. He can\u2019t cry. We checked.', 'sarcastic']],
+    [[iris, 'There are four fries left. We\u2019re not talking about it.', 'suspicious', soon(P, 1.1, () => P.glance(() => C.bench.carton.position, 1.2))], [plunk, 'I\u2019m thinking about it, though. Loudly.', 'mischievous']],
+    [[plunk, 'Do you think that planet knows it\u2019s wearing a ring?', 'amazement', () => P.look(plunk.pos.clone().add(V(14, 16, -40)), 2.2)], [iris, 'Nobody\u2019s told it. It seems happy.', 'happy']],
+    [[iris, 'I blinked earlier. Missed the entire Saturday Club.', 'disappointed', soon(I, 0.9, () => I.blink(0.5))], [plunk, 'They\u2019ll be back. It\u2019s a roundabout.', 'delighted']],
+    [[plunk, 'That\u2019s the third bath this week.', 'suspicious', () => P.look(() => iris.head(), 1.6)], [iris, 'Same bath.', 'disbelief'], [plunk, 'Same bath?', 'realisation'], [iris, 'He won\u2019t get out.', 'disbelief']],
+    [[plunk, 'My mum says if I sit here any longer I\u2019ll count as furniture.', 'proud'], [iris, 'She\u2019s already had you valued.', 'smug', soon(P, 1.4, () => { P.do('laugh', { size: 0.8 }); P.feel('delighted', 1, 2.4) })]],
   ])
   let met = false
   g.person(plunk, 2.4, async () => {
     if (!met) {
-      met = true; await say(plunk, 'Ham! Quick, settle something. If you dip a fry in a milkshake, is that soup?', 'laugh'); await say(iris, 'He\u2019s been like this since breakfast.', 'flat')
-      if ((await ask(iris, 'Go on, then. Is it soup?', ['It\u2019s soup.', 'It\u2019s a cry for help.'], 'smirk')) === 0) { await say(plunk, 'THANK you. Finally, somebody with vision.', 'laugh'); await say(iris, 'One eye and I still saw that coming.', 'flat') } else { await say(iris, 'At last. A professional opinion.', 'smile'); await say(plunk, 'Soup can be both.', 'smile') }
-      if (!q.met) { await say(plunk, 'Anyway, something beige just ran out of Saturnino\u2019s. It waved, so I waved back.', 'smile'); await say(iris, 'Nino\u2019s inside, shouting at a jar. You should probably look at that.', 'smirk') } return
+      met = true; I.after(2.6, () => I.odd()); await say(plunk, 'Ham! Quick, settle something. If you dip a fry in a milkshake, is that soup?', 'excited'); await say(iris, 'He\u2019s been like this since breakfast.', 'bored')
+      if ((await ask(iris, 'Go on, then. Is it soup?', ['It\u2019s soup.', 'It\u2019s a cry for help.'], 'sarcastic')) === 0) { P.do('pump'); await say(plunk, 'THANK you. Finally, somebody with vision.', 'delighted'); I.blink(0.55); await say(iris, 'One eye and I still saw that coming.', 'disbelief') } else { await say(iris, 'At last. A professional opinion.', 'smug'); I.after(1.0, () => I.odd()); await say(plunk, 'Soup can be both.', 'proud') }
+      if (!q.met) { P.after(2.7, () => P.do('wave')); await say(plunk, 'Anyway, something beige just ran out of Saturnino\u2019s. It waved, so I waved back.', 'happy'); await say(iris, 'Nino\u2019s inside, shouting at a jar. You should probably look at that.', 'sarcastic') } return
     }
-    if (q.done && !flags.after) { flags.after = true; return run([[plunk, 'You put Dolores in your BACKPACK? With your homework?', 'gasp'], [iris, 'That bread\u2019s had a better weekend than we have.', 'flat'], [plunk, 'It\u2019s not too late. We could go up the steps.', 'smile'], [iris, '\u2026Let\u2019s not lose our heads.', 'smile']]) }
-    if (q.met && !q.done && !flags.hint) { flags.hint = true; return run([[plunk, 'One bit went down to the lookout. Rolled, really. Very dignified.', 'smile'], [iris, 'I saw one on the swing by the playground. It was yelling at nobody to push harder.', 'smirk']]) }
+    if (lane.boxSeen && !flags.box) { flags.box = true; return run([[iris, 'He thinks if he can\u2019t see the box, you can\u2019t either.', 'sarcastic', soon(P, 0.7, () => { P.look(plunk.pos.clone().add(V(5, 4.5, 6)), 5); P.feel('innocent', 1.2) })], [plunk, 'What box?', 'forced', () => g.fx.sweat(plunk.a, -1, 1)], [iris, 'It has your name on it, Plunk.', 'disbelief'], [plunk, 'It\u2019s a popular name.', 'innocent']]) }
+    if (q.done && !flags.after) { flags.after = true; return run([[plunk, 'You put Dolores in your BACKPACK? With your homework?', 'shocked'], [iris, 'That bread\u2019s had a better weekend than we have.', 'sarcastic'], [plunk, 'It\u2019s not too late. We could go up the steps.', 'excited'], [iris, '\u2026Let\u2019s not lose our heads.', 'concern']]) }
+    if (q.met && !q.done && !flags.hint) { flags.hint = true; return run([[plunk, 'One bit went down to the lookout. Rolled, really. Very dignified.', 'happy'], [iris, 'I saw one on the swing by the playground. It was yelling at nobody to push harder.', 'intrigued']]) }
     await run(chat())
   }, iris)
   const flags: Record<string, boolean> = {}

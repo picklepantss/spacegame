@@ -80,4 +80,7 @@ export function look(e: Emotion, k = 1, own: Partial<Record<Emotion, Partial<Exp
 }
 /** the old one-word moods, as feelings, for lines that were written before anybody could act */
 export const FROM_MOUTH: Partial<Record<Mouth, [Emotion, number]>> = { smile: ['happy', 0.6], flat: ['disbelief', 0.8], laugh: ['delighted', 0.9], ah: ['excited', 0.5], ee: ['forced', 0.7], oh: ['curious', 0.9], frown: ['disappointed', 0.8], smirk: ['smug', 0.8], grin: ['mischievous', 0.9], mm: ['concentrating', 0.6], gasp: ['shocked', 0.9], wobble: ['nervous', 0.8] }
+/** how a line can be marked in a script */
+export type Mood = Mouth | Emotion
+export const feeling = (m: Mood): [Emotion, number] => (isEmotion(m) ? [m, 1] : FROM_MOUTH[m] ?? ['neutral', 0])
 export const isEmotion = (s: string): s is Emotion => s in EXPRESSIONS

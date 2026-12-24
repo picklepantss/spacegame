@@ -26,9 +26,9 @@ export class Studio {
     const tabs = el('div', 'st-tabs', '', p); for (const [k, n] of [['faces', 'Faces'], ['moves', 'Moves'], ['walk', 'Walk and talk'], ['scenes', 'Scenes']]) { const b = el('button', '', n, tabs); b.dataset.t = k; b.onclick = () => { this.tab = k; this.fill() } }
     this.body = el('div', 'st-body', '', p); this.bar = el('div', 'st-bar', '', p); this.controls(); this.gestures()
   }
-  async open() { document.body.append(this.root); await this.room.load(); this.ready = true; this.room.onCue = (w, at) => this.cue(w, at); this.room.onChar = w => { this.voice = w }; this.pick('plunk'); this.room.snap(); return this }
+  async open() { document.body.append(this.root); document.body.classList.add('rehearsing'); if (this.ready) this.room.enter(); else await this.room.load(); this.ready = true; this.room.onCue = (w, at) => this.cue(w, at); this.room.onChar = w => { this.voice = w }; this.pick('plunk'); this.room.snap(); return this }
   private voice: Who = 'plunk'; private blipT = 0
-  leave() { this.room.leave(); this.root.remove(); this.close?.() }
+  leave() { this.room.leave(); this.root.remove(); document.body.classList.remove('rehearsing'); this.close?.() }
   private cue(w: string, at: THREE.Vector3) { const s = this.sound; if (!s) return; if (w === 'step') s.step(0.2); else s.act(w, at) }
   private pick(w: Who) { this.emotion = null; this.room.show(w); this.fill() }
   private btn(label: string, parent: HTMLElement, f: (b: HTMLButtonElement) => void, on = false) { const b = el('button', 'st-b' + (on ? ' on' : ''), label, parent); b.onclick = () => f(b); return b }

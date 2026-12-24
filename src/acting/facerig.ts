@@ -4,7 +4,7 @@ import { clamp, damp, lerp, rad, rnd, sat, smooth } from '../core/math'
 import { EYE, EyePose } from '../characters/face'
 import type { Actor } from '../characters/actor'
 import { CALM, Emotion, Expression, EXPRESSIONS, Feel, FEEL_KEYS, look, Look } from './expressions'
-import { mixMouth, MouthShape, MOUTH_KEYS, Moulds, setMouth, SHAPES } from './mouth'
+import { mixMouth, Mouth, MouthShape, MOUTH_KEYS, Moulds, setMouth, SHAPES } from './mouth'
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
 /** how quickly each part answers, and how far it overshoots before it settles: eyes first, brows close behind, cheeks and body last */
@@ -17,6 +17,7 @@ export class FaceRig {
   emotion: Emotion = 'neutral'; amount = 0; own: Partial<Record<Emotion, Partial<Expression>>> = {}
   /** the numbers on screen right now */
   now: Feel = { ...CALM }; private v: Feel = FEEL_KEYS.reduce((o, k) => { o[k] = 0; return o }, {} as Feel); m: MouthShape = { ...SHAPES.smile }
+  /** a mouth with something in it does what eating needs, whatever the rest of the face is feeling */ mouthful: Mouth | null = null
   /** a loud voice opens wider */ volume = 1; /** set to pose the whole thing by hand (the studio does) */ over: Partial<Feel> | null = null
   private from: Look | null = null; private to: Look | null = null; private k = 0; private want = 0; private left = Infinity; private speed = 1; private snap = 1
   private blinkT = rnd(1, 4); private blink = 0; private slow = 0.17; private flap = 0; private say: Partial<MouthShape> | null = null; private sayK = 0; private lx = 0; private ly = 0; private sacT = 0; private sacX = 0; private sacY = 0; private mould: Moulds | null = null; private size = 0.1; private t = rnd(50); private wink = 0; private winkS = 1
@@ -44,10 +45,10 @@ export class FaceRig {
     // --- where every number would like to be
     const w = this.to ? this.k : 0, T = this.to?.f, L = Math.min(1.5, Math.max(0.35, this.speed)), O = this.over; const n = this.now
     for (const q of FEEL_KEYS) {
-      const base = q === 'open' ? d.open : q === 'low' ? d.low : CALM[q]; let to = T ? lerp(base, T[q], w) : base; if (O && O[q] !== undefined) to = O[q]!
+      const base = q === 'open' ? d.open : q === 'low' ? d.low : CALM[q]; let to = T ? lerp(base, T[q], w) : base; if (O && O[q] !== undefined) to = O[q]!; if (q === 'puff' && this.mouthful === 'mm') to = Math.max(to, 0.55)
       const [f, z] = SNAP[q] ?? [9, 0.75], W = f * L; let x = n[q], v = this.v[q]; const s = Math.max(1, Math.ceil(dt / 0.012)), h = dt / s; if (dt > 0) for (let i = 0; i < s; i++) { v += (W * W * (to - x) - 2 * z * W * v) * h; x += v * h } n[q] = x; this.v[q] = v
     }
-    const shape = SHAPES[d.mouth] ?? SHAPES.smile, goal = this.to ? mixMouth(shape, this.to.m, w) : shape, gk = this.to ? (w > 0.5 ? this.to.m.grit : shape.grit) : shape.grit
+    const full = a.talking > 0 ? null : this.mouthful, shape = SHAPES[full ?? d.mouth] ?? SHAPES.smile, goal = this.to && !full ? mixMouth(shape, this.to.m, w) : shape, gk = this.to && !full ? (w > 0.5 ? this.to.m.grit : shape.grit) : shape.grit
     // --- talking: syllables ride on the expression
     const talk = a.talking > 0; if (talk) { a.talking -= dt; this.flap -= dt; if (this.flap < 0 || !this.say) { this.flap = rnd(0.06, 0.12); let s = this.say; while (s === this.say) s = SPEAK[Math.floor(rnd(SPEAK.length))]; this.say = s } } this.sayK = damp(this.sayK, talk ? 1 : 0, talk ? 45 : 16, dt)
     const g = { ...goal }, K = this.sayK; if (K > 0.01 && this.say) { const s = this.say, big = (s.open ?? 0) * this.volume; g.open = lerp(goal.open, big, K); g.w = lerp(goal.w, lerp(s.w ?? 0.5, goal.w, 0.40), K); g.round = lerp(goal.round, s.round ?? 0, K); g.teeth = lerp(goal.grit > 0.5 ? 0.15 : goal.teeth, s.teeth ?? 0, K); g.tongue = lerp(goal.tongue, s.tongue ?? 0, K); g.up = lerp(goal.up, 0.25, K); g.curve = goal.curve * (1 - 0.35 * K); g.dimple = goal.dimple * (1 - K * 0.6) }
@@ -57,7 +58,7 @@ export class FaceRig {
     this.blinkT -= dt * Math.max(0, n.blink); if (this.blinkT < 0) { this.blink = 1; this.slow = n.open < 0.55 ? 0.24 : 0.17; this.blinkT = Math.random() < 0.18 ? 0.22 : rnd(1.6, 5.5) } this.blink = Math.max(0, this.blink - dt / this.slow); const q0 = 1 - this.blink, b = this.blink > 0 ? smooth(0, 0.35, q0) * smooth(1, 0.55, q0) : 0; this.wink = Math.max(0, this.wink - dt / 0.55); const wk = smooth(0, 0.2, this.wink) * smooth(1, 0.8, this.wink)
     // --- eyes are never quite still
     this.sacT -= dt * lerp(0.4, 1, sat(n.dart)); if (this.sacT < 0) { this.sacT = n.dart > 1.4 ? rnd(0.12, 0.6) : rnd(0.5, 2.4); const r = n.dart; this.sacX = rnd(-0.12, 0.12) * r; this.sacY = rnd(-0.07, 0.07) * r } const tr = n.shake * 0.02
-    this.lx = damp(this.lx, a.gaze.yaw + this.sacX + n.lookX + a.glance.x, 30, dt); this.ly = damp(this.ly, a.gaze.pitch + this.sacY + n.lookY + a.glance.y, 30, dt)
+    this.lx = damp(this.lx, clamp(a.gaze.yaw + this.sacX + n.lookX + a.glance.x, -0.72, 0.72), 30, dt); this.ly = damp(this.ly, clamp(a.gaze.pitch + this.sacY + n.lookY + a.glance.y, -0.52, 0.52), 30, dt)
     const on = clamp(2.6 * (Math.abs(n.brow) + Math.abs(n.browA) + Math.abs(n.knit) + Math.abs(n.knitA) + Math.abs(n.arch) * 0.5) - 0.15, 0, 1), P: EyePose = EYE()
     for (const e of a.eyes) {
       const s = e.side, h = s === 0 ? 0 : s; P.open = n.open + n.openA * h - e.d.rest + a.glance.lid; P.low = n.low + n.lowA * h; P.knit = n.knit + n.knitA * h; P.bow = n.bow; P.brow = n.brow + n.browA * (s === 0 ? 0.7 : h); P.browOn = on; P.arch = n.arch; P.wide = n.wide; P.tall = n.tall; P.pupil = n.pupil; P.glint = n.glint

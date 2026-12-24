@@ -1,10 +1,14 @@
 import * as THREE from 'three'
+import { Director } from './acting/director'
+import type { Emotion, Mood } from './acting/expressions'
+import { Fx } from './acting/fx'
+import type { Performer } from './acting/performer'
+import type { Stage } from './acting/scenes'
 import { dress, loadGLB, progress, track } from './core/assets'
 import { Sound } from './core/audio'
 import { Input } from './core/input'
 import { clamp, damp, rad, rnd, sat, smooth, wrap } from './core/math'
 import { CARDS } from './characters/cast'
-import type { Mouth } from './characters/face'
 import type { Ctx, Npc } from './characters/npc'
 import { Rig } from './gameplay/camera'
 import { Player } from './gameplay/player'
@@ -13,6 +17,7 @@ import { Perigee } from './places/perigee'
 import type { Mover, Place, PlaceId, Spot } from './places/place'
 import { Shadow } from './render/shadow'
 import { U } from './render/shared'
+import type { Studio } from './studio/studio'
 import { UI } from './ui/ui'
 import { Space, SPACE } from './world/space'
 
@@ -22,7 +27,7 @@ type Mode = 'title' | 'play' | 'talk' | 'scope' | 'pause'
 
 export class Game {
   ui = new UI(); sound = new Sound(); input!: Input; r!: THREE.WebGLRenderer; scene = new THREE.Scene(); space = new Space(); places: Partial<Record<PlaceId, Place>> = {}; place!: Place; player!: Player; rig!: Rig; shadow!: Shadow
-  bits!: Map<string, THREE.Object3D>
+  bits!: Map<string, THREE.Object3D>; /** drawn effects, and whoever is directing the small scenes */ fx = new Fx(); dir = new Director(); private studio: Studio | null = null; private rehearsing = false; private party: Npc[] = []
   mode: Mode = 'title'; private before: Mode = 'play'; private near: Spot | null = null; private cool = 0; quest: Quest = { met: false, found: 0, done: false, hummed: false, bits: [false, false, false] }; settings = { sound: true, sens: 1, invert: false, quality: 'Auto' }
   private face3 = new THREE.PerspectiveCamera(22, 1, 0.1, 30); private speaker: Npc | null = null; private lastSpeaker: Npc | null = null; private w = 1; private h = 1; private scale = 1; private maxScale = 1; private ft = 16; private ftN = 0; time = 0; counterTop = 1.24; private flick = 0; private timers: { t: number; ok: () => void }[] = []; private loose: { o: THREE.Object3D; v: THREE.Vector3; t: number; spin: number }[] = []; private dragHint = false; manual = false
 
@@ -32,11 +37,11 @@ export class Game {
     this.input = new Input(r.domElement, this.ui.touchEls); this.ui.input = this.input; this.ui.sound = this.sound; this.input.touch = touch; this.ui.setTouch(touch); this.input.onTouch = () => this.ui.setTouch(this.input.touch)
     try { Object.assign(this.settings, JSON.parse(localStorage.getItem('perigee') ?? '{}')) } catch { /* storage may be blocked */ } this.apply()
     this.maxScale = Math.min(devicePixelRatio || 1, touch ? 1.75 : 2); this.scale = this.settings.quality === 'Low' ? Math.min(1, this.maxScale) : Math.min(this.maxScale, 1.5)
-    const bits = track(loadGLB('bits.glb')), home = (this.places.perigee = new Perigee(this)); this.player = new Player(); this.rig = new Rig(); await Promise.all([this.space.load(), this.player.load(), bits.then(b => { this.bits = dress(b, 'world') })]); await home.build(); this.scene.add(this.space.g, this.player.a.root)
+    const bits = track(loadGLB('bits.glb')), home = (this.places.perigee = new Perigee(this)); this.player = new Player(); this.rig = new Rig(); await Promise.all([this.space.load(), this.player.load(), bits.then(b => { this.bits = dress(b, 'world') })]); await home.build(); this.scene.add(this.space.g, this.player.a.root, this.fx.mesh); this.acts(this.player.perf)
     this.shadow = new Shadow(touch ? 1024 : 2048, 13)
     this.enter(home); this.wire(); this.resize(); addEventListener('resize', () => this.resize()); this.player.place(home.start().p, 0.12); this.rig.snap(this.player.pos, 0); this.rig.shift = this.rig.portrait ? 0 : -1.25
     for (let i = 0; i < 40; i++) this.step(0.033); this.r.compile(this.scene, this.rig.cam); this.render(); this.ui.loading(1); this.ui.mode('title'); this.ui.showTitle(() => this.begin()); await this.ui.dark(false); let last = performance.now()
-    const loop = (t: number) => { requestAnimationFrame(loop); if (this.manual) return; const ms = t - last; last = t; if (document.hidden) return; this.pace(ms); this.step(clamp(ms / 1000, 0.001, 0.05)); this.render() }; requestAnimationFrame(loop)
+    const loop = (t: number) => { requestAnimationFrame(loop); if (this.manual) return; const ms = t - last; last = t; if (document.hidden) return; if (this.rehearsing) { this.studio?.frame(clamp(ms / 1000, 0.001, 0.05)); return } this.pace(ms); this.step(clamp(ms / 1000, 0.001, 0.05)); this.render() }; requestAnimationFrame(loop)
   }
   private wire() {
     const I = this.input, pl = this.player; I.onPause = () => this.pause(); I.onLockLost = () => { if (this.mode === 'play') this.pause() }; this.ui.onPause(() => this.pause()); document.addEventListener('visibilitychange', () => { this.sound.suspend(document.hidden); if (document.hidden && this.mode === 'play') this.pause() })
@@ -48,6 +53,7 @@ export class Game {
   private home() { const s = this.place.start(); this.player.place(s.p, s.yaw) }
   /** make a district the one we are in */
   enter(to: Place) {
+    this.dir.cancel(); this.fx.clear(); for (const n of to.npcs) if (n.perf) this.acts(n.perf)
     if (this.place) { this.place.g.removeFromParent(); this.ui.clearBarks() } this.place = to; this.scene.add(to.g); to.town.activate(); this.player.col = this.rig.col = to.town.col; this.near = null; for (const l of this.loose) l.o.removeFromParent(); this.loose = []; if (!to.told) { to.told = true; to.story() }
   }
   private begin() {
@@ -56,30 +62,44 @@ export class Game {
   }
   private apply() { const s = this.settings; this.sound.mute(!s.sound); this.input.sens = s.sens; this.input.invert = s.invert; if (s.quality === 'Low') this.scale = Math.min(1, this.maxScale); if (s.quality === 'High') this.scale = this.maxScale; if (this.r) this.resize(); try { localStorage.setItem('perigee', JSON.stringify(s)) } catch { /* fine */ } }
   pause() {
-    if (this.mode === 'title') return; if (this.mode === 'scope') return this.leaveScope(); if (this.mode === 'pause') { this.ui.hideMenu(); this.mode = this.before; this.ui.mode(this.mode); this.input.free = this.mode !== 'play'; this.input.clear(); if (this.mode === 'play') this.input.lock(); return }
-    if (this.mode === 'talk') return; this.before = this.mode; this.mode = 'pause'; this.ui.mode('pause'); this.input.free = true; this.input.unlock(); this.ui.setPrompt(null); this.ui.showMenu({ resume: () => this.pause(), unstick: () => { this.player.seat = null; this.player.a.sit = 0; this.home(); this.rig.snap(this.player.pos, this.place.start().yaw - Math.PI) }, settings: this.settings, change: () => this.apply() }, this.place.goal())
+    if (this.rehearsing) return this.studio?.leave(); if (this.mode === 'title') return; if (this.mode === 'scope') return this.leaveScope(); if (this.mode === 'pause') { this.ui.hideMenu(); this.mode = this.before; this.ui.mode(this.mode); this.input.free = this.mode !== 'play'; this.input.clear(); if (this.mode === 'play') this.input.lock(); return }
+    if (this.mode === 'talk') return; this.before = this.mode; this.mode = 'pause'; this.ui.mode('pause'); this.input.free = true; this.input.unlock(); this.ui.setPrompt(null); this.ui.showMenu({ resume: () => this.pause(), unstick: () => { this.player.seat = null; this.player.a.sit = 0; this.home(); this.rig.snap(this.player.pos, this.place.start().yaw - Math.PI) }, rehearse: () => void this.rehearse(), settings: this.settings, change: () => this.apply() }, this.place.goal())
+  }
+  /** the rehearsal room: the same actors, on a stage, doing whatever you ask. Fetched the first time somebody goes in */
+  private async rehearse() {
+    if (this.rehearsing) return; this.ui.hideMenu(); await this.ui.dark(true); try { this.studio ??= new (await import('./studio/studio')).Studio(this.r, this.sound, () => void this.rehearsed()); this.studio.resize(this.w, this.h); await this.studio.open(); this.rehearsing = true } catch (e) { console.error(e); this.mode = this.before; this.pause() } await this.ui.dark(false)
+  }
+  private async rehearsed() { this.rehearsing = false; this.resize(); this.mode = this.before; this.pause() }
+  // ------------------------------------------------------------------ acting
+  /** sounds and effects for somebody's gestures */
+  private acts(p: Performer) { p.fx = this.fx; p.cue = (w, at) => { if (this.mode !== 'title') this.sound.act(w, at) } }
+  /** where a scene in the street gets its effects, its voices and its noises */
+  stage: Stage = {
+    fx: this.fx, sound: (w, at) => { if (this.mode !== 'title') this.sound.act(w, at) },
+    line: (p, text, e, k) => { const n = this.place.npcs.find(n => n.perf === p), secs = 0.35 + text.length * 0.052; p.say(text, e, k); p.b.talking = secs; if (n) { this.ui.bark(n, () => n.head().add(V(0, 0.52, 0)), text, secs + 1); if (this.mode !== 'title') this.sound.blip(n.card.voice, n.card.wave, n.pos) } return secs },
   }
   // ------------------------------------------------------------------ helpers for the story
   spot(s: Spot) { this.place.spots.push(s) }
   rename(n: Npc, verb: string) { const s = this.place.spots.find(s => s.who === n); if (s) s.verb = verb }
   person(n: Npc, r: number, f: () => Promise<unknown>, also?: Npc, verb?: string) { this.spot({ who: n, id: n.card.id + this.place.spots.length, kind: 'talk', verb: verb ?? (also ? `${n.card.name} & ${also.card.name}` : n.card.name), r, on: () => n.a.root.visible, at: () => { const h = n.head(); if (also) h.lerp(also.head(), 0.5); return h.add(V(0, n.card.id === 'dough' ? 0.32 : n.card.id === 'fenn' ? 0.55 : n.card.id === 'nino' ? 0.72 : 0.50, 0)) }, act: () => this.converse(n, f, also) }) }
   async converse(n: Npc, f: () => Promise<unknown>, also?: Npc) {
-    n.talkCount++; n.talking = true; if (also) also.talking = true; this.face(n.pos); const m = n.pos.clone(); if (also) m.lerp(also.pos, 0.5); const d = m.clone().sub(this.player.pos), l = Math.max(0.6, Math.hypot(d.x, d.z)), base = Math.atan2(-d.x, -d.z), el = Math.atan2(n.head().y - this.player.pos.y - 1.2, l)
+    this.dir.cancel(); this.party = also ? [n, also] : [n]; n.talkCount++; n.talking = true; if (also) also.talking = true; this.face(n.pos); const m = n.pos.clone(); if (also) m.lerp(also.pos, 0.5); const d = m.clone().sub(this.player.pos), l = Math.max(0.6, Math.hypot(d.x, d.z)), base = Math.atan2(-d.x, -d.z), el = Math.atan2(n.head().y - this.player.pos.y - 1.2, l)
     // step to whichever side of the pair has more room for the camera
     const mid = this.player.pos.clone().lerp(m, 0.5).setY(this.player.pos.y + 1), turn = l < 1.8 ? 0.92 : 0.60, room = (k: number) => this.town.col.sweep(mid, mid.clone().add(V(Math.sin(base + k * turn) * 4, 0.5, Math.cos(base + k * turn) * 4)), 0.25), cur = wrap(this.rig.yaw - base) >= 0 ? 1 : -1, k = room(-cur) > room(cur) + 0.2 ? -cur : cur
     // something solid between us (a counter, a railing): talk over it, not through it
     const lift = (v: THREE.Vector3) => v.clone().setY(this.player.pos.y + 0.74), wall = this.town.col.sweep(lift(this.player.pos), lift(m), 0.1) < 0.98
     if (el > 0.4) this.rig.focus = { p: m, w: 0.12, yaw: base + k * 0.12, dist: 1.05, pitch: -el * 0.62, h: 1.3 }
     else this.rig.focus = { p: m, w: clamp(1.5 - l * 0.12, 0.5, 1), yaw: base + k * turn, dist: clamp(0.72 + l * 0.10, 0.8, 1.1), pitch: rad(7), h: wall ? 1.5 : 0.74 }
-    try { await f() } finally { n.talking = false; n.express = null; if (also) { also.talking = false; also.express = null } }
+    try { await f() } finally { for (const p of this.party) { p.talking = false; p.compose() } this.party = [] }
   }
   /** run an interaction: the world carries on, the player's hands are busy */
   private async doing(s: Spot) { this.mode = 'talk'; this.ui.mode('talk'); this.ui.setPrompt(null); this.near = null; this.player.frozen = true; this.input.free = true; this.input.unlock(); this.sound.pop(); try { await s.act() } catch (e) { console.error(e) } this.ui.endTalk(); this.setSpeaker(null); this.cool = 0.4; this.rig.focus = this.player.seat ? this.rig.focus : null; this.player.frozen = false; if ((this.mode as Mode) === 'talk') { this.mode = 'play'; this.ui.mode('play'); this.input.free = false; this.input.clear(); this.input.lock() } }
-  private speak(n: Npc, s: string, mood: Mouth = 'smile', choices?: string[]) { this.setSpeaker(n); n.express = mood; let k = 0; return this.ui.say(n.card, s, { choices, onChar: c => { if (/[\w\u2019]/.test(c)) { n.a.talking = 0.11; if (k++ % 2 === 0) this.sound.blip(n.card.voice, n.card.wave) } } }) }
-  async say(n: Npc, s: string, mood?: Mouth) { await this.speak(n, s, mood) }
-  ask(n: Npc, s: string, choices: string[], mood?: Mouth) { return this.speak(n, s, mood, choices) }
+  /** who is talking, how they feel about it, and what everybody else makes of it */
+  private async speak(n: Npc, s: string, mood: Mood = 'smile', choices?: string[]) { this.setSpeaker(n); const e: Emotion = n.express(s, mood), head = () => n.head(); for (const o of this.party) if (o !== n) o.perf?.hear(head, e); this.player.hear(head, e); let k = 0; const r = await this.ui.say(n.card, s, { choices, onChar: c => { if (/[\w\u2019]/.test(c)) { n.a.talking = 0.11; if (k++ % 2 === 0) this.sound.blip(n.card.voice, n.card.wave) } } }); n.perf?.hush(); if (choices) await this.wait(this.player.answer(choices[r]) * 0.6); return r }
+  async say(n: Npc, s: string, mood?: Mood) { await this.speak(n, s, mood) }
+  ask(n: Npc, s: string, choices: string[], mood?: Mood) { return this.speak(n, s, mood, choices) }
   wait(s: number) { return new Promise<void>(ok => this.timers.push({ t: s, ok })) }
-  bark(n: Npc, s: string, secs = 2.6) { this.ui.bark(n, () => n.head().add(V(0, n.card.id === 'gerald' ? 0.3 : n.card.id === 'nino' ? 0.75 : n.card.id === 'fenn' ? 0.6 : 0.52, 0)), s, secs); if (this.mode !== 'title') this.sound.blip(n.card.voice, n.card.wave, n.pos) }
+  bark(n: Npc, s: string, secs = 2.6) { if (n.a && !/^\*/.test(s)) n.a.talking = Math.min(secs - 0.4, 0.25 + s.length * 0.045); this.ui.bark(n, () => n.head().add(V(0, n.card.id === 'gerald' ? 0.3 : n.card.id === 'nino' ? 0.75 : n.card.id === 'fenn' ? 0.6 : 0.52, 0)), s, secs); if (this.mode !== 'title') this.sound.blip(n.card.voice, n.card.wave, n.pos) }
   face(p: THREE.Vector3) { const y = Math.atan2(p.x - this.player.pos.x, p.z - this.player.pos.z); if (!this.player.seat) this.player.yaw += wrap(y - this.player.yaw) * 0.0; this.want = y } private want: number | null = null
   private setSpeaker(n: Npc | null) { if (this.lastSpeaker === n) { this.speaker = n; return } this.lastSpeaker?.a.root.traverse(o => o.layers.disable(FACE)); n?.a.root.traverse(o => o.layers.enable(FACE)); this.speaker = this.lastSpeaker = n; if (this.lastExpr && this.lastExpr !== n) this.lastExpr.a.talking = 0; this.lastExpr = n } private lastExpr: Npc | null = null
   sit(p: THREE.Vector3, yaw: number, _h: number, view?: { yaw: number; pitch: number }) { const g = this.town.col.floor(V(this.player.pos.x, this.player.pos.y + 0.1, this.player.pos.z), 0.3), h = p.y - g; this.player.sit(p.clone().setY(g), yaw, h); this.rig.focus = { p: p.clone(), w: 0.0, yaw: view?.yaw ?? yaw + Math.PI + 0.5, pitch: view?.pitch ?? rad(6), dist: 1 }; setTimeout(() => { if (this.rig.focus && this.player.seat) this.rig.focus = null }, 1500) }
@@ -100,6 +120,7 @@ export class Game {
     this.cool -= dt; if (play) this.scan(); if (this.near && play && this.cool < 0 && I.takeAct()) { if (P.seat) P.stand(); void this.doing(this.near) } else if (this.mode === 'scope') { if (I.takeAct() || I.takeJump()) this.leaveScope() } else if (play && P.seat && I.takeAct()) { P.stand(); this.rig.focus = null }
     if (this.mode === 'title') P.lookAt = this.rig.cam.position.clone().add(V(-0.3, 0, 0)); else { P.lookAt = null; if (this.speaker) P.lookAt = this.speaker.head(); else if (this.near && this.near.kind !== 'sit') P.lookAt = this.near.at().add(V(0, -0.35, 0)); else { let b = 4.6; for (const n of [...this.place.npcs, ...this.place.others()]) if (n.a.root.visible && n.near < b && n.near > 0.3) { b = n.near; P.lookAt = n.head() } if (P.lookAt && P.vel.length() > 3.4) P.lookAt = null } }
     if (this.want !== null) { if (this.mode === 'talk' && !P.seat) P.yaw += wrap(this.want - P.yaw) * (1 - Math.exp(-11 * dt)); else this.want = null }
+    P.interest = play && !!this.near && this.near.kind !== 'talk' && this.near.kind !== 'sit'; this.dir.update(dt); this.fx.update(dt)
     P.update(dt, wish, I.run, () => play && I.takeJump(), f)
     // the neighbours
     const L = this.place, movers: Mover[] = [{ p: P.pos, r: 0.27 }, ...L.npcs.filter(n => n.a.root.visible && !n.solid.off).map(n => ({ p: n.pos, r: n.radius })), ...L.movers()], x: Ctx = { dt, t: this.time, player: P.pos, eye: P.pos.clone().add(V(0, 1.2, 0)), col, movers: [], bark: (n, s, t) => { if (this.mode === 'play' || this.mode === 'title') this.bark(n, s, t) } }
@@ -108,10 +129,15 @@ export class Game {
     this.flick = Math.max(0, this.flick - dt); U.uPower.value = this.flick > 0 ? (Math.sin(this.flick * 23) * Math.sin(this.flick * 7.7) > -0.1 ? 1 : 0.15) : damp(U.uPower.value, 1, 8, dt)
     // the view
     const look = this.mode === 'play' || this.mode === 'scope' ? I.takeLook() : (I.takeLook(), { x: 0, y: 0 }); if (this.mode === 'title') { look.x = Math.cos(this.time * 0.22) * 0.0006; look.y = 0 }
-    this.rig.tight = this.town.indoor(P.pos); this.rig.update(dt, P.pos, look, P.heading, P.seat || this.mode !== 'play' ? 0 : Math.hypot(P.vel.x, P.vel.z), P.seat ? 1.12 : 1.30); if (this.mode !== 'scope') P.a.root.visible = this.rig.gap > 0.72
+    this.rig.tight = this.town.indoor(P.pos); this.rig.update(dt, P.pos, look, P.heading, P.seat || this.mode !== 'play' ? 0 : Math.hypot(P.vel.x, P.vel.z), P.seat ? 1.12 : 1.30); if (this.mode !== 'scope') P.a.root.visible = this.rig.gap > 0.72; this.clearShot()
     if (this.mode === 'scope') { const s = this.rig.scope!; const d = this.rig.cam.getWorldDirection(V()); void s; this.ui.scope(true, this.space.sight(d, this.rig.cam.position) || (this.time % 9 < 4 && !this.dragHint ? '' : '')) }
     this.space.update(dt, this.rig.cam.position); this.ui.update(dt, this.rig.cam, this.w, this.h, this.mode === 'talk' || this.mode === 'scope'); this.promptAt()
     const right = V(Math.cos(this.rig.yaw), 0, -Math.sin(this.rig.yaw)); this.sound.update(this.rig.cam.position, right, this.place.mix(), dt)
+  }
+  /** nobody who isn't in the conversation gets to stand in front of it */
+  private clearShot() {
+    const c = this.rig.cam.position, talk = this.party.length > 0, to = talk ? this.party[0].head() : null, L = to ? to.clone().sub(c) : null, l2 = L ? L.lengthSq() : 1; for (const n of [...this.place.npcs, ...this.place.others()]) {
+      if (this.party.includes(n) || !n.a?.root.visible) continue; const R = n.radius + (talk ? 0.45 : 0.12), h = n.solid.y1 - n.solid.y0, k = L ? clamp(V().subVectors(n.pos, c).dot(L) / l2, 0, 0.8) : 0, p = L ? c.clone().addScaledVector(L, k) : c; if (p.y < n.pos.y + h + 0.5 && p.y > n.pos.y - 0.2 && Math.hypot(p.x - n.pos.x, p.z - n.pos.z) < R) n.a.root.visible = false }
   }
   private scan() {
     const P = this.player, f = this.rig.forward(), hd = V(Math.sin(P.yaw), 0, Math.cos(P.yaw)); let best = 1e9, b: Spot | null = null; if (!P.seat && P.grounded) for (const s of this.place.spots) { if (s.on && !s.on()) continue; const a = s.at(), dx = a.x - P.pos.x, dz = a.z - P.pos.z, d = Math.hypot(dx, dz), dy = a.y - P.pos.y; if (d > s.r + (s === this.near ? 0.25 : 0) || dy < -0.5 || dy > (s.tall ? 9 : 3.6)) continue; const n = Math.max(d, 0.01), v = Math.max((dx * hd.x + dz * hd.z) / n, ((dx * f.x + dz * f.z) / n) * 0.9); if (v < -0.1 && d > 0.8) continue; const sc = d / s.r + (1 - v) * 0.7 - (s === this.near ? 0.12 : 0) - (s.kind === 'talk' ? 0.22 : 0); if (sc < best) { best = sc; b = s } }
@@ -128,7 +154,7 @@ export class Game {
     const b = this.ui.frame.getBoundingClientRect(), bw = parseFloat(getComputedStyle(this.ui.frame).borderLeftWidth) || 4, s = b.width - bw * 2 + 2; if (s < 20) return; const x = b.left + bw - 1, y = this.h - (b.bottom - bw + 1), [up, half] = n.card.face, k = n.a.root.scale.y, c = this.face3, h = n.head(), a = n.a as any, yaw = n.yaw + clamp((a.headYaw ?? 0) * 0.75, -0.9, 0.9) - 0.20, D = (half * k) / Math.tan(rad(11)); h.y += up * k; c.position.set(h.x + Math.sin(yaw) * D, h.y + 0.05, h.z + Math.cos(yaw) * D); c.lookAt(h); c.layers.set(FACE); c.updateMatrixWorld()
     const r = this.r, col = new THREE.Color().setStyle(n.card.colour, THREE.NoColorSpace as any).lerp(new THREE.Color(0.98, 0.90, 0.72), 0.55), px = r.getPixelRatio(); U.uInk.value.z = ((2 * Math.tan(rad(11))) / s) * 0.72; U.uRes.value.set(s * px, s * px); r.setViewport(x, y, s, s); r.setScissor(x, y, s, s); r.setScissorTest(true); r.setClearColor(col); r.clear(); r.render(this.scene, c); r.setScissorTest(false)
   }
-  resize() { this.w = innerWidth; this.h = innerHeight; if (!this.r) return; this.r.setPixelRatio(this.scale); this.r.setSize(this.w, this.h, false); this.rig?.resize(this.w, this.h) }
+  resize() { this.w = innerWidth; this.h = innerHeight; if (!this.r) return; this.r.setPixelRatio(this.scale); this.r.setSize(this.w, this.h, false); this.rig?.resize(this.w, this.h); this.studio?.resize(this.w, this.h) }
   /** trade resolution for smoothness, a little at a time */
   private pace(ms: number) { if (this.settings.quality !== 'Auto' || ms > 200) return; this.ft += (ms - this.ft) * 0.05; if (++this.ftN < 70) return; const s = this.scale; if (this.ft > 21 && s > 0.7) this.scale = Math.max(0.7, s * 0.86); else if (this.ft < 17.4 && s < this.maxScale && this.ftN > 400) this.scale = Math.min(this.maxScale, s * 1.12); else if (this.ftN < 401) return; this.ftN = 0; if (this.scale !== s) this.resize() }
 }

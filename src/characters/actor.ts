@@ -29,7 +29,8 @@ export class Actor {
     s.traverse(o => { if ((o as THREE.Bone).isBone) { this.bones[o.name] = o as THREE.Bone } })
     let mouth: THREE.SkinnedMesh | null = null, body: THREE.SkinnedMesh | null = null; s.updateMatrixWorld(true); for (const k in this.bones) this.rest[k] = this.bones[k].getWorldPosition(V())
     s.traverse(o => { const m = o as THREE.SkinnedMesh; if (!m.isSkinnedMesh) return; m.frustumCulled = false
-      if (m.name === 'mouth') { mouth = m } else if (m.name === 'body') { body = m; this.bodyMat = m.material as THREE.ShaderMaterial; m.layers.enable(CAST) } })
+      if (m.name === 'mouth') { mouth = m } else if (/^body/.test(m.name)) { // the loader renames it when a bone has the same name
+        body = m; this.bodyMat = m.material as THREE.ShaderMaterial; m.layers.enable(CAST) } })
     for (const d of this.meta.eyes as EyeDef[]) { const e = new Eye(d, this.meta.eyes.length === 1); this.bones[d.bone].add(e.g); this.eyes.push(e) }
     const mo = this.bodyMat.uniforms as unknown as Moulds; if (mouth) { const [w, h] = this.face.fit(mouth, body, mo); this.mouthMat = mouthMaterial(h / w, this.meta.mouthScale ?? 1, { uMouldC: mo.uMouldC, uMouldV: mo.uMouldV }); (mouth as THREE.SkinnedMesh).material = this.mouthMat; (mouth as THREE.SkinnedMesh).renderOrder = 2 }
     return this

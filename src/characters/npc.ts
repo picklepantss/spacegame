@@ -2,7 +2,8 @@ import * as THREE from 'three'
 import { clamp, damp, dampAngle, rnd, wrap } from '../core/math'
 import type { Collide, Solid } from '../world/collide'
 import { Actor, Biped } from './actor'
-import type { Mouth } from './face'
+import { feeling, Mood } from '../acting/expressions'
+import { Performer } from '../acting/performer'
 
 export interface Card { id: string; name: string; colour: string; /** voice pitch in Hz, syllable gap */ voice: number; wave?: OscillatorType; /** portrait framing: metres above the head bone, half height */ face: [number, number]; far?: number }
 export interface Ctx { dt: number; t: number; player: THREE.Vector3; eye: THREE.Vector3; col: Collide; movers: { p: THREE.Vector3; r: number }[]; bark: (n: Npc, s: string, secs?: number) => void }
@@ -17,18 +18,28 @@ export class Path {
 
 /** Someone who lives here. Subclasses give them something to be doing. */
 export class Npc<A extends Actor = Actor> {
-  express: Mouth | null = null; solid: Solid; pos = new THREE.Vector3(); yaw = 0; talking = false; facePlayer = true; near = 0; protected look = 0; talkCount = 0; private barkT = rnd(4, 12); barks: string[] = []; barkRange = 6.5; lookRange = 4.6; headH = 1.3; private lx = 0; private ly = 0; visible = true
+  /** people with a personality of their own act through this; everybody else keeps to the simple version */ perf: Performer | null = null; solid: Solid; pos = new THREE.Vector3(); yaw = 0; talking = false; facePlayer = true; near = 0; protected look = 0; talkCount = 0; private barkT = rnd(4, 12); barks: string[] = []; barkRange = 6.5; lookRange = 4.6; headH = 1.3; private lx = 0; private ly = 0; visible = true
   constructor(public card: Card, public a: A, public radius = 0.3, height = 1.5) { this.solid = { c: [0, 0, radius], x: 0, z: 0, r: radius, y0: 0, y1: height, t: 'low' } }
   async load() { await this.a.load(this.card.id); return this }
   put(x: number, y: number, z: number, yaw = 0) { this.pos.set(x, y, z); this.yaw = yaw; this.sync(); return this }
   sync() { this.a.root.position.copy(this.pos); this.a.root.rotation.y = this.yaw; const s = this.solid, h = s.y1 - s.y0; s.x = this.pos.x; s.z = this.pos.z; s.y0 = this.pos.y; s.y1 = this.pos.y + h }
   head(out = new THREE.Vector3()) { return this.a.bones.head ? this.a.bonePos('head', out) : out.set(this.pos.x, this.pos.y + this.headH, this.pos.z) }
+  /** give them their own way of doing things. Needs a loaded two-legged body */
+  personality(id = this.card.id) { this.perf = new Performer(this.a as unknown as Biped, id); this.perf.fidget = false; return this.perf }
+  /** start saying something, and mean it */
+  express(text: string, mood: Mood) { const [e, k] = feeling(mood); if (this.perf) this.perf.say(text, e, k); else this.a.face.feel(e, k); return e }
+  /** finished talking */
+  compose() { if (this.perf) { this.perf.hush(); this.perf.unlook(); this.perf.settle() } else this.a.face.calm(0.7) }
   /** override: behaviour for this frame */
   live(_c: Ctx) {}
   update(c: Ctx) {
     const d = Math.hypot(c.player.x - this.pos.x, c.player.z - this.pos.z), up = Math.abs(c.player.y - this.pos.y); this.near = d
-    this.live(c); if (this.express) { const m = this.express; this.a.mood = { ...this.a.mood, mouth: m, open: m === 'gasp' || m === 'wobble' ? 1 : m === 'smirk' || m === 'flat' ? Math.min(this.a.mood.open, 0.74) : this.a.mood.open, low: m === 'laugh' || m === 'grin' ? 0.32 : this.a.mood.low } } this.gazeAt(c, d); this.a.update(c.dt); this.sync()
+    this.live(c); if (this.perf) this.attend(c, d, this.perf); else this.gazeAt(c, d); this.a.update(c.dt); this.sync()
     if (!this.talking && this.barks.length && d < this.barkRange && up < 5.5 && d > 1.2) { this.barkT -= c.dt; if (this.barkT < 0) { this.barkT = rnd(11, 26); c.bark(this, this.barks[Math.floor(rnd(this.barks.length))]) } }
+  }
+  /** who has their attention when nothing better is going on: you, if you're close enough to be interesting */
+  protected attend(c: Ctx, d: number, P: Performer) {
+    const y = Math.abs(wrap(Math.atan2(c.eye.x - this.pos.x, c.eye.z - this.pos.z) - this.yaw)); P.focus = c.eye; P.care = P.free && (this.talking || (d < this.lookRange && y < 1.7)) ? 1 : 0; P.update(c.dt, (this.a as unknown as Biped).speed > 0.2)
   }
   protected gazeAt(c: Ctx, d: number) {
     const a = this.a as any, h = this.head(), dx = c.eye.x - h.x, dy = c.eye.y - h.y, dz = c.eye.z - h.z, y = wrap(Math.atan2(dx, dz) - this.yaw), want = this.talking || (d < this.lookRange && Math.abs(y) < 1.55) ? 1 : 0; this.look = damp(this.look, want, want ? 5 : 3, c.dt)

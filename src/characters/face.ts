@@ -71,7 +71,7 @@ export class Eye {
     const e = Math.min(0.011, x * 0.12), k = new THREE.Mesh(bg, inkBall); k.scale.set(x, y, z)
     const lids = new THREE.Group(), c = col(d.lid); lids.scale.set(x + e * 0.55, y + e * 0.55, z + e * 0.55)
     this.up = new THREE.Mesh(lidGeo, lidMat(c, this.w)); this.lo = new THREE.Mesh(lidGeo, lidMat(c, this.w)); lids.add(this.up, this.lo)
-    this.brow = new THREE.Mesh(browGeo, browMat(d.brow ? col(d.brow) : c.clone().multiply(new THREE.Color(0.80, 0.76, 0.84)), d.r, this.w)); for (const m of [this.brow, this.up, this.lo]) m.frustumCulled = false; this.brow.name = 'brow'; this.g.add(b, k, lids, this.brow); this.set(1, 0)
+    this.brow = new THREE.Mesh(browGeo, browMat(d.brow ? col(d.brow) : c.clone().multiply(d.rest > 0.2 ? new THREE.Color(0.56, 0.52, 0.62) : new THREE.Color(0.80, 0.76, 0.84)), d.r, this.w)); for (const m of [this.brow, this.up, this.lo]) m.frustumCulled = false; this.brow.name = 'brow'; this.g.add(b, k, lids, this.brow); this.set(1, 0)
   }
   /** open 0..1; low raises the lower lid (a smile or a squint) */
   set(open: number, low: number) { this.pose({ ...EYE(), open, low }) }
@@ -83,7 +83,7 @@ export class Eye {
     const U1 = (this.up.material as THREE.ShaderMaterial).uniforms.uLid.value as THREE.Vector4, U2 = (this.lo.material as THREE.ShaderMaterial).uniforms.uLid.value as THREE.Vector4, roll = s ? p.knit * 24 * s : 0, bend = p.bow * 30 + (s ? 0 : p.knit * 34)
     U1.set(-up * D, roll * D * closing, bend * D * closing, 0); U2.set((180 - lo) * D, roll * 0.25 * D * closing, 0, 0); this.up.visible = up < 76 || Math.abs(roll) > 3 || bend > 4; this.lo.visible = lo > -73
     const w = 1 + p.wide * 0.16, h = 1 + p.tall * 0.24 + p.wide * 0.06; this.g.scale.set(w, h, 1 + p.wide * 0.12); const u = this.mat.uniforms; u.uGrow.value = Math.max(0, (w + h) / 2 - 1) * x; u.uPupil.value = this.d.pupil * Math.max(0.06, p.pupil); u.uGlint.value = p.glint
-    const B = (this.brow.material as THREE.ShaderMaterial).uniforms.uBrow.value as THREE.Vector4; this.brow.visible = p.browOn > 0.30; if (this.brow.visible) { const near = Math.min(78, Math.max(up + 9, 40)); B.set((THREE.MathUtils.lerp(near, 74, 0.35) + p.brow * (s ? 34 : 22)) * D, (s ? p.knit * 27 * s : 0) * D, (p.arch * 22 - (s ? 0 : p.knit * 40)) * D, Math.min(0.021, x * 0.17) * Math.min(1, 0.45 + p.browOn * 0.6)) }
+    const B = (this.brow.material as THREE.ShaderMaterial).uniforms.uBrow.value as THREE.Vector4; this.brow.visible = p.browOn > 0.30; if (this.brow.visible) { const near = Math.min(78, Math.max(up + 9, this.d.rest > 0.2 ? 72 : 40)); B.set((THREE.MathUtils.lerp(near, 74, 0.35) + p.brow * (s ? 34 : 22)) * D, (s ? p.knit * 27 * s : 0) * D, (p.arch * 22 - (s ? 0 : p.knit * 40)) * D, Math.min(0.021, x * 0.17) * Math.min(1, 0.45 + p.browOn * 0.6)) }
   }
   look(yaw: number, pitch: number) { const p = THREE.MathUtils.clamp(pitch, -0.75, 0.75), y = THREE.MathUtils.clamp(yaw, -0.95, 0.95); this.mat.uniforms.uLook.value.set(Math.sin(y) * Math.cos(p), Math.sin(p), Math.cos(y) * Math.cos(p)) }
   set warm(v: number) { this.mat.uniforms.uWarm.value = v; this.w.value = v }

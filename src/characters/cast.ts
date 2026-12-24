@@ -34,17 +34,16 @@ export class Bench {
     P.a.sit = 1; P.a.seat = { h: h + 0.16, z: 0.13, knee: 0.05, spread: 0.12, feet: 0.10, swing: 0.5 }; I.a.sit = 1; I.a.seat = { h: h + 0.075, z: 0.02, knee: 0.27, spread: 0.07, feet: 0.015, swing: 0.3 }
     this.carton.position.copy(this.c).addScaledVector(l, 0.06).addScaledVector(f, 0.30); this.carton.position.y = this.top + 0.20; this.carton.rotation.y = this.yaw
     P.a.bones.handR.add(this.fry[0]); this.fry[0].position.set(0.01, -0.09, 0.09); this.fry[0].rotation.x = 1.0; I.a.bones.handL.add(this.fry[1]); this.fry[1].position.set(0.03, -0.10, 0.03); this.fry[1].rotation.x = 1.1
-    P.a.mood = { open: 0.9, low: 0, mouth: 'laugh' }; I.a.mood = { open: 0.80, low: 0, mouth: 'smile' }; P.lookRange = I.lookRange = 5.5; P.headH = 1.4
+    P.a.mood = { open: 0.9, low: 0, mouth: 'laugh' }; I.a.mood = { open: 0.80, low: 0, mouth: 'smile' }; P.lookRange = I.lookRange = 5.5; P.headH = 1.4; P.personality(); I.personality(); P.a.act.busy.L = I.a.act.busy.R = true // the inner hands are on the carton
     const self = this, live = (who: number) => function (this: Npc<Biped>, x: Ctx) { self.eat(who, this, x) }; P.live = live(0) as any; I.live = live(1) as any; return this
   }
   private eat(i: number, n: Npc<Biped>, c: Ctx) {
-    const a = n.a, sg = i ? 1 : -1, near = i ? 'R' : 'L', far = i ? 'L' : 'R'; if (!n.talking || this.ph[i] > 0.05) this.ph[i] += c.dt * this.spd[i]; if (this.ph[i] >= 1) { this.ph[i] = 0; this.spd[i] = rnd(0.13, 0.24) } const p = this.ph[i]
-    const box = this.carton.position, top = local(a, V(box.x, box.y + 0.30, box.z)), grip = local(a, V(box.x, box.y + 0.02, box.z)), mouth = i ? V(sg * 0.075, 0.27, 0.19) : V(sg * 0.13, 0.215, 0.33), rest = i ? V(0.13, -0.18, 0.20) : V(-0.27, -0.12, 0.26), wave = V(sg * 0.24, 0.08 + Math.sin(c.t * 7) * 0.03, 0.24)
-    const k1 = smooth(0.0, 0.16, p) * smooth(0.36, 0.24, p), k2 = smooth(0.28, 0.44, p) * smooth(0.62, 0.52, p), t = rest.clone().lerp(top, k1).lerp(mouth, k2); if (a.talking > 0) t.lerp(wave, 0.85)
+    const a = n.a, sg = i ? 1 : -1, near = i ? 'R' : 'L', far = i ? 'L' : 'R'; const still = n.talking || !n.perf!.free; if (!still || this.ph[i] > 0.05) this.ph[i] += c.dt * this.spd[i] * (still ? 1.8 : 1); if (this.ph[i] >= 1) { this.ph[i] = 0; this.spd[i] = rnd(0.13, 0.24) } const p = this.ph[i]
+    const box = this.carton.position, top = local(a, V(box.x, box.y + 0.30, box.z)), grip = local(a, V(box.x, box.y + 0.02, box.z)), mouth = i ? V(sg * 0.075, 0.27, 0.19) : V(sg * 0.13, 0.215, 0.33), rest = i ? V(0.13, -0.18, 0.20) : V(-0.27, -0.12, 0.26)
+    const k1 = smooth(0.0, 0.16, p) * smooth(0.36, 0.24, p), k2 = smooth(0.28, 0.44, p) * smooth(0.62, 0.52, p), t = rest.clone().lerp(top, k1).lerp(mouth, k2)
     const r: Reach = {}; r[far] = { p: t, w: 1, pole: V(sg * 0.8, -1, -0.2) }; grip.x -= sg * -0.09 * (i ? -1 : 1) * 0; r[near] = { p: grip.add(V(-sg * -0.0, -0.02, -0.06)), w: 1, pole: V(-sg * 0.6, -1, -0.2) }; a.reach = r
     this.fry[i].visible = p > 0.19 && p < 0.53; a.headPitch = 0.10 * k1 - 0.05 * k2; a.headYaw = -sg * (0.55 * smooth(0.6, 0.72, p) + 0.25 * k1); a.gaze.yaw = -sg * 0.35 * smooth(0.6, 0.7, p); a.gaze.pitch = -0.3 * k1; a.posture.side = Math.sin(c.t * 0.8 + i * 2) * 1.4
-    this.chew[i] = p > 0.50 && p < 0.92 ? this.chew[i] + c.dt : 0; if (a.talking <= 0) a.mood.mouth = k2 > 0.6 ? 'ah' : this.chew[i] > 0 ? (Math.sin(this.chew[i] * 15) > 0 ? 'mm' : 'flat') : i ? 'smile' : n.near < 9 ? 'laugh' : 'smile'
-    if (!i) a.posture.chest = Math.max(0, a.talking > 0 ? Math.sin(c.t * 9) * 1.5 : 0)
+    this.chew[i] = p > 0.50 && p < 0.92 ? this.chew[i] + c.dt : 0; a.face.mouthful = k2 > 0.6 ? 'ah' : this.chew[i] > 0 ? (Math.sin(this.chew[i] * (i ? 13 : 16)) > 0 ? 'mm' : 'press') : null
   }
 }
 // ------------------------------------------------------------------ on foot

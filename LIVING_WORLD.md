@@ -1116,11 +1116,33 @@ That is the soul of Cul-de-Space.
 | Street life | `src/world/robots.ts`, `traffic.ts`, `crew.ts` | Porters delivering door to door, a bath in transit, Crumb and Sprout, a school shuttle full of children |
 | Talking | `src/game.ts`, `src/gameplay/story.ts` | Live portraits, choices, conversation cameras |
 
+## The acting system (phase 1)
+
+Everything is in `src/acting/`. It works for any two-legged character; Ham, Plunk and Iris are the first three to have a full personality.
+
+| File | What it does |
+| --- | --- |
+| `mouth.ts` | Mouth shapes as numbers (width, curve, opening, teeth, tongue, wobble), drawn by a shader, plus the cheeks and jaw that move with them |
+| `expressions.ts` | 37 feelings. Each one lists only what it changes on the eyes, brows, mouth and posture, so any feeling can be weaker, stronger or half way to another |
+| `facerig.ts` | Puts one face together every frame: the plain mood, the feeling over it, speech over that, and blinking. Every person in the game has one |
+| `body.ts` | Gestures laid over walking, sitting or eating. A gesture is a list of poses and times; springs do the movement, so any of them can be interrupted |
+| `clips.ts` | About fifty gestures, from a nod to a foot that has nothing to do with a pizza box |
+| `profiles.ts` | Who they are: size and speed of movement, walk, resting face, hands while talking, habits, how they listen, how long they look at you |
+| `performer.ts` | One person's acting: attention (eyes first, head after), talking with their hands, listening, small habits |
+| `director.ts`, `scenes.ts` | Hand-timed scenes, written as a list of beats. Any scene can be interrupted and puts everybody back afterwards |
+| `fx.ts` | Sweat drops, dust, stars, notes, steam: one draw call for the lot |
+
+**Where it shows in the game.** Plunk and Iris act through every conversation and listen to each other. The first time you walk up, Plunk hides a pizza box. Left alone they trade looks, old stories and yawns, and a yawn can reach Ham if he is standing close by. Ham reacts to what people tell him, answers with his hands, perks up near things worth looking at, and has feelings about falling. Everybody else on the street uses the same faces when they talk.
+
+**Trying things out.** The rehearsal room (pause menu, or `acting.html` in development) shows any feeling at any strength, any gesture, walks, lines and the five scenes, from any angle, slowed down or one frame at a time. `tools/actsheet.cjs` turns the same things into contact sheets and frame sequences.
+
+**Adding to it.** A feeling is one line in `expressions.ts`; a character's own version of it goes in `profiles.ts` under `own`. A gesture is one entry in `clips.ts`. A line of dialogue takes any feeling by name, and an optional function that runs as the line starts. A new personality is one entry in `PROFILES` and a call to `npc.personality()`.
+
 ## Phase by phase
 
 | Phase | State |
 | --- | --- |
-| 1. Facial and physical acting (Ham, Plunk, Iris) | In progress |
+| 1. Facial and physical acting (Ham, Plunk, Iris) | Working in the game and in the rehearsal room |
 | 2. The overloaded pizza robot | Not started |
 | 3. "I'm coming!" | Not started |
 | 4. Autonomous social life | Not started |
@@ -1131,4 +1153,7 @@ That is the soul of Cul-de-Space.
 
 - Residents follow fixed paths or stand at posts. They have no needs, plans or memories yet, apart from a few story flags.
 - Nothing persists between visits except the settings.
-- Speed has only been measured in a software renderer. It has never been timed on a real phone or graphics card.
+- Only Ham, Plunk and Iris have their own body language. The others have the full set of faces but keep their older, simpler movement.
+- Scenes are written for a place and a cast. Nothing chooses or combines them yet; that is phases 4 and 5.
+- When both arms go right up, Plunk's armpits show stretched ink lines, and Ham's hands can brush his eyes in the widest waves.
+- Speed has only been measured in a software renderer. It has never been timed on a real phone or graphics card, and nobody has listened to the new sounds on real speakers.

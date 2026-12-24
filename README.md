@@ -27,6 +27,7 @@ npm run build      # static site in dist/, works from any folder
 - `src/gameplay/story.ts` is all the dialogue, the things you can poke at, and the Dolores quest. Start here to add a line or an object.
 - `src/gameplay/player.ts`, `camera.ts` are movement and camera feel. The speeds are named constants at the top of `player.ts`.
 - `src/characters/actor.ts` is the procedural animation rig; `cast.ts` is each neighbour's behaviour, and `family.ts` is Ham's family at number six.
+- `src/acting/` is faces, gestures, personalities and written scenes; `src/studio/` is the rehearsal room in the pause menu. [LIVING_WORLD.md](LIVING_WORLD.md) explains how they fit together and where the project is heading.
 - `src/world/` is the town, collision, traffic and outer space. `robots.ts` runs the delivery robots, the flying bathtub, the sweeper and the gardener; `crew.ts` is the kids on the school bus; `gear.ts` is the parcel tubes and moving gadgets.
 - `src/render/materials.ts` is the look: three-band toon shading, ink outlines, crease lines.
 - `src/ui/` is the title, dialogue box, prompts and menus.
@@ -46,6 +47,7 @@ python art/npcs.py plunk     # one neighbour, or no name for all of them
 python art/family.py mum     # Ham's mum, dad or little sister
 python art/lot.py tank --draft --as tank   # one home on an empty lot: open look.html?d=_lottank
 python art/bits.py           # fries, pizza slice, drinks can
+python art/comedy.py         # pizza boxes, the stage, and other props for scenes
 ```
 
 Colours live in `art/palette.py`. Plants in `art/flora.py`, the diner in `art/arch.py`, the bus in `art/bus.py`, tubes and gadgets in `art/tech.py`.
@@ -63,6 +65,7 @@ Every home on Perigee Lane is planned from the rooms outwards: a floor plan firs
 
 ## Development pages
 
+- `acting.html` is the rehearsal room by itself. `node tools/actsheet.cjs out.jpg '{"play":"guilty","every":0.5}'` turns a scene into a contact sheet.
 - `viewer.html?m=ham&mode=walk&yaw=30` shows one character.
 - `gallery.html?f=robots` shows the loose models in a file.
 - `look.html?eye=x,y,z&at=x,y,z` shows the town from any point.

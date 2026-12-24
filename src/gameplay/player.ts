@@ -1,4 +1,6 @@
 import * as THREE from 'three'
+import type { Emotion } from '../acting/expressions'
+import { Performer, Target } from '../acting/performer'
 import { ARM, Biped } from '../characters/actor'
 import { choose, clamp, damp, dampAngle, lerp, rad, rnd, sat, smooth, wrap } from '../core/math'
 import type { Collide } from '../world/collide'
@@ -13,8 +15,14 @@ export class Player {
   a = new Biped(); pos = V(); vel = V(); yaw = Math.PI; grounded = true; frozen = false; heading = 0
   private coyote = 0; private fallV = 0; private still = 0; private ges: Gesture | null = null; private last = ''; private yRender = 0; private slope = 0; lookAt: THREE.Vector3 | null = null; private wasYaw = 0; private skid = 0
   seat: { p: THREE.Vector3; yaw: number; h: number; from: THREE.Vector3; t: number; out: boolean } | null = null; onLand = (_: number) => {}; onJump = () => {}; onLost = () => {}; carry = 0; private carryV = 0; hold: THREE.Object3D | null = null; private holdKind = ''; private holdT = 0
-  col!: Collide
-  async load() { await this.a.load('ham'); this.a.runAt = 3.3; return this }
+  col!: Collide; perf!: Performer; /** something worth a second look is in reach */ interest = false; private felt: Emotion | null = null
+  async load() { await this.a.load('ham'); this.a.runAt = 3.3; const P = (this.perf = new Performer(this.a, 'ham')); P.fidget = false; P.p = { ...P.p, rest: ['neutral', 0] }; P.settle(); return this }
+  /** wear a feeling for as long as the reason for it lasts */
+  private mien(e: Emotion | null, k = 0.8) { if (e === this.felt) return; this.felt = e; if (e) this.perf.feel(e, k); else this.perf.settle() }
+  /** somebody said something to him */
+  hear(from: Target, e: Emotion) { this.felt = null; this.perf.hear(from, e) }
+  /** his turn. Returns how long it takes him to get the gist across */
+  answer(text: string) { const p = this.perf, t = Math.min(1.1, 0.25 + text.length * 0.022); p.unlook(); p.say(text, /\?$/.test(text) ? 'curious' : /!/.test(text) ? 'excited' : 'happy', 0.8); this.a.talking = t; p.after(t, () => { p.hush(); if (!this.felt) p.settle() }); return t }
   place(p: THREE.Vector3, yaw: number) { this.pos.copy(p); this.pos.y = this.col.floor(V(p.x, p.y + 0.5, p.z), 0.6, 0.1); this.yRender = this.pos.y; this.yaw = this.wasYaw = yaw; this.vel.set(0, 0, 0); this.sync() }
   private sync() { this.a.root.position.set(this.pos.x, this.yRender, this.pos.z); this.a.root.rotation.y = this.yaw }
   sit(p: THREE.Vector3, yaw: number, h: number) { this.seat = { p: p.clone(), yaw, h, from: this.pos.clone(), t: 0, out: false }; this.vel.set(0, 0, 0); this.ges = null }
@@ -35,23 +43,22 @@ export class Player {
     else { const c = wrap(Math.atan2(camFwd.x, camFwd.z) - this.yaw); if (Math.abs(c) < 1.9) hy = clamp(c, -0.9, 0.9) * (sp > 0.4 ? 0.45 : 0.6); hy += clamp(a.turn * 0.10, -0.35, 0.35) }
     a.posture.lean = 0; a.posture.side = 0; a.posture.hip = 0; a.posture.chest = 0; a.headRoll = damp(a.headRoll, 0, 6, dt); let arm = 0; if (!this.hold) a.reach = {}
     a.mood.mouth = 'smile'
-    this.still = sp > 0.15 || !this.grounded || this.frozen || this.seat ? 0 : this.still + dt; if (this.still > 5.5 && !this.ges) { let n = this.last; while (n === this.last) n = choose(['look', 'scratch', 'stretch', 'bounce', 'pack', 'kick', 'sky']); this.last = n; this.ges = { n, t: 0, dur: { look: 2.8, scratch: 2.2, stretch: 2.6, bounce: 1.5, pack: 1.6, kick: 1.8, sky: 3.6 }[n]! }; this.still = rnd(0, 2.5) }
-    if (this.ges) { const g = this.ges; g.t += dt; if (sp > 0.3 || !this.grounded || g.t > g.dur) { this.ges = null } else { const q = g.t / g.dur, w = smooth(0, 0.18, q) * smooth(1, 0.8, q), T = g.t
+    this.still = sp > 0.15 || !this.grounded || this.frozen || this.seat ? 0 : this.still + dt; if (this.still > 5.5 && !this.ges) { let n = this.last; while (n === this.last) n = choose(['look', 'scratch', 'stretch', 'bounce', 'pack', 'kick', 'sky', 'yawn']); this.last = n; this.ges = { n, t: 0, dur: { look: 2.8, scratch: 1.8, stretch: 2.7, bounce: 1.5, pack: 1.6, kick: 1.8, sky: 3.6, yawn: 2.9 }[n]! }; this.still = rnd(0, 2.5); if (n === 'scratch' || n === 'stretch' || n === 'bounce' || n === 'yawn') this.perf.do(n); const f = ({ look: 'curious', scratch: 'confused', sky: 'amazement', kick: 'bored', pack: 'happy', bounce: 'happy', stretch: 'relief' } as Partial<Record<string, Emotion>>)[n]; if (f) this.mien(f, n === 'sky' ? 0.7 : 0.85) }
+    if (this.ges) { const g = this.ges; g.t += dt; if (sp > 0.3 || !this.grounded || g.t > g.dur) { this.ges = null; this.mien(null) } else { const q = g.t / g.dur, w = smooth(0, 0.18, q) * smooth(1, 0.8, q), T = g.t
       if (g.n === 'look') { hy = Math.sin(q * Math.PI * 2) * 0.95; hp = -0.05; gz = Math.sin(q * Math.PI * 2 + 0.5) * 0.4 }
       if (g.n === 'sky') { hp = -0.62 * w; hy *= 0.3; gp = 0.3 * w; a.posture.chest = -7 * w; a.mood.mouth = 'oh' }
-      if (g.n === 'scratch') { a.reach.R = { p: V(-0.17, 0.335 + Math.sin(T * 26) * 0.018, 0.235), w, pole: V(-1, -0.5, 0) }; a.headRoll = -0.16 * w; hy *= 1 - w }
-      if (g.n === 'stretch') { arm = w; a.armL = ARM(168, 14, 24, 0.5); a.armR = ARM(164, 18, 34, 0.5); a.posture.chest = -9 * w; hp = -0.28 * w; a.mood.open = lerp(0.86, 0.12, w) }
-      if (g.n === 'bounce') { a.posture.hip = Math.abs(Math.sin(T * 8.4)) * 0.035 * w; arm = w * 0.7; a.armL = ARM(22, 24, 74, 0.5); a.armR = ARM(22, 24, 74, 0.5); a.headRoll = Math.sin(T * 8.4) * 0.09 * w }
       if (g.n === 'pack') { a.reach.L = { p: V(0.115, 0.06, 0.13), w, pole: V(1, -0.6, -0.3) }; a.reach.R = { p: V(-0.115, 0.06, 0.13), w, pole: V(-1, -0.6, -0.3) }; if (T > 0.5 && T - dt <= 0.5) a.hop() }
       if (g.n === 'kick') { hp = 0.32 * w; a.posture.side = Math.sin(T * 5) * 3 * w; arm = w; a.armL = ARM(-14, 26, 58, 0.9); a.armR = ARM(-14, 26, 58, 0.9) }
       if (g.n === 'reach') { a.reach.R = { p: V(-0.10, 0.10, 0.34), w }; hp = 0.08 }
-      if (g.n === 'cheer') { for (const [s, k] of [['L', 1], ['R', -1]] as const) a.reach[s] = { p: V(k * 0.30, 0.25 + Math.sin(T * 15) * 0.07, 0.33), w, pole: V(k, -0.9, -0.1) }; a.posture.chest = -6 * w; a.mood.mouth = 'laugh' }
+      if (g.n === 'cheer') { for (const [s, k] of [['L', 1], ['R', -1]] as const) a.reach[s] = { p: V(k * 0.30, 0.25 + Math.sin(T * 15) * 0.07, 0.33), w, pole: V(k, -0.9, -0.1) }; a.posture.chest = -6 * w; this.mien('delighted', 1) }
       if (g.n === 'bag') { a.reach.R = { p: V(-0.14, 0.20, -0.10), w, pole: V(-1, 0.2, 0) }; hy = -0.7 * w } } }
-    if (!this.ges || this.ges.n !== 'stretch') a.mood.open = damp(a.mood.open, sp > 3.5 ? 0.92 : 0.86, 5, dt)
-    if (this.hold) { this.holdT += dt; const T = this.holdT, up = this.holdKind === 'drink' ? smooth(0.5, 0.9, T) * smooth(2.7, 2.2, T) : (0.5 - 0.5 * Math.cos(Math.max(0, T - 0.5) * 2.6)) * smooth(0.4, 0.8, T); a.reach = { R: { p: V(-0.10, 0.02, 0.24).lerp(V(-0.045, 0.235, 0.235), up), w: smooth(0, 0.4, T), pole: V(-1, -0.6, -0.1) } }; hp += this.holdKind === 'drink' ? -0.35 * up : 0.05; if (up > 0.8 && a.talking <= 0) a.mood.mouth = 'oh' }
-    if (!this.grounded && this.vel.y < -3) a.mood.mouth = 'gasp'; else if (sp > 4.2 && a.talking <= 0) a.mood.mouth = 'grin'
+    if (!this.ges && !this.frozen && this.grounded) this.mien(this.interest && sp < 3 ? 'curious' : null, 0.6)
+    a.mood.open = damp(a.mood.open, sp > 3.5 ? 0.92 : 0.86, 5, dt)
+    if (this.hold) { this.holdT += dt; const T = this.holdT, up = this.holdKind === 'drink' ? smooth(0.5, 0.9, T) * smooth(2.7, 2.2, T) : (0.5 - 0.5 * Math.cos(Math.max(0, T - 0.5) * 2.6)) * smooth(0.4, 0.8, T); a.reach = { R: { p: V(-0.10, 0.02, 0.24).lerp(V(-0.045, 0.235, 0.235), up), w: smooth(0, 0.4, T), pole: V(-1, -0.6, -0.1) } }; hp += this.holdKind === 'drink' ? -0.35 * up : 0.05; a.face.mouthful = up > 0.8 ? (this.holdKind === 'drink' ? 'oh' : 'ah') : this.holdKind === 'eat' && T > 1.8 && up < 0.45 ? (Math.sin(T * 15) > 0 ? 'mm' : 'press') : null } else a.face.mouthful = null
+    if (!this.grounded && this.vel.y < -3) this.mien('shocked', 0.8); else if (this.felt === 'shocked') this.mien(null); else if (sp > 4.2 && a.talking <= 0) a.mood.mouth = 'grin'
     a.armBlend = damp(a.armBlend, arm, 14, dt); a.headYaw = hy; a.headPitch = hp; a.gaze.yaw = gz; a.gaze.pitch = gp
     if (this.carry > 0) { this.carryV += dt; const w = Math.max(0, Math.sin(this.carryV * 5.3) - 0.93) * 6 * Math.min(1, this.carry); a.bones.pack.scale.setScalar(1 + 0.035 * this.carry + w * 0.10) } else a.bones.pack.scale.setScalar(1)
+    const B = a.act.busy; B.R = !!this.hold; B.legs = sp > 0.15 || !this.grounded || !!this.seat; if (sp > 0.6 && a.act.playing.length) this.perf.stop(); this.perf.update(dt, sp > 0.2)
     a.update(dt); this.sync()
   }
   private sitting(dt: number) {

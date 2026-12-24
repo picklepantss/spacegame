@@ -36,7 +36,7 @@ const release = (ps: Performer[]) => { for (const p of ps) { p.free = true; p.hu
 
 // ---------------------------------------------------------------- the scenes
 /** He was smiling. Then he remembered the box. Then he remembered that you can see the box. */
-export function* guiltyPlunk(s: Stage, P: Performer, you: Target, box: THREE.Object3D, to: THREE.Vector3, o: { side?: 1 | -1; quiet?: boolean } = {}): Script {
+export function* guiltyPlunk(s: Stage, P: Performer, you: Target, box: THREE.Object3D, to: THREE.Vector3, o: { side?: 1 | -1; quiet?: boolean; /** as it starts to move */ shut?: () => void } = {}): Script {
   const from = box.position.clone(), yaw = box.rotation.y, side = o.side ?? 1; cast([P])
   try {
     P.feel('happy', 1.1); P.look(you); yield 1.05
@@ -46,7 +46,7 @@ export function* guiltyPlunk(s: Stage, P: Performer, you: Target, box: THREE.Obj
     P.feel('forced', 1.15); yield 0.75
     s.fx.sweat(P.b, side, 1.25); s.sound('drip', P.b.bonePos('head')); yield 0.75
     P.feel('innocent', 1.2); P.do('pushbox', { side, tempo: 0.92 }); yield 0.62                 // whatever the foot is doing, he has nothing to do with it
-    P.fx = s.fx; yield slide(box, to, 0.85, side * 0.35)
+    P.fx = s.fx; o.shut?.(); yield slide(box, to, 0.85, side * 0.35)
     s.fx.notes(P.b, 2); s.sound('whistle', P.b.bonePos('head')); yield 0.75
     P.glance(you, 0.6); yield 0.55; P.unlook(); s.fx.notes(P.b, 1); yield 0.5
     P.look(you); P.feel('forced', 1.25); P.do('behind'); yield 0.55
@@ -118,3 +118,20 @@ export function* lastFry(s: Stage, P: Performer, I: Performer, H: Performer, fry
   } finally { home?.add(fry); fry.position.copy(p0); fry.rotation.copy(r0); fry.visible = true; release([P, I, H]) }
 }
 export { smooth }
+
+// ---------------------------------------------------------------- small ones, for people who are just sitting about
+/** One yawns. Then the next one. Then, if you're standing close enough, you. */
+export function* yawns(s: Stage, line: Performer[]): Script {
+  cast(line); try { for (const [i, p] of line.entries()) { if (i) { p.look(face(line[i - 1]), 1.2); yield 0.75; p.feel(i > 1 ? 'suspicious' : 'irritated', 0.6); yield 0.5; p.unlook() } p.do('yawn'); yield i === line.length - 1 ? 2.9 : 1.7 } } finally { release(line) } void s
+}
+/** He is chewing. She can hear it. */
+export function* sideEye(s: Stage, P: Performer, I: Performer): Script {
+  I.free = false; try { I.glance(face(P), 60); I.feel('disbelief', 0.9); yield 1.5; I.unlook(); I.look(face(P)); yield 1.1; P.look(face(I), 2.6); yield 0.8; P.feel('innocent', 1); yield 1.0; I.blink(0.6); yield 0.7; I.unlook(); I.do('eyeroll'); yield 1.8; P.settle() } finally { release([I]); P.unlook() } void s
+}
+/** The one about the vending machine. She has heard it. Her mouth knows the words. */
+export function* oldStory(s: Stage, P: Performer, I: Performer): Script {
+  cast([P, I]); try {
+    P.look(face(I)); I.glance(face(P), 60); I.feel('bored', 1); const n = s.line(P, 'So I said, \u201Ckeep the change!\u201D', 'delighted', 1); P.do('thisbig', { size: 0.9 }); yield n * 0.45; I.b.talking = n * 0.5; yield n * 0.55 + 0.2; P.hush()
+    P.feel('proud', 1); yield 1.1; I.unlook(); I.look(face(P)); s.line(I, 'To a vending machine.', 'sarcastic', 1); yield 1.5; I.hush(); P.do('laugh', { size: 0.8 }); P.feel('delighted', 1); yield 1.2; I.feel('happy', 1); yield 1.3
+  } finally { release([P, I]) }
+}
