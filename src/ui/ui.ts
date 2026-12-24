@@ -40,6 +40,7 @@ export class UI {
   }
   placeCard(a: string, b: string) { this.place.innerHTML = `<b>${a}</b><span>${b}</span>`; this.place.classList.add('on'); clearTimeout(this.pending); this.pending = window.setTimeout(() => this.place.classList.remove('on'), 4200) }
   bark(who: object, at: () => THREE.Vector3, s: string, secs = 2.6) { let b = this.bubbles.get(who); if (!b) { b = { e: el('div', 'bark', '', this.root), t: 0, at }; this.bubbles.set(who, b) } b.at = at; b.t = secs; b.e.textContent = s; b.e.classList.remove('pop'); void b.e.offsetWidth; b.e.classList.add('pop') }
+  clearBarks() { for (const b of this.bubbles.values()) b.e.remove(); this.bubbles.clear() }
   update(dt: number, cam: THREE.PerspectiveCamera, w: number, h: number, quiet: boolean) {
     for (const [k, b] of this.bubbles) { b.t -= dt; const p = b.at().clone(), d = p.distanceTo(cam.position); p.project(cam); const vis = b.t > 0 && !quiet && p.z < 1 && Math.abs(p.x) < 1.05 && Math.abs(p.y) < 1.1; b.e.style.opacity = vis ? '1' : '0'; if (vis) { const s = THREE.MathUtils.clamp(7 / (d + 2.5), 0.72, 1.05); b.e.style.transform = `translate(${(p.x * 0.5 + 0.5) * w}px,${(0.5 - p.y * 0.5) * h}px) translate(-50%,-100%) scale(${s.toFixed(3)})` } if (b.t < -1) { b.e.remove(); this.bubbles.delete(k) } }
   }

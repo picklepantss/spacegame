@@ -10,7 +10,7 @@ export class Rig {
   /** a conversation or a seat gently borrows the framing */
   focus: { p: THREE.Vector3; w: number; yaw?: number; dist?: number; pitch?: number; h?: number } | null = null; private fw = 0; private fp = new THREE.Vector3()
   scope: { yaw: number; pitch: number } | null = null; private scopeW = 0
-  constructor(private col: Collide) {}
+  col!: Collide
   resize(w: number, h: number) { this.portrait = w < h; this.fov = this.portrait ? 60 : w / h > 1.95 ? 45 : 48; this.dist = this.portrait ? 4.5 : 4.05; this.cam.aspect = w / h; this.cam.fov = this.fov; this.cam.updateProjectionMatrix() }
   snap(p: THREE.Vector3, yaw: number) { this.px.copy(p); this.yaw = yaw; this.pitch = rad(5); this.free = 1; this.first = true }
   /** flat forward, for movement */

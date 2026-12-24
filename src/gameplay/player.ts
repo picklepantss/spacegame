@@ -12,8 +12,8 @@ const RADIUS = 0.27, TALL = 1.35, STEP = 0.34
 export class Player {
   a = new Biped(); pos = V(); vel = V(); yaw = Math.PI; grounded = true; frozen = false; heading = 0
   private coyote = 0; private fallV = 0; private still = 0; private ges: Gesture | null = null; private last = ''; private yRender = 0; private slope = 0; lookAt: THREE.Vector3 | null = null; private wasYaw = 0; private skid = 0
-  seat: { p: THREE.Vector3; yaw: number; h: number; from: THREE.Vector3; t: number; out: boolean } | null = null; onLand = (_: number) => {}; onJump = () => {}; carry = 0; private carryV = 0; hold: THREE.Object3D | null = null; private holdKind = ''; private holdT = 0
-  constructor(private col: Collide) {}
+  seat: { p: THREE.Vector3; yaw: number; h: number; from: THREE.Vector3; t: number; out: boolean } | null = null; onLand = (_: number) => {}; onJump = () => {}; onLost = () => {}; carry = 0; private carryV = 0; hold: THREE.Object3D | null = null; private holdKind = ''; private holdT = 0
+  col!: Collide
   async load() { await this.a.load('ham'); this.a.runAt = 3.3; return this }
   place(p: THREE.Vector3, yaw: number) { this.pos.copy(p); this.pos.y = this.col.floor(V(p.x, p.y + 0.5, p.z), 0.6, 0.1); this.yRender = this.pos.y; this.yaw = this.wasYaw = yaw; this.vel.set(0, 0, 0); this.sync() }
   private sync() { this.a.root.position.set(this.pos.x, this.yRender, this.pos.z); this.a.root.rotation.y = this.yaw }
@@ -73,6 +73,6 @@ export class Player {
     if (this.grounded) { if (p.y - fl > 0.36) { this.grounded = false; this.vel.y = Math.min(this.vel.y, 0) } else p.y = fl }
     else { const y = p.y + this.vel.y * dt; if (this.vel.y > 0) { const c = col.ceiling(p, TALL); if (y + 1.62 > c) { this.vel.y = 0 } else p.y = y } else if (y <= fl) { p.y = fl; this.fallV = -this.vel.y; this.vel.y = 0; this.grounded = true; this.a.land(this.fallV); this.onLand(this.fallV) } else p.y = y }
     this.yRender = this.grounded && Math.abs(this.yRender - p.y) < 0.5 ? damp(this.yRender, p.y, 20, dt) : p.y
-    const D = (p.x - 5.5) ** 2 / 34 ** 2 + (p.z + 12) ** 2 / 42 ** 2; if (D > 1 || p.y < -2 || !isFinite(p.x)) this.place(V(0, 0.2, 4), Math.PI)
+    if (p.y < -2 || !isFinite(p.x) || !col.within(p)) this.onLost()
   }
 }

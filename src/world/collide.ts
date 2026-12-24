@@ -4,11 +4,13 @@ import * as THREE from 'three'
 export interface Solid { p?: number[][]; c?: number[]; y0: number; y1: number; t?: string; x: number; z: number; r: number; off?: boolean }
 export class Collide {
   solids: Solid[]; private hw = 0; private hh = 0; private H!: Uint8ClampedArray
-  constructor(cols: any[], private rect: number[]) {
+  constructor(cols: any[], private rect: number[], private dome: { c: number[]; r: number[] }) {
     this.solids = cols.map(c => { if (c.c) return { ...c, x: c.c[0], z: c.c[1], r: c.c[2] }
       let a = 0; const p: number[][] = c.p; for (let i = 0; i < p.length; i++) { const q = p[(i + 1) % p.length]; a += p[i][0] * q[1] - q[0] * p[i][1] } if (a < 0) p.reverse()
       const x = p.reduce((s, v) => s + v[0], 0) / p.length, z = p.reduce((s, v) => s + v[1], 0) / p.length; return { ...c, p, x, z, r: Math.max(...p.map(v => Math.hypot(v[0] - x, v[1] - z))) } })
   }
+  /** still under the glass, give or take */
+  within(p: THREE.Vector3) { const d = this.dome; return ((p.x - d.c[0]) / (d.r[0] + 3)) ** 2 + ((p.z - d.c[1]) / (d.r[1] + 3)) ** 2 < 1 }
   /** fetched as bytes first, so a sandboxed page may still read the pixels */
   async heights(src: string) { const im = await createImageBitmap(await (await fetch(src)).blob(), { colorSpaceConversion: 'none' }); const c = document.createElement('canvas'); c.width = this.hw = im.width; c.height = this.hh = im.height; const g = c.getContext('2d', { willReadFrequently: true })!; g.drawImage(im, 0, 0); const d = g.getImageData(0, 0, c.width, c.height).data; this.H = new Uint8ClampedArray(c.width * c.height); for (let i = 0; i < this.H.length; i++) this.H[i] = d[i * 4] }
   ground(x: number, z: number) { const u = Math.floor(((x - this.rect[0]) / this.rect[2]) * this.hw), v = Math.floor(((z - this.rect[1]) / this.rect[3]) * this.hh); return u < 0 || v < 0 || u >= this.hw || v >= this.hh ? 0 : this.H[v * this.hw + u] / 100 }

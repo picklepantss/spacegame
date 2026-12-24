@@ -6,7 +6,7 @@ import { clamp, damp, dampAngle, wrap } from '../core/math'
 import { casts } from '../render/shadow'
 import type { Collide, Solid } from './collide'
 import { Crew } from './crew'
-import type { Town } from './town'
+import type { Lane } from './town'
 
 /** Lanes are offset from the street centreline: keep right, go round the island anticlockwise. */
 export function circuit(road: number[][], s0: number, s1: number, off: number, ring: number, tail: number[][] = []) {
@@ -30,7 +30,7 @@ class Vehicle {
 /** The Saturday Club outing: has been round eleven times, may go round again. */
 export class Shuttle extends Vehicle {
   private stopT = 0; private stopped = false; private away = 0; private resting = false; stopS = 0; private body: THREE.Object3D; gateS = [0, 0]; sound = 0; private lastV = 0; private tip = 0
-  constructor(path: Path, body: THREE.Object3D, private town: Town, stop: THREE.Vector3, public crew: Crew) { super(path, 4.6, [1.08, 2.8], 2.6); this.body = body; this.g.add(body); body.add(crew.root); let bd = 1e9; for (let s = 0; s < path.len; s += 0.5) { const p = path.at(s), d = Math.hypot(p.x - stop.x, p.z - stop.z); if (d < bd) { bd = d; this.stopS = s + 1.2 } } casts(body); casts(crew.root, false) }
+  constructor(path: Path, body: THREE.Object3D, private town: Lane, stop: THREE.Vector3, public crew: Crew) { super(path, 4.6, [1.08, 2.8], 2.6); this.body = body; this.g.add(body); body.add(crew.root); let bd = 1e9; for (let s = 0; s < path.len; s += 0.5) { const p = path.at(s), d = Math.hypot(p.x - stop.x, p.z - stop.z); if (d < bd) { bd = d; this.stopS = s + 1.2 } } casts(body); casts(crew.root, false) }
   update(c: Ctx) {
     // beyond the gate it waits out of sight, once per lap
     const out = this.pos.x > 40; if (!out) { this.resting = false; this.away = 0 } else if (!this.resting) { this.resting = true; this.away = 26 } if (this.away > 0) this.away -= c.dt; let want = this.cruise; const d = this.stopS - this.s; if (this.away > 0 && this.pos.x > 41) want = 0; if (!this.stopped && d > 0 && d < 7) want = Math.max(0.35, d * 0.8); if (!this.stopped && Math.abs(d) < 0.2) { this.stopped = true; this.stopT = 7 } if (this.stopT > 0) { this.stopT -= c.dt; want = 0 } if (Math.abs(d) > 12) this.stopped = false

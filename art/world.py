@@ -1,13 +1,10 @@
 """Perigee Lane: layout, ground, light bake and export. Run: python art/world.py [--fast | --draft]  (draft: geometry only, no light bake)"""
-import os, sys, time
+import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from props import *
 from tech import *
 import bus
-import shapely, kit
-from PIL import Image
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'public', 'assets'); DRAFT = '--draft' in sys.argv; FAST = DRAFT or '--fast' in sys.argv; T0 = time.time()
-def say(*a): print('%5.1fs' % (time.time()-T0), *a, flush=True)
+from bake import *
 
 W = World(); W.glass = []; W.tubes = {}; D = Dome((5.5, 12), (31, 39), 30); AL = 15.6
 # ------------------------------------------------------------------ street line
@@ -164,54 +161,13 @@ for sx in (-1, 1): dm.add(sweep((1-q)**2*V(sx*4.55, -4.05, DZ-.3)+2*q*(1-q)*V(sx
 dm.add(sweep(np.array([(-4.7, .1, 7.7), (4.7, .1, 7.7)]), rrect(.42, .42, .10, 1), 'beam', ink=30), xf=DK)
 say('dome')
 
-# ================================================================== bake
+# ================================================================== bake and export
 def region_height(X, Y):
     h = np.full(X.shape, .14); kind = np.zeros(X.shape, int)
     for g, z in [(road, 0.), (curb, .15), (island, .28)]+[(g, z) for nm, g, z, c in R if nm != 'ramp']: h[shapely.contains_xy(g, X, Y)] = z
     q = (np.stack([X, Y], -1)-DK.o[:2])@rotm('z', DK.yaw)[:2, :2]; m = (np.abs(q[..., 0]) < 1.5) & (q[..., 1] > 3.0) & (q[..., 1] < 6.0); h[m] = (DZ*(6-q[..., 1])/3)[m]
     s = (np.stack([X, Y], -1)-SF.o[:2])@rotm('z', SF.yaw)[:2, :2]; m = (np.abs(s[..., 0]) < 5.2) & (np.abs(s[..., 1]) < 4.0); h[m] = .165; return h
-W.static.build(1.4); G.build(3.0); dm.build(9.0)
-if '--stats' in sys.argv:
-    from collections import Counter
-    n0, n1 = Counter(), Counter()
-    for q in W.static.parts: k = NAMES[q.c[0]]; n0[k] += len(q.P); n1[k] += 1
-    print([(k, v, n1[k]) for k, v in n0.most_common(40)]); print('sum before tess', sum(n0.values()))
-say('built', len(W.static.P), 'static tris', len(W.static.L), 'lines', len(G.P), 'ground', len(dm.P), 'dome')
-ALL = np.concatenate([W.static.P[W.static.F[:, 0, 2] < .5], G.P]); kit.bvh_of(ALL); LM = np.array(W.lamps)
-up, un, inv = uniq(W.static.P, W.static.N); say(len(up), 'unique verts'); rays = 10 if FAST else 30
-ao = np.ones(len(up)) if DRAFT else par(kit._ao_job, up, un, rays, 1.5); W.static.AO = np.clip(1-(1-ao[inv])*1.05, .22, 1).reshape(-1, 3); say('ao')
-wm = np.zeros(len(up)) if DRAFT else par(kit._lamp_job, up, un, LM); W.static.F[..., 0] = np.clip(wm[inv], 0, 1).reshape(-1, 3); say('lamps', len(LM))
-X0, Y0, SX, SY = -27., -28., 66., 80.; N = 512 if FAST else 1536; gx, gy = np.meshgrid(X0+(np.arange(N)+.5)/N*SX, Y0+(np.arange(N)+.5)/N*SY); hh = region_height(gx, gy)
-if not DRAFT:
-    KEY = V(.50, -.22, .80); KEY /= np.linalg.norm(KEY)
-    def shade_job(a):
-        P, _ = a; b = kit._B['b']; o = np.empty(len(P)); k = Vector(KEY)
-        for i in range(len(P)): o[i] = b.ray_cast(Vector(P[i]), k, 30)[3] is None
-        return o
-    pts = np.stack([gx, gy, hh+.03], -1).reshape(-1, 3); ins = shapely.contains_xy(inside.buffer(.5), pts[:, 0], pts[:, 1]); nn = np.tile(V(0, 0, 1), (len(pts), 1)); sun = np.ones(len(pts)); sun[ins] = par(shade_job, pts[ins], nn[ins], chunks=32)
-    say('key shadow'); M = N//2; sub = np.zeros((N, N), bool); sub[::2, ::2] = True; sb = sub.reshape(-1) & ins; w2 = np.zeros(len(pts)); a2 = np.ones(len(pts)); w2[sb] = par(kit._lamp_job, pts[sb], nn[sb], LM, chunks=32); say('ground lamps'); a2[sb] = par(kit._ao_job, pts[sb], nn[sb], 10 if FAST else 22, 1.3, chunks=32); say('ground ao')
-    from scipy.ndimage import zoom, gaussian_filter
-    upz = lambda a, s: gaussian_filter(np.repeat(np.repeat(a.reshape(N, N)[::2, ::2], 2, 0), 2, 1), s)
-    img = np.stack([np.clip(upz(w2, 1.6), 0, 1), gaussian_filter(sun.reshape(N, N), .8), np.clip(upz(a2, 1.3), .25, 1)], -1); Image.fromarray((img[::-1]*255).round().astype(np.uint8)).save(OUT+'/ground.png', optimize=True)    # row 0 = far north = smallest z
-hs = region_height(*np.meshgrid(X0+(np.arange(1024)+.5)/1024*SX, Y0+(np.arange(1024)+.5)/1024*SY)); Image.fromarray((np.clip(hs, 0, 2.55)*100).round().astype(np.uint8)[::-1]).save(OUT+'/height.png', optimize=True); say('maps')
-
-# ================================================================== export
-def chunks(m, name, g, size=20.):
-    c = m.P.mean(1)[:, :2]; k = np.floor((c-V(-27, -28))/size).astype(int); l = m.L.mean(1)[:, :2]; kl = np.floor((l-V(-27, -28))/size).astype(int)
-    for i, j in sorted({tuple(x) for x in k}): g.add('%s_%d_%d' % (name, i, j), m, (k == (i, j)).all(1), (kl == (i, j)).all(1))
-g = GLB(); chunks(W.static, 'town', g); chunks(G, 'ground', g, 30.); g.add('dome', dm)
-wm_ = Model()
-P, N_, S_, C, F_, A_ = [], [], [], [], [], []
-for q in W.win.parts: m = Model(); m.add(q); m.build(9); m.F[..., 0] = q.win/255; P.append(m.P); N_.append(m.N); S_.append(m.S); C.append(m.C); F_.append(m.F); A_.append(m.AO)
-w = Model(); w.P, w.N, w.S, w.C, w.F, w.AO = map(np.concatenate, (P, N_, S_, C, F_, A_)); w.L = np.zeros((0, 2, 3)); w.LW = np.zeros((0, 2, 2)); g.add('windows', w)
-sg_ = Model(); [sg_.add(q[1], xf=q[0]) for q in W.glass if len(q) == 2]; sg_.build(9); g.add('shopglass', sg_, ink=False)
-bb_ = Model(); [bb_.add(q, xf=F) for F, q in W.bubble]; bb_.build(9); g.add('bubbles', bb_, ink=False)
-def selfao(m, floor=None, far=.9):
-    P = m.P if floor is None else np.concatenate([m.P, np.array([[(-9, -9, floor), (9, -9, floor), (9, 9, floor)], [(-9, -9, floor), (9, 9, floor), (-9, 9, floor)]], float)]); kit.bvh_of(P); u, n_, iv = uniq(m.P, m.N); a = par(kit._ao_job, u, n_, 12 if FAST else 28, far, chunks=8); m.AO = np.clip(1-(1-a[iv]), .3, 1).reshape(-1, 3)
-for n, (m, piv, yaw) in W.dyn.items(): m.build(1.2); selfao(m); g.add(n, m, t=tuple(piv), extras={'yaw': math.radians(yaw)})
-for q in W.glass:
-    if len(q) == 3: m = Model(); m.add(q[1]); m.build(9); g.add(q[2]+'_glass', m, t=tuple(W.dyn[q[2]][1]), extras={'yaw': math.radians(W.dyn[q[2]][2])}, ink=False)
-g.save(OUT+'/town.glb'); say('town')
+RECT = (-27., -28., 66., 80.); bake(W, G, dm, region_height, inside, RECT); export(W, G, dm, RECT, 'town.glb')
 g = GLB(); far = {'hab0': habitat(0, 1), 'hab1': habitat(1, 5), 'hab2': habitat(0, 9), 'hab3': habitat(1, 14), 'arc': ring_station(), **{'ship%d' % i: ship(i) for i in range(4)}, 'sat': satellite()}
 for n, q in far.items(): m = Model(); m.add(*flat(q)); m.build(400); g.add(n, m)
 g.save(OUT+'/far.glb')
@@ -223,5 +179,4 @@ g = GLB()
 for n, f in {**GEAR, 'hovercar': hovercar}.items(): m = Model(); m.add(*flat(f())); m.build(9); selfao(m); g.add(n, m)
 g.save(OUT+'/gear.glb')
 route = [g3((*along(s)[0], 0)) for s in np.arange(0, CL.length, 1.5)]
-json.dump(dict(cols=W.cols, anchors=W.anch, glow=W.glow, windows=W.nwin, rect=[X0, -(Y0+SY), SX, SY], dome=dict(c=[D.c[0], -D.c[1]], r=D.r.tolist(), h=D.h), road=route, tubes=W.tubes, arrow=W.arrow, lamps=[[round(float(x), 2) for x in (l[0], l[2], -l[1], l[3], l[4])] for l in W.lamps]), open(OUT+'/town.json', 'w'), separators=(',', ':'))
-say('done', len(W.cols), 'colliders', W.nwin, 'windows')
+describe(W, D, RECT, 'town.json', road=route)
