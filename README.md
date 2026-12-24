@@ -71,7 +71,7 @@ A tube ride from Perigee Lane: a lobby with a café, a glass lift, the eighth fl
 - `art/towers.py` is the nine residents; `art/towerbits.py` is what they carry.
 - Only the part you can see is drawn: the building is split into zones, and `view()` in `src/places/meridian.ts` says which ones each spot needs.
 
-`art/aurora.py` and `art/garden.py` are the start of the next district and aren't in the game yet.
+`art/aurora.py` and `art/garden.py` are the start of the next district. Its first models (`aurora*`, Bernard, Bix, Duncan, Lento and Quill in `public/assets`) are work in progress: `tools/pack.mjs` leaves them out of the built game until it opens.
 
 ## Development pages
 
