@@ -1,0 +1,56 @@
+import * as THREE from 'three'
+import { clamp, rnd } from './math'
+
+/** Every sound is synthesised here; there are no audio files. */
+export class Sound {
+  ctx: AudioContext | null = null; on = true; private master!: GainNode; private sfx!: GainNode; private hum!: GainNode; private music!: GainNode; private musicLP!: BiquadFilterNode; private bus!: GainNode; private busOsc!: OscillatorNode; private noise!: AudioBuffer; private beat = 0; private next = 0; private listener = new THREE.Vector3(); private right = new THREE.Vector3(1, 0, 0); tune = 0; private bar = 0; private pad!: GainNode; private padT = 6; private hatch!: GainNode
+  start() {
+    if (this.ctx) { this.ctx.resume().catch(() => {}); return } const AC = window.AudioContext ?? (window as any).webkitAudioContext; if (!AC) return
+    try { const c = (this.ctx = new AC()); c.resume().catch(() => {}); const g = (v: number, to: AudioNode) => { const n = c.createGain(); n.gain.value = v; n.connect(to); return n }
+      const comp = c.createDynamicsCompressor(); comp.threshold.value = -14; comp.connect(c.destination); this.master = g(this.on ? 0.8 : 0, comp); this.sfx = g(0.9, this.master); this.musicLP = c.createBiquadFilter(); this.musicLP.type = 'lowpass'; this.musicLP.frequency.value = 500; this.musicLP.connect(this.master); this.music = g(0, this.musicLP); this.pad = g(0.5, this.master)
+      const b = (this.noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate)), d = b.getChannelData(0); let l = 0; for (let i = 0; i < d.length; i++) { const w = Math.random() * 2 - 1; l = (l + 0.02 * w) / 1.02; d[i] = l * 3.2 }
+      const s = c.createBufferSource(); s.buffer = b; s.loop = true; const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 170; this.hum = g(0.16, this.master); s.connect(lp); lp.connect(this.hum); s.start(); for (const [f, v] of [[54, 0.05], [81.2, 0.022]]) { const o = c.createOscillator(); o.frequency.value = f; const q = g(v, this.master); o.connect(q); o.start() }
+      this.bus = g(0, this.master); this.busOsc = c.createOscillator(); this.busOsc.type = 'sawtooth'; this.busOsc.frequency.value = 60; const bl = c.createBiquadFilter(); bl.type = 'lowpass'; bl.frequency.value = 260; this.busOsc.connect(bl); bl.connect(this.bus); this.busOsc.start()
+      this.hatch = g(0, this.master); const h1 = c.createOscillator(), h2 = c.createOscillator(); h1.type = 'triangle'; h1.frequency.value = 98; h2.type = 'sine'; h2.frequency.value = 147.6; const hg = g(0.5, this.hatch); h1.connect(hg); h2.connect(hg); h1.start(); h2.start(); this.next = c.currentTime + 0.1
+    } catch { this.ctx = null }
+  }
+  mute(m: boolean) { this.on = !m; if (this.ctx) this.master.gain.setTargetAtTime(m ? 0 : 0.8, this.ctx.currentTime, 0.05) }
+  suspend(s: boolean) { if (this.ctx) (s ? this.ctx.suspend() : this.ctx.resume()).catch(() => {}) }
+  private at(p?: THREE.Vector3, reach = 9): [number, number] { if (!p) return [1, 0]; const d = p.clone().sub(this.listener), l = d.length(); return [1 / (1 + Math.pow(l / reach, 2) * 3), clamp(d.dot(this.right) / Math.max(l, 1.5), -0.8, 0.8)] }
+  private out(vol: number, p?: THREE.Vector3, reach?: number) { const c = this.ctx!, [v, pan] = this.at(p, reach), g = c.createGain(), s = c.createStereoPanner(); g.gain.value = vol * v; s.pan.value = pan; g.connect(s); s.connect(this.sfx); return g }
+  private tone(f0: number, f1: number, dur: number, type: OscillatorType, vol: number, p?: THREE.Vector3, delay = 0, atk = 0.006, dest?: AudioNode) { const c = this.ctx; if (!c || !this.on) return; const t = c.currentTime + delay, o = c.createOscillator(), e = c.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur); e.gain.setValueAtTime(0.0001, t); e.gain.exponentialRampToValueAtTime(1, t + atk); e.gain.exponentialRampToValueAtTime(0.0008, t + dur); o.connect(e); e.connect(dest ?? this.out(vol, p)); o.start(t); o.stop(t + dur + 0.02) }
+  private puff(f: number, q: number, dur: number, vol: number, p?: THREE.Vector3, type: BiquadFilterType = 'bandpass', delay = 0) { const c = this.ctx; if (!c || !this.on) return; const t = c.currentTime + delay, s = c.createBufferSource(), b = c.createBiquadFilter(), e = c.createGain(); s.buffer = this.noise; b.type = type; b.frequency.value = f; b.Q.value = q; e.gain.setValueAtTime(1, t); e.gain.exponentialRampToValueAtTime(0.001, t + dur); s.connect(b); b.connect(e); e.connect(this.out(vol, p)); s.start(t, Math.random()); s.stop(t + dur + 0.02) }
+  step(hard: number, wood = false) { this.puff(wood ? 420 : 950 + rnd(-120, 120), 1.4, 0.07, 0.5 + hard * 0.5); this.tone(wood ? 150 : 105, 58, 0.07, 'sine', 0.10 + hard * 0.10) }
+  jump() { this.tone(230, 460, 0.16, 'triangle', 0.13); this.puff(1500, 0.8, 0.08, 0.25) }
+  land(v: number) { this.tone(130, 46, 0.13, 'sine', clamp(v * 0.045, 0.08, 0.35)); this.puff(620, 1, 0.1, clamp(v * 0.14, 0.2, 1)) }
+  /** one syllable of nobody's language */
+  blip(pitch: number, wave: OscillatorType = 'square', p?: THREE.Vector3) { const c = this.ctx; if (!c || !this.on) return; const f = pitch * rnd(0.88, 1.18), t = c.currentTime, o = c.createOscillator(), b = c.createBiquadFilter(), e = c.createGain(), d = rnd(0.05, 0.085); o.type = wave; o.frequency.setValueAtTime(f * 1.05, t); o.frequency.linearRampToValueAtTime(f * rnd(0.85, 1.1), t + d); b.type = 'bandpass'; b.frequency.setValueAtTime(rnd(500, 1500), t); b.frequency.linearRampToValueAtTime(rnd(600, 1900), t + d); b.Q.value = 1.6; e.gain.setValueAtTime(0.0001, t); e.gain.linearRampToValueAtTime(1, t + 0.012); e.gain.linearRampToValueAtTime(0.0001, t + d); o.connect(b); b.connect(e); e.connect(this.out(0.16, p)); o.start(t); o.stop(t + d + 0.02) }
+  pop() { this.tone(420, 700, 0.07, 'triangle', 0.12) }
+  tick() { this.tone(900, 760, 0.035, 'triangle', 0.06) }
+  no() { this.tone(200, 150, 0.14, 'square', 0.05) }
+  star() { [523, 659, 784, 1047, 1319].forEach((f, i) => this.tone(f, f, 0.32, 'triangle', 0.13, undefined, i * 0.075)) }
+  fanfare() { [[392, 0], [523, 0.13], [659, 0.26], [784, 0.39], [659, 0.55], [784, 0.66], [1047, 0.8]].forEach(([f, d]) => { this.tone(f, f, 0.42, 'triangle', 0.13, undefined, d); this.tone(f / 2, f / 2, 0.3, 'square', 0.03, undefined, d) }) }
+  door(p: THREE.Vector3) { this.puff(1800, 0.7, 0.34, 0.5, p); this.tone(620, 930, 0.10, 'sine', 0.10, p, 0.02) ; this.tone(930, 1240, 0.12, 'sine', 0.08, p, 0.12) }
+  bell(p?: THREE.Vector3) { this.tone(784, 780, 0.6, 'sine', 0.16, p); this.tone(622, 618, 0.8, 'sine', 0.16, p, 0.3) }
+  ding(p: THREE.Vector3) { for (const d of [0, 0.13]) { this.tone(2100, 2090, 0.25, 'sine', 0.13, p, d); this.tone(3140, 3130, 0.14, 'sine', 0.05, p, d) } }
+  honk(p: THREE.Vector3) { for (const d of [0, 0.22]) { this.tone(311, 308, 0.17, 'sawtooth', 0.12, p, d); this.tone(392, 389, 0.17, 'square', 0.05, p, d) } }
+  clunk(p: THREE.Vector3) { this.tone(120, 60, 0.12, 'square', 0.12, p); this.puff(500, 2, 0.12, 0.9, p); this.tone(170, 90, 0.1, 'square', 0.08, p, 0.2); this.puff(900, 2, 0.1, 0.7, p, 'bandpass', 0.2) }
+  boing(p?: THREE.Vector3) { this.tone(150, 420, 0.22, 'sine', 0.2, p); this.tone(420, 240, 0.15, 'sine', 0.12, p, 0.2) }
+  squelch(p?: THREE.Vector3) { this.puff(700, 4, 0.16, 1.2, p); this.tone(260, 90, 0.16, 'triangle', 0.13, p) }
+  bounce(p: THREE.Vector3) { this.tone(190, 80, 0.12, 'triangle', 0.22, p) }
+  arcade(p: THREE.Vector3) { [880, 660, 990, 440, 1320, 220].forEach((f, i) => this.tone(f, f * 1.2, 0.07, 'square', 0.05, p, i * 0.07)) }
+  /** listener, jukebox distance, shuttle and hatch loops */
+  update(pos: THREE.Vector3, right: THREE.Vector3, juke: THREE.Vector3, inside: boolean, open: number, shuttle: { p: THREE.Vector3; v: number }, hatch: THREE.Vector3, awake: boolean, dt: number) {
+    this.listener.copy(pos); this.right.copy(right); const c = this.ctx; if (!c) return; const t = c.currentTime, d = pos.distanceTo(juke); this.music.gain.setTargetAtTime(inside ? 0.40 : 0.44 / (1 + Math.pow(d / 9, 2)), t, 0.25); this.musicLP.frequency.setTargetAtTime(inside ? 5200 : 420 + open * 1900 * clamp(1 - d / 26, 0, 1), t, 0.2); this.hum.gain.setTargetAtTime(inside ? 0.05 : 0.16, t, 0.4)
+    this.bus.gain.setTargetAtTime(shuttle.v * 0.16 * this.at(shuttle.p, 10)[0], t, 0.1); this.busOsc.frequency.setTargetAtTime(46 + shuttle.v * 34, t, 0.15); const hd = pos.distanceTo(hatch); this.hatch.gain.setTargetAtTime((awake ? 0.13 : 0.05) * clamp(1 - hd / 9, 0, 1) ** 2 * (0.7 + 0.3 * Math.sin(t * 1.4)), t, 0.2)
+    if (this.on) { while (this.next < t + 0.25) this.play(this.next - t); this.padT -= dt; if (this.padT < 0) { this.padT = rnd(9, 17); const r = [196, 220, 246.9, 293.7, 329.6, 392][Math.floor(rnd(6))]; for (const [m, dl] of [[1, 0], [1.5, 0.5], [2.25, 1.1]]) this.tone(r * m, r * m * 0.998, 4.2, 'sine', 0.020, undefined, dl, 1.2) } } else this.next = t + 0.1
+  }
+  // --- a small lounge band: bass, vibes, brushes. Three moods on the jukebox.
+  private play(at: number) {
+    const bpm = [104, 128, 78][this.tune], b8 = 30 / bpm, i = this.beat % 8, sw = i % 2 ? b8 * 0.28 : 0, songs = [[[0, 4, 7, 11], [9, 12, 16, 19], [2, 5, 9, 12], [7, 11, 14, 17]], [[0, 3, 7, 10], [0, 3, 7, 10], [5, 8, 12, 15], [7, 10, 14, 17]], [[0, 4, 7, 14], [5, 9, 12, 16], [4, 7, 11, 14], [2, 5, 9, 12]]][this.tune], ch = songs[this.bar % 4], hz = (n: number) => 130.8 * Math.pow(2, n / 12), v = (f: number, d: number, vol: number, type: OscillatorType, dl = 0, atk = 0.005) => { const g = this.ctx!.createGain(); g.gain.value = vol; g.connect(this.music); this.tone(f, f, d, type, 1, undefined, Math.max(0, at) + sw + dl, atk, g) }
+    if (i % 2 === 0) { const w = [ch[0], ch[2], ch[0] + 12, ch[2]][i / 2]; v(hz(w) / 2, 0.34, 0.42, 'triangle') } if (this.tune === 1 ? i === 3 || i === 6 : i === 2 || i === 5) ch.slice(1).forEach(n => v(hz(n) * 2, 0.45, 0.07, 'sine', 0, 0.01))
+    const mel = [[0, -1, 2, -1, 3, 2, -1, 1], [0, 0, -1, 3, -1, 2, 3, -1], [3, -1, -1, 2, -1, -1, 1, -1]][this.tune][(i + this.bar * 3) % 8]; if (mel >= 0 && (this.bar % 8 > 1)) { const f = hz(ch[mel]) * 4; v(f, 0.7, 0.13, 'sine'); v(f * 3.98, 0.12, 0.03, 'sine') }
+    if (i % 2 || i === 4) { const c = this.ctx!, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), t = this.next + sw; s.buffer = this.noise; f.type = 'highpass'; f.frequency.value = 5000; g.gain.setValueAtTime(i === 4 ? 1.6 : 0.8, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.07); s.connect(f); f.connect(g); g.connect(this.music); s.start(t, Math.random()); s.stop(t + 0.09) }
+    this.next += b8; this.beat++; if (this.beat % 8 === 0) this.bar++
+  }
+}

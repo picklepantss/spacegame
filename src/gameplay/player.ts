@@ -1,0 +1,78 @@
+import * as THREE from 'three'
+import { ARM, Biped } from '../characters/actor'
+import { choose, clamp, damp, dampAngle, lerp, rad, rnd, sat, smooth, wrap } from '../core/math'
+import type { Collide } from '../world/collide'
+
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
+type Gesture = { n: string; t: number; dur: number }
+export const WALK = 2.15, RUN = 4.9
+const RADIUS = 0.27, TALL = 1.35, STEP = 0.34
+
+/** Ham: movement, jumping, sitting and the small things teenagers do when left alone. */
+export class Player {
+  a = new Biped(); pos = V(); vel = V(); yaw = Math.PI; grounded = true; frozen = false; heading = 0
+  private coyote = 0; private fallV = 0; private still = 0; private ges: Gesture | null = null; private last = ''; private yRender = 0; private slope = 0; lookAt: THREE.Vector3 | null = null; private wasYaw = 0; private skid = 0
+  seat: { p: THREE.Vector3; yaw: number; h: number; from: THREE.Vector3; t: number; out: boolean } | null = null; onLand = (_: number) => {}; onJump = () => {}; carry = 0; private carryV = 0; hold: THREE.Object3D | null = null; private holdKind = ''; private holdT = 0
+  constructor(private col: Collide) {}
+  async load() { await this.a.load('ham'); this.a.runAt = 3.3; return this }
+  place(p: THREE.Vector3, yaw: number) { this.pos.copy(p); this.pos.y = this.col.floor(V(p.x, p.y + 0.5, p.z), 0.6, 0.1); this.yRender = this.pos.y; this.yaw = this.wasYaw = yaw; this.vel.set(0, 0, 0); this.sync() }
+  private sync() { this.a.root.position.set(this.pos.x, this.yRender, this.pos.z); this.a.root.rotation.y = this.yaw }
+  sit(p: THREE.Vector3, yaw: number, h: number) { this.seat = { p: p.clone(), yaw, h, from: this.pos.clone(), t: 0, out: false }; this.vel.set(0, 0, 0); this.ges = null }
+  stand() { if (this.seat && !this.seat.out) { this.seat.out = true; this.seat.t = 1; const f = V(Math.sin(this.seat.yaw), 0, Math.cos(this.seat.yaw)); this.seat.from = this.seat.p.clone().addScaledVector(f, 0.62); this.seat.from.y = this.col.floor(this.seat.from.clone().setY(this.pos.y + 0.5), 0.6) } }
+  get seated() { return !!this.seat }
+  /** put something in the right hand and use it: 'eat' or 'drink' */
+  take(o: THREE.Object3D, kind: string) { this.drop(); this.hold = o; this.holdKind = kind; this.holdT = 0; this.a.bones.handR.add(o); o.position.set(-0.01, -0.09, 0.05); o.visible = true }
+  drop() { if (this.hold) { this.hold.removeFromParent(); this.hold = null; this.a.reach = {} } }
+  play(n: string, dur = 1.6) { this.ges = { n, t: 0, dur }; this.still = 0 }
+
+  update(dt: number, wish: THREE.Vector3, run: boolean, jump: () => boolean, camFwd: THREE.Vector3) {
+    const a = this.a; if (this.frozen || this.seat) wish.set(0, 0, 0)
+    if (this.seat) this.sitting(dt); else this.moving(dt, wish, run, jump)
+    // --- expression
+    const sp = Math.hypot(this.vel.x, this.vel.z); a.speed = this.seat ? 0 : sp; a.grounded = this.grounded; a.vy = this.vel.y; const rate = dt > 0 ? wrap(this.yaw - this.wasYaw) / dt : 0; this.wasYaw = this.yaw; a.turn = damp(a.turn, clamp(rate, -5, 5), 10, dt)
+    let hy = 0, hp = 0, gz = 0, gp = 0; const eye = V(this.pos.x, this.yRender + 1.25, this.pos.z)
+    if (this.lookAt) { const d = this.lookAt.clone().sub(eye), l = Math.hypot(d.x, d.z); hy = wrap(Math.atan2(d.x, d.z) - this.yaw); hp = -Math.atan2(d.y, Math.max(l, 0.5)); if (Math.abs(hy) > 2.0) { hy = 0; hp = 0 } gz = clamp(hy, -1.3, 1.3) * 0.25; hy = clamp(hy, -1.05, 1.05) * 0.85; gp = -hp * 0.35 }
+    else { const c = wrap(Math.atan2(camFwd.x, camFwd.z) - this.yaw); if (Math.abs(c) < 1.9) hy = clamp(c, -0.9, 0.9) * (sp > 0.4 ? 0.45 : 0.6); hy += clamp(a.turn * 0.10, -0.35, 0.35) }
+    a.posture.lean = 0; a.posture.side = 0; a.posture.hip = 0; a.posture.chest = 0; a.headRoll = damp(a.headRoll, 0, 6, dt); let arm = 0; if (!this.hold) a.reach = {}
+    a.mood.mouth = 'smile'
+    this.still = sp > 0.15 || !this.grounded || this.frozen || this.seat ? 0 : this.still + dt; if (this.still > 5.5 && !this.ges) { let n = this.last; while (n === this.last) n = choose(['look', 'scratch', 'stretch', 'bounce', 'pack', 'kick', 'sky']); this.last = n; this.ges = { n, t: 0, dur: { look: 2.8, scratch: 2.2, stretch: 2.6, bounce: 1.5, pack: 1.6, kick: 1.8, sky: 3.6 }[n]! }; this.still = rnd(0, 2.5) }
+    if (this.ges) { const g = this.ges; g.t += dt; if (sp > 0.3 || !this.grounded || g.t > g.dur) { this.ges = null } else { const q = g.t / g.dur, w = smooth(0, 0.18, q) * smooth(1, 0.8, q), T = g.t
+      if (g.n === 'look') { hy = Math.sin(q * Math.PI * 2) * 0.95; hp = -0.05; gz = Math.sin(q * Math.PI * 2 + 0.5) * 0.4 }
+      if (g.n === 'sky') { hp = -0.62 * w; hy *= 0.3; gp = 0.3 * w; a.posture.chest = -7 * w; a.mood.mouth = 'oh' }
+      if (g.n === 'scratch') { a.reach.R = { p: V(-0.17, 0.335 + Math.sin(T * 26) * 0.018, 0.235), w, pole: V(-1, -0.5, 0) }; a.headRoll = -0.16 * w; hy *= 1 - w }
+      if (g.n === 'stretch') { arm = w; a.armL = ARM(168, 14, 24, 0.5); a.armR = ARM(164, 18, 34, 0.5); a.posture.chest = -9 * w; hp = -0.28 * w; a.mood.open = lerp(0.86, 0.12, w) }
+      if (g.n === 'bounce') { a.posture.hip = Math.abs(Math.sin(T * 8.4)) * 0.035 * w; arm = w * 0.7; a.armL = ARM(22, 24, 74, 0.5); a.armR = ARM(22, 24, 74, 0.5); a.headRoll = Math.sin(T * 8.4) * 0.09 * w }
+      if (g.n === 'pack') { a.reach.L = { p: V(0.115, 0.06, 0.13), w, pole: V(1, -0.6, -0.3) }; a.reach.R = { p: V(-0.115, 0.06, 0.13), w, pole: V(-1, -0.6, -0.3) }; if (T > 0.5 && T - dt <= 0.5) a.hop() }
+      if (g.n === 'kick') { hp = 0.32 * w; a.posture.side = Math.sin(T * 5) * 3 * w; arm = w; a.armL = ARM(-14, 26, 58, 0.9); a.armR = ARM(-14, 26, 58, 0.9) }
+      if (g.n === 'reach') { a.reach.R = { p: V(-0.10, 0.10, 0.34), w }; hp = 0.08 }
+      if (g.n === 'cheer') { for (const [s, k] of [['L', 1], ['R', -1]] as const) a.reach[s] = { p: V(k * 0.30, 0.25 + Math.sin(T * 15) * 0.07, 0.33), w, pole: V(k, -0.9, -0.1) }; a.posture.chest = -6 * w; a.mood.mouth = 'laugh' }
+      if (g.n === 'bag') { a.reach.R = { p: V(-0.14, 0.20, -0.10), w, pole: V(-1, 0.2, 0) }; hy = -0.7 * w } } }
+    if (!this.ges || this.ges.n !== 'stretch') a.mood.open = damp(a.mood.open, sp > 3.5 ? 0.92 : 0.86, 5, dt)
+    if (this.hold) { this.holdT += dt; const T = this.holdT, up = this.holdKind === 'drink' ? smooth(0.5, 0.9, T) * smooth(2.7, 2.2, T) : (0.5 - 0.5 * Math.cos(Math.max(0, T - 0.5) * 2.6)) * smooth(0.4, 0.8, T); a.reach = { R: { p: V(-0.10, 0.02, 0.24).lerp(V(-0.045, 0.235, 0.235), up), w: smooth(0, 0.4, T), pole: V(-1, -0.6, -0.1) } }; hp += this.holdKind === 'drink' ? -0.35 * up : 0.05; if (up > 0.8 && a.talking <= 0) a.mood.mouth = 'oh' }
+    if (!this.grounded && this.vel.y < -3) a.mood.mouth = 'gasp'; else if (sp > 4.2 && a.talking <= 0) a.mood.mouth = 'grin'
+    a.armBlend = damp(a.armBlend, arm, 14, dt); a.headYaw = hy; a.headPitch = hp; a.gaze.yaw = gz; a.gaze.pitch = gp
+    if (this.carry > 0) { this.carryV += dt; const w = Math.max(0, Math.sin(this.carryV * 5.3) - 0.93) * 6 * Math.min(1, this.carry); a.bones.pack.scale.setScalar(1 + 0.035 * this.carry + w * 0.10) } else a.bones.pack.scale.setScalar(1)
+    a.update(dt); this.sync()
+  }
+  private sitting(dt: number) {
+    const s = this.seat!; s.t = clamp(s.t + (s.out ? -dt : dt) / 0.42, 0, 1); const k = smooth(0, 1, s.t); this.pos.lerpVectors(s.from, s.p, k); this.pos.y = lerp(s.from.y, s.p.y, k); this.yRender = this.pos.y; this.yaw = dampAngle(this.yaw, s.yaw, 12, dt); this.grounded = true; this.vel.set(0, 0, 0)
+    this.a.sit = k; this.a.seat = { h: s.h + 0.075, z: 0, knee: 0, spread: 0.07, feet: Math.max(0, s.h - 0.42), swing: s.h > 0.42 ? 0.9 : 0 }; if (s.out && s.t <= 0) { this.seat = null; this.a.sit = 0 }
+  }
+  private moving(dt: number, wish: THREE.Vector3, run: boolean, jump: () => boolean) {
+    const col = this.col, m = Math.min(1, wish.length()), goal = m * (run ? RUN : WALK), g = this.grounded; const tx = m > 0.02 ? (wish.x / wish.length()) * goal : 0, tz = m > 0.02 ? (wish.z / wish.length()) * goal : 0
+    const cur = Math.hypot(this.vel.x, this.vel.z), dot = this.vel.x * tx + this.vel.z * tz, rev = cur > 3 && goal > 0.1 && dot < -0.2 * cur * goal; if (rev && this.skid <= 0) { this.skid = 0.22; this.a.squash.v -= 1.2 } this.skid -= dt
+    const k = !g ? 3.2 : goal > cur * 0.98 ? (cur < 1 ? 9 : 6.5) : m > 0.02 ? 7 : 10.5; this.vel.x = damp(this.vel.x, tx, k, dt); this.vel.z = damp(this.vel.z, tz, k, dt)
+    if (goal > 0.05) { this.heading = Math.atan2(tx, tz); this.yaw = dampAngle(this.yaw, this.heading, g ? (cur > 3.4 ? 9 : 12.5) : 5, dt) }
+    // --- jump
+    this.coyote = g ? 0.11 : this.coyote - dt; if (this.coyote > 0 && !this.frozen && jump()) { this.vel.y = 5.75; this.grounded = false; this.coyote = 0; this.a.hop(); this.onJump() }
+    if (!this.grounded) { this.vel.y -= (this.vel.y < 0.6 ? 19 : 14.5) * dt; this.vel.y = Math.max(this.vel.y, -14) }
+    // --- move in small slices so nothing thin is skipped
+    const n = Math.max(1, Math.ceil((Math.hypot(this.vel.x, this.vel.z) * dt) / 0.12)), h = dt / n, p = this.pos
+    for (let i = 0; i < n; i++) { const ox = p.x, oz = p.z; p.x += this.vel.x * h; p.z += this.vel.z * h; if (col.resolve(p, RADIUS, TALL, g ? STEP : 0.12)) { const ax = (p.x - ox) / h, az = (p.z - oz) / h, l = Math.hypot(ax, az), c = Math.hypot(this.vel.x, this.vel.z); if (l < c * 0.98) { const kk = 1 - Math.exp(-30 * h); this.vel.x = lerp(this.vel.x, ax, kk); this.vel.z = lerp(this.vel.z, az, kk) } } }
+    const fl = col.floor(p, this.grounded ? STEP : 0.12, 0.13)
+    if (this.grounded) { if (p.y - fl > 0.36) { this.grounded = false; this.vel.y = Math.min(this.vel.y, 0) } else p.y = fl }
+    else { const y = p.y + this.vel.y * dt; if (this.vel.y > 0) { const c = col.ceiling(p, TALL); if (y + 1.62 > c) { this.vel.y = 0 } else p.y = y } else if (y <= fl) { p.y = fl; this.fallV = -this.vel.y; this.vel.y = 0; this.grounded = true; this.a.land(this.fallV); this.onLand(this.fallV) } else p.y = y }
+    this.yRender = this.grounded && Math.abs(this.yRender - p.y) < 0.5 ? damp(this.yRender, p.y, 20, dt) : p.y
+    const D = (p.x - 5.5) ** 2 / 34 ** 2 + (p.z + 12) ** 2 / 42 ** 2; if (D > 1 || p.y < -2 || !isFinite(p.x)) this.place(V(0, 0.2, 4), Math.PI)
+  }
+}

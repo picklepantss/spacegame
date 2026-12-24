@@ -1,0 +1,47 @@
+import * as THREE from 'three'
+import { clamp } from './math'
+
+/** Keyboard, mouse, touch and gamepad folded into one small set of intentions. */
+export class Input {
+  move = new THREE.Vector2(); run = false; private look = { x: 0, y: 0 }; private keys = new Set<string>(); private jumpAt = -9; private acts = 0
+  touch = false; locked = false; free = false /* true while a menu or dialogue owns the pointer */; sens = 1; invert = false
+  onPause = () => {}; onTouch = () => {}; onAny = () => {}; onLockLost = () => {}
+  private stick: { id: number; x: number; y: number } | null = null; private drag: { id: number; x: number; y: number } | null = null; private tMove = new THREE.Vector2(); private tRun = false; private padJump = false; private padAct = false; private padStart = false; private releasing = false
+  constructor(private canvas: HTMLElement, private els: { zone: HTMLElement; base: HTMLElement; knob: HTMLElement; jump: HTMLElement; run: HTMLElement; act: HTMLElement }) {
+    const typing = (e: KeyboardEvent) => (e.target as HTMLElement)?.tagName === 'INPUT'
+    addEventListener('keydown', e => { if (typing(e) || e.metaKey || e.ctrlKey) return; if (/^(Space|Arrow|Tab)/.test(e.code)) e.preventDefault(); if (e.repeat) return; this.setTouch(false); this.onAny(); this.keys.add(e.code)
+      if (e.code === 'Escape' || e.code === 'KeyP') this.onPause(); if (e.code === 'Space') this.jumpAt = performance.now(); if (e.code === 'KeyE' || e.code === 'Enter') this.acts++ })
+    addEventListener('keyup', e => this.keys.delete(e.code)); addEventListener('blur', () => { this.keys.clear(); this.endTouch() }); document.addEventListener('visibilitychange', () => this.keys.clear())
+    document.addEventListener('mousemove', e => { if (this.locked) this.turn(e.movementX, e.movementY, 0.0023) })
+    document.addEventListener('pointerlockchange', () => { const was = this.locked; this.locked = document.pointerLockElement === canvas; if (was && !this.locked && !this.releasing) this.onLockLost(); this.releasing = false }); document.addEventListener('pointerlockerror', () => { this.locked = false })
+    canvas.addEventListener('contextmenu', e => e.preventDefault())
+    canvas.addEventListener('pointerdown', e => { this.onAny(); if (e.pointerType === 'touch') this.setTouch(true); else { this.setTouch(false); if (!this.free) this.lock() } if (this.free || this.drag) return; this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; try { canvas.setPointerCapture(e.pointerId) } catch { /* synthetic */ } })
+    canvas.addEventListener('pointermove', e => { if (this.drag?.id !== e.pointerId || this.locked) return; this.turn(e.clientX - this.drag.x, e.clientY - this.drag.y, e.pointerType === 'touch' ? 0.0062 : 0.0042); this.drag.x = e.clientX; this.drag.y = e.clientY })
+    for (const n of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) canvas.addEventListener(n, e => { if (this.drag?.id === e.pointerId) this.drag = null })
+    // --- touch controls
+    const { zone, jump, run, act } = els
+    zone.addEventListener('pointerdown', e => { e.preventDefault(); this.setTouch(e.pointerType === 'touch' || this.touch); this.onAny(); if (this.stick) return; this.stick = { id: e.pointerId, x: e.clientX, y: e.clientY }; try { zone.setPointerCapture(e.pointerId) } catch { /* synthetic */ } this.els.base.classList.add('on'); this.els.base.style.left = e.clientX + 'px'; this.els.base.style.top = e.clientY + 'px'; this.moveStick(e.clientX, e.clientY) })
+    zone.addEventListener('pointermove', e => { if (this.stick?.id === e.pointerId) this.moveStick(e.clientX, e.clientY) })
+    for (const n of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) zone.addEventListener(n, e => { if (this.stick?.id === e.pointerId) this.endStick() })
+    const press = (el: HTMLElement, f: () => void) => el.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); this.setTouch(true); this.onAny(); el.classList.add('hit'); f(); const up = () => { el.classList.remove('hit'); removeEventListener('pointerup', up); removeEventListener('pointercancel', up) }; addEventListener('pointerup', up); addEventListener('pointercancel', up) })
+    press(jump, () => { this.jumpAt = performance.now() }); press(act, () => { this.acts++ }); press(run, () => { this.tRun = !this.tRun; run.classList.toggle('lit', this.tRun) })
+  }
+  private setTouch(t: boolean) { if (this.touch !== t) { this.touch = t; this.onTouch() } }
+  private moveStick(x: number, y: number) { const R = 52, dx = x - this.stick!.x, dy = y - this.stick!.y, l = Math.hypot(dx, dy), k = l > R ? R / l : 1; this.els.knob.style.transform = `translate(${dx * k}px,${dy * k}px)`; const m = clamp((l - 6) / (R - 10), 0, 1); this.tMove.set(l ? (dx / l) * m : 0, l ? (-dy / l) * m : 0); if (l > R * 1.9) { this.stick!.x = x - (dx / l) * R * 1.9; this.stick!.y = y - (dy / l) * R * 1.9; this.els.base.style.left = this.stick!.x + 'px'; this.els.base.style.top = this.stick!.y + 'px' } }
+  private endStick() { this.stick = null; this.tMove.set(0, 0); this.els.knob.style.transform = ''; this.els.base.classList.remove('on'); this.els.base.style.left = this.els.base.style.top = '' }
+  endTouch() { if (this.stick) this.endStick(); this.drag = null }
+  private turn(dx: number, dy: number, k: number) { this.look.x += dx * k * this.sens; this.look.y += dy * k * this.sens * (this.invert ? -1 : 1) }
+  lock() { if (this.touch || this.locked) return; try { const p = (this.canvas as any).requestPointerLock?.() as Promise<void> | undefined; p?.catch?.(() => { /* refused in a sandbox: dragging still turns the camera */ }) } catch { /* as above */ } }
+  unlock() { if (document.pointerLockElement) { this.releasing = true; document.exitPointerLock() } }
+  /** call once per frame */
+  update(dt: number) {
+    const k = (...c: string[]) => (c.some(x => this.keys.has(x)) ? 1 : 0); this.move.set(k('KeyD') - k('KeyA'), k('KeyW', 'ArrowUp') - k('KeyS', 'ArrowDown')); this.run = !!k('ShiftLeft', 'ShiftRight') || (this.tRun && this.touch)
+    this.look.x += (k('ArrowRight') - k('ArrowLeft')) * 2.2 * dt; if (this.touch) this.move.add(this.tMove)
+    const p = navigator.getGamepads?.()?.find(g => g && g.mapping === 'standard'); if (p) { const z = (v: number) => (Math.abs(v) < 0.16 ? 0 : v); const x = z(p.axes[0]), y = z(p.axes[1]); this.move.x += x; this.move.y -= y; this.look.x += z(p.axes[2]) * 2.8 * dt; this.look.y += z(p.axes[3]) * 2.0 * dt; this.run ||= p.buttons[2]?.pressed || p.buttons[7]?.pressed || Math.hypot(x, y) > 0.95; const j = p.buttons[0]?.pressed, a = p.buttons[3]?.pressed || p.buttons[1]?.pressed, s = p.buttons[9]?.pressed; if (j && !this.padJump) { this.jumpAt = performance.now(); this.onAny() } if (a && !this.padAct) this.acts++; if (s && !this.padStart) this.onPause(); this.padJump = !!j; this.padAct = !!a; this.padStart = !!s }
+    if (this.move.lengthSq() > 1) this.move.normalize()
+  }
+  takeLook() { const l = { ...this.look }; this.look.x = this.look.y = 0; return l }
+  takeJump(buffer = 130) { if (performance.now() - this.jumpAt < buffer) { this.jumpAt = -9999; return true } return false }
+  takeAct() { const a = this.acts > 0; this.acts = 0; return a }
+  clear() { this.acts = 0; this.jumpAt = -9999; this.takeLook() }
+}

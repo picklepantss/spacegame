@@ -1,0 +1,37 @@
+import * as THREE from 'three'
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { actorHull, hullMat, ribbons, toon } from '../render/materials'
+
+const gltf = new GLTFLoader()
+export const BASE = './assets/'
+let done = 0, total = 0
+export const progress = { on: (_: number) => {} }
+export async function track<T>(p: Promise<T>): Promise<T> { total++; const r = await p; done++; progress.on(done / total); return r }
+export async function bytes(name: string): Promise<ArrayBuffer> { const r = await fetch(BASE + name); if (!r.ok) throw new Error(name + ' ' + r.status); return r.arrayBuffer() }
+/** built versions carry models gzipped inside .json files (see tools/pack.mjs) */
+async function model(name: string): Promise<ArrayBuffer> {
+  if (!import.meta.env.PROD) return bytes(name)
+  const [text] = JSON.parse(new TextDecoder().decode(await bytes(name + '.json'))) as [string], bin = atob(text), u = new Uint8Array(bin.length); for (let i = 0; i < u.length; i++) u[i] = bin.charCodeAt(i)
+  return new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+}
+export async function loadGLB(name: string): Promise<THREE.Group> { const b = await model(name); return new Promise((ok, no) => gltf.parse(b, BASE, g => ok(g.scene as THREE.Group), no)) }
+
+/** Swap loaded materials for the toon set and add hull + crease lines. Returns every node by name. */
+export function dress(root: THREE.Object3D, kind: 'world' | 'actor' = 'world', o: { ground?: (n: string) => boolean; hull?: (n: string) => boolean; unique?: boolean } = {}) {
+  const nodes = new Map<string, THREE.Object3D>(), list: THREE.Object3D[] = []; root.traverse(n => list.push(n))
+  for (const n of list) {
+    if (n.name) nodes.set(n.name, n)
+    if ((n as THREE.LineSegments).isLineSegments) {
+      const r = ribbons((n as THREE.LineSegments).geometry), host = n.parent!.children.find(c => c.name === n.name.replace(/__ink$/, '') && c !== n)
+      if (host) host.add(r); else { r.position.copy(n.position); n.parent!.add(r) }
+      n.parent!.remove(n); continue
+    }
+    const m = n as THREE.SkinnedMesh; if (!m.isMesh || n.name === 'mouth') continue
+    m.material = toon(kind === 'actor' ? 'actor' : o.ground?.(n.name) ? 'ground' : 'world', { unique: o.unique })
+    if (o.hull && !o.hull(n.name)) continue
+    const hm = kind === 'actor' ? actorHull : hullMat, h: THREE.Mesh = m.isSkinnedMesh ? new THREE.SkinnedMesh(m.geometry, hm) : new THREE.Mesh(m.geometry, hm)
+    if (m.isSkinnedMesh) (h as unknown as THREE.SkinnedMesh).bind(m.skeleton, m.bindMatrix)
+    h.name = 'hull'; h.renderOrder = 1; m.add(h)
+  }
+  return nodes
+}

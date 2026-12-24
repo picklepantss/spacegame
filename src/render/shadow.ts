@@ -1,0 +1,32 @@
+import * as THREE from 'three'
+import { U } from './shared'
+
+/** One small sun-style shadow map that only moving things draw into. Static shadows are baked in Blender. */
+export const CAST = 1 // layer
+export class Shadow {
+  cam: THREE.OrthographicCamera; rt: THREE.WebGLRenderTarget
+  private mat = new THREE.ShaderMaterial({
+    vertexShader: `#include <common>
+      #include <skinning_pars_vertex>
+      void main() {
+        #include <skinbase_vertex>
+        vec3 transformed = position;
+        #include <skinning_vertex>
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(transformed, 1.0); }`,
+    fragmentShader: `void main() { gl_FragColor = vec4(1.0); }`, side: THREE.DoubleSide,
+  })
+  constructor(size: number, private span = 15) {
+    this.cam = new THREE.OrthographicCamera(-span, span, span, -span, 1, 60); this.cam.layers.set(CAST)
+    this.rt = new THREE.WebGLRenderTarget(size, size, { depthTexture: new THREE.DepthTexture(size, size, THREE.UnsignedIntType) })
+    const t = this.rt.depthTexture!; t.minFilter = t.magFilter = THREE.NearestFilter; U.uShadow.value = t; U.uShadowOn.value = 1
+  }
+  render(r: THREE.WebGLRenderer, scene: THREE.Scene, c: THREE.Vector3) {
+    const k = U.uKey.value, texel = (this.span * 2) / this.rt.width, f = c.clone()
+    f.x = Math.round(f.x / texel) * texel; f.z = Math.round(f.z / texel) * texel; f.y = 0
+    this.cam.position.copy(f).addScaledVector(k, 30); this.cam.lookAt(f); this.cam.updateMatrixWorld()
+    U.uShadowM.value.multiplyMatrices(this.cam.projectionMatrix, this.cam.matrixWorldInverse)
+    const o = scene.overrideMaterial, bg = scene.background; scene.overrideMaterial = this.mat; scene.background = null; U.uShadowOn.value = 0
+    r.setRenderTarget(this.rt); r.clear(); r.render(scene, this.cam); r.setRenderTarget(null)
+    scene.overrideMaterial = o; scene.background = bg; U.uShadowOn.value = 1
+  }
+}
