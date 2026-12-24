@@ -8,7 +8,7 @@ export interface Spot { id: string; who?: Npc; kind: string; verb: string; r: nu
 export type Mover = { p: THREE.Vector3; r: number }
 /** what the sound desk needs to know about a district */
 export interface Mix { music: THREE.Vector3 | null; inside: boolean; open: number; engine: { p: THREE.Vector3; v: number }; hum: THREE.Vector3 | null; awake: boolean; water: THREE.Vector3 | null }
-export type PlaceId = 'perigee' | 'aurora'
+export type PlaceId = 'perigee' | 'meridian' | 'aurora'
 
 /** One district: its scenery, the people in it, and what there is to do. Built the first time you visit, kept after that. */
 export abstract class Place {
@@ -32,6 +32,9 @@ export abstract class Place {
   visible(_n: Npc, d: number) { return d < 62 }
   inside() { return false }
   wood() { return false }
+  /** just before and just after you're here */
+  arrive() {}
+  leave() {}
   /** where the parcel tube for people comes down */
   booth() { const a = this.town.at('booth'), f = this.town.facing('booth'); return { p: a, out: a.clone().addScaledVector(f, 1.5), yaw: this.town.yaw('booth') } }
   protected chunks() { for (const [k, o] of this.town.nodes) if (/^town_/.test(k)) { const m = o as THREE.Mesh; m.geometry.computeBoundingSphere(); const h = m.children.find(c => c.name === 'hull'); if (h) this.far.push({ o: h, p: m.geometry.boundingSphere!.center.clone().add(m.position) }) } }

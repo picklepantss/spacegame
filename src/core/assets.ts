@@ -5,7 +5,7 @@ import { actorHull, hullMat, ribbons, toon } from '../render/materials'
 const gltf = new GLTFLoader()
 export const BASE = './assets/'
 let done = 0, total = 0
-export const progress = { on: (_: number) => {} }
+export const progress = { on: (_: number) => {}, /** start counting again */ again() { done = total = 0 } }
 export async function track<T>(p: Promise<T>): Promise<T> { total++; const r = await p; done++; progress.on(done / total); return r }
 export async function bytes(name: string): Promise<ArrayBuffer> { const r = await fetch(BASE + name); if (!r.ok) throw new Error(name + ' ' + r.status); return r.arrayBuffer() }
 /** built versions carry models gzipped inside .json files (see tools/pack.mjs) */

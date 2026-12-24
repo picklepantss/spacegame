@@ -54,6 +54,12 @@ const CLEAR = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, s
   fragmentShader: `varying vec3 vN; varying vec3 vW; void main() { vec3 n = normalize(vN), v = cameraPosition - vW; float d = length(v); v /= d; float f = 1.0 - abs(dot(n, v)), w = fwidth(f) * 1.5; float q = fract((vW.x + vW.z) * 0.115 + vW.y * 0.16), k = fwidth(q); float s = smoothstep(0.60 - k, 0.60 + k, q) * (1.0 - smoothstep(0.76 - k, 0.76 + k, q)) + smoothstep(0.80 - k, 0.80 + k, q) * (1.0 - smoothstep(0.83 - k, 0.83 + k, q));
     float a = 0.045 + 0.05 * s + 0.09 * smoothstep(0.62 - w, 0.62 + w, f) + 0.12 * smoothstep(0.86 - w, 0.86 + w, f); gl_FragColor = vec4(mix(vec3(0.62, 0.86, 0.90), vec3(0.95, 1.0, 1.0), s), a * smoothstep(0.15, 0.9, d)); }` })
 
+/** cut a mesh into slices around a point, sharing its corners */
+function wedges(m: THREE.Mesh, n: number, c: THREE.Vector3) {
+  const g = m.geometry, P = g.getAttribute('position'), I = g.index!, out: number[][] = Array.from({ length: n }, () => []); m.updateWorldMatrix(true, false); const v = new THREE.Vector3(), w = new THREE.Vector3()
+  for (let i = 0; i < I.count; i += 3) { v.set(0, 0, 0); for (let k = 0; k < 3; k++) v.add(w.fromBufferAttribute(P, I.getX(i + k))); v.divideScalar(3).applyMatrix4(m.matrixWorld).sub(c); out[Math.min(n - 1, Math.floor(((Math.atan2(v.z, v.x) + Math.PI) / (Math.PI * 2)) * n))].push(I.getX(i), I.getX(i + 1), I.getX(i + 2)) }
+  out.forEach((q, i) => { if (!q.length) return; const h = new THREE.BufferGeometry(); for (const k in g.attributes) h.setAttribute(k, g.attributes[k]); h.setIndex(q); const b = new THREE.Box3(); for (const j of q) b.expandByPoint(w.fromBufferAttribute(P, j)); h.boundingSphere = b.getBoundingSphere(new THREE.Sphere()); h.boundingBox = b; if (i === out.findIndex(a => a.length)) m.geometry = h; else { const s = new THREE.Mesh(h, m.material); s.name = 'slice'; s.renderOrder = m.renderOrder; s.matrixAutoUpdate = false; s.matrixWorldNeedsUpdate = true; m.add(s) } })
+}
 /** A district stacked on top of itself. Rooms belong to zones; only the zones somebody could see are drawn. */
 export class Block extends Town {
   protected soft = 1
@@ -67,6 +73,8 @@ export class Block extends Town {
       if (z) { if (!this.zoneOf.has(z)) this.zoneOf.set(z, []); this.zoneOf.get(z)!.push(o) }
       if (z === 'city' || z === 'sky') o.children.filter(c => c.name === 'hull').forEach(c => o.remove(c))
     }
+    // the big pieces wrap right round you: cut them into slices, so the ones behind your back can be skipped
+    for (const [z, n] of [['city', 12], ['neigh', 8], ['lobby', 8], ['court', 6], ['foren', 4]] as const) for (const o of [...(this.zoneOf.get(z) ?? [])]) if (/^room_/.test(o.name)) for (const m of [o as THREE.Mesh, ...(o.children.filter(c => c.name === 'hull') as THREE.Mesh[])]) wedges(m, n, z === 'court' ? new THREE.Vector3(0, 0, -23) : new THREE.Vector3())
     this.cabin = this.nodes.get('cabin')!; const gl = this.nodes.get('cabin_glass'); if (gl) { gl.position.set(0, 0, 0); gl.rotation.set(0, 0, 0); this.cabin.add(gl) }
     for (let i = 0; i < this.data.windows; i++) this.setPane(i, 0, 0.88); this.irises = [0.88, 0.88, 1, 0.66]; this.show(Object.keys(Z))
   }

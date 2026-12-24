@@ -24,7 +24,7 @@ export class Shadow {
   }
   render(r: THREE.WebGLRenderer, scene: THREE.Scene, c: THREE.Vector3) {
     const k = U.uKey.value, texel = (this.span * 2) / this.rt.width, f = c.clone()
-    f.x = Math.round(f.x / texel) * texel; f.z = Math.round(f.z / texel) * texel; f.y = 0
+    f.x = Math.round(f.x / texel) * texel; f.z = Math.round(f.z / texel) * texel; f.y = c.y > 3.6 ? c.y : 0
     this.cam.position.copy(f).addScaledVector(k, 30); this.cam.lookAt(f); this.cam.updateMatrixWorld()
     U.uShadowM.value.multiplyMatrices(this.cam.projectionMatrix, this.cam.matrixWorldInverse)
     const o = scene.overrideMaterial, bg = scene.background; scene.overrideMaterial = this.mat; scene.background = null; U.uShadowOn.value = 0

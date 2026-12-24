@@ -38,5 +38,51 @@ export const PROFILES: Record<string, Profile> = {
     talk: ['palms', 'beat', 'halfshrug', 'point'], loud: ['pump', 'thisbig', 'palms'], ask: ['shrug', 'tilt'], trail: ['rubneck', 'scratch'], beat: [1.1, 2.2],
     idle: [['scratch', 'curious', 1]], idleEvery: [8, 16], hears: { nod: 0.55, tilt: 0.5, laughs: 'delighted', odd: 'tilt', oddFeel: 'confused' }, gaze: { lag: 0.09, stray: 0.10, away: [0.5, 1.1] }, volume: 1,
   },
+  // ---------------------------------------------------------------- Meridian Towers
+  /** Eight years old and should be asleep. Runs on about four seconds of patience. */
+  zib: {
+    id: 'zib', manner: { size: 1.2, tempo: 1.22, settle: 0.42, hand: 1 }, gait: { bounce: 1.9, sway: 1.5, swing: 1.25, nod: 1.5, lift: 1.25, toe: 0.06, out: 6 }, stride: 0.72, rest: ['happy', 0.5], own: { curious: { f: { open: 1, brow: 0.7, openA: 0.06, pupil: 1.2, headR: 0.24, headY: 0.05, lean: 9, neck: -5, perk: 1, dart: 1.2 } } },
+    talk: ['bounce', 'palms', 'thisbig', 'point'], loud: ['bounce', 'tada', 'thisbig', 'pump'], ask: ['tilt', 'bounce'], trail: ['rubneck', 'swingfeet'], beat: [0.8, 1.7], idle: [['bounce', 'happy', 3], ['yawn', 'sleepy', 2], ['scratch', 'curious', 1], ['swingfeet', null, 1]], idleEvery: [4, 9], hears: { nod: 0.6, tilt: 0.6, laughs: 'delighted', odd: 'tilt', oddFeel: 'confused' }, gaze: { lag: 0.06, stray: 0.30, away: [0.4, 1.0] }, volume: 1.15,
+  },
+  /** Very large, very careful. Has never once put a cup down loudly. */
+  obb: {
+    id: 'obb', manner: { size: 0.78, tempo: 0.74, settle: 0.86, hand: -1 }, gait: { bounce: 0.8, sway: 1.9, swing: 0.6, nod: 0.6, out: 9, wide: 0.03, toe: 0.14, stoop: 4 }, stride: 1.0, rest: ['relaxed', 0.8], own: { happy: { f: { open: 0.80, low: 0.30, brow: 0.35, headR: 0.05, chest: 2 }, m: { as: 'smile', w: 0.76, curve: 0.34 } } },
+    talk: ['palms', 'nod', 'beat'], loud: ['palms', 'thisbig'], ask: ['tilt', 'halfshrug'], trail: ['bellyrub', 'rubneck'], beat: [1.9, 3.4], idle: [['bellyrub', 'relaxed', 2], ['sigh', 'relaxed', 2], ['stretch', null, 1]], idleEvery: [9, 17], hears: { nod: 0.8, tilt: 0.2, laughs: 'happy', odd: 'nod', oddFeel: 'happy' }, gaze: { lag: 0.18, stray: 0.08, away: [0.8, 1.6] }, volume: 0.85,
+  },
+  /** Sixteen. Has seen it. Whatever it is. */
+  vesper: {
+    id: 'vesper', manner: { size: 0.80, tempo: 0.94, settle: 0.72, hand: -1 }, gait: { bounce: 0.6, sway: 0.9, swing: 0.45, nod: 0.5, lean: -4, stoop: 7, out: -3 }, stride: 0.98, rest: ['bored', 0.7], own: { happy: { f: { open: 0.70, low: 0.30, brow: 0.2, browA: 0.2, headR: 0.08, perk: 0.2 }, m: { as: 'smirk', w: 0.62, curve: 0.24, skew: 0.12 } } },
+    talk: ['halfshrug', 'flick', 'beat'], loud: ['flick', 'exasperated'], ask: ['tilt', 'halfshrug'], trail: ['lookaway', 'eyeroll'], beat: [1.8, 3.4], idle: [['sigh', 'bored', 2], ['nails', 'bored', 2], ['stretch', null, 1]], idleEvery: [7, 14], hears: { nod: 0.2, tilt: 0.3, laughs: 'happy', odd: 'eyeroll', oddFeel: 'disbelief' }, gaze: { lag: 0.13, stray: 0.22, away: [0.8, 1.9] }, volume: 0.8,
+  },
+  /** Losing at everything, enjoying all of it. */
+  tam: {
+    id: 'tam', manner: { size: 1.12, tempo: 1.12, settle: 0.45, hand: 1 }, gait: { bounce: 1.4, sway: 0.7, swing: 1.3, nod: 1.3, lift: 1.1, lean: 2, bend: 8 }, stride: 1.05, rest: ['happy', 0.45], own: {},
+    talk: ['palms', 'beat', 'point', 'thisbig'], loud: ['exasperated', 'pump', 'palms'], ask: ['shrug', 'tilt'], trail: ['rubneck', 'scratch'], beat: [1.0, 2.0], idle: [['scratch', 'confused', 2], ['stretch', null, 1], ['bounce', 'happy', 1]], idleEvery: [6, 12], hears: { nod: 0.6, tilt: 0.4, laughs: 'delighted', odd: 'scratch', oddFeel: 'confused' }, gaze: { lag: 0.09, stray: 0.16, away: [0.5, 1.2] }, volume: 1.05,
+  },
+  /** Tall, unhurried, hasn't slept since Dot learned to say "why". */
+  lune: {
+    id: 'lune', manner: { size: 0.86, tempo: 0.84, settle: 0.92, hand: -1 }, gait: { bounce: 0.4, sway: 0.7, swing: 0.55, nod: 0.3, out: -2, stoop: -3, toe: -0.08 }, stride: 1.12, rest: ['relaxed', 0.7], own: { happy: { f: { open: 0.76, low: 0.34, brow: 0.35, headR: 0.09, chest: -2, perk: 0.2 }, m: { as: 'smile', w: 0.58, curve: 0.32 } } },
+    talk: ['palms', 'beat', 'halfshrug'], loud: ['palms'], ask: ['tilt'], trail: ['sigh', 'lookaway'], beat: [1.8, 3.2], idle: [['sigh', 'relaxed', 2], ['stretch', null, 1], ['yawn', 'sleepy', 1]], idleEvery: [8, 16], hears: { nod: 0.7, tilt: 0.5, laughs: 'happy', odd: 'tilt', oddFeel: 'curious' }, gaze: { lag: 0.15, stray: 0.14, away: [0.8, 1.8] }, volume: 0.85,
+  },
+  /** Three and three quarters. Every feeling is the biggest one so far. */
+  dot: {
+    id: 'dot', manner: { size: 1.35, tempo: 1.3, settle: 0.35, hand: 1 }, gait: { bounce: 2.2, sway: 2.8, swing: 1.0, nod: 1.6, out: 22, wide: 0.02, toe: 0.12, lift: 1.2 }, stride: 0.56, rest: ['happy', 0.6], own: {},
+    talk: ['point', 'bounce', 'thisbig'], loud: ['stomp', 'bounce', 'thisbig'], ask: ['tilt', 'point'], trail: ['tilt'], beat: [0.7, 1.4], idle: [['bounce', 'happy', 2], ['stomp', 'mischievous', 1], ['yawn', 'sleepy', 1], ['scratch', 'curious', 1]], idleEvery: [3, 8], hears: { nod: 0.4, tilt: 0.7, laughs: 'delighted', odd: 'tilt', oddFeel: 'confused' }, gaze: { lag: 0.05, stray: 0.35, away: [0.4, 0.9] }, volume: 1.2,
+  },
+  /** Retired from something. Dressed for it, in every way but the clothes. */
+  colonel: {
+    id: 'colonel', manner: { size: 0.95, tempo: 1.05, settle: 0.95, hand: -1 }, gait: { bounce: 0.7, sway: 0.2, swing: 1.5, nod: 0.2, lean: -2, stoop: -10, lift: 1.25, bend: -6 }, stride: 1.0, rest: ['proud', 0.55], own: { embarrassed: { f: { open: 0.95, brow: 0.4, lookX: 0.4, lookY: 0.2, chest: -5, shrug: 0.2, blink: 1.6 }, m: { as: 'flat', w: 0.5 } } },
+    talk: ['beat', 'count', 'point'], loud: ['point', 'beat'], ask: ['tilt'], trail: ['behind', 'lookaway'], beat: [1.4, 2.6], idle: [['behind', 'proud', 3], ['shiver', 'uncomfortable', 2], ['stretch', null, 1]], idleEvery: [7, 13], hears: { nod: 0.7, tilt: 0.1, laughs: 'proud', odd: 'doubletake', oddFeel: 'disbelief' }, gaze: { lag: 0.08, stray: 0.10, away: [0.6, 1.2] }, volume: 1,
+  },
+  /** Has run a cafe on his own for eleven years and talks accordingly: to you, the kettle, the buns. */
+  fig: {
+    id: 'fig', manner: { size: 1.05, tempo: 1.2, settle: 0.6, hand: 1 }, gait: { bounce: 1.1, sway: 1.1, swing: 0.9, nod: 1, lean: 3 }, stride: 0.86, rest: ['happy', 0.6], own: {},
+    talk: ['palms', 'beat', 'count', 'offer'], loud: ['tada', 'thisbig'], ask: ['offer', 'tilt'], trail: ['think', 'halfshrug'], beat: [1.0, 1.9], idle: [['tap', 'happy', 2], ['stretch', null, 1], ['nails', null, 1], ['think', 'concentrating', 1]], idleEvery: [6, 12], hears: { nod: 0.8, tilt: 0.3, laughs: 'delighted', odd: 'think', oddFeel: 'curious' }, gaze: { lag: 0.08, stray: 0.12, away: [0.5, 1.2] }, volume: 1,
+  },
+  /** Expecting a parcel. Has been expecting it for some time. */
+  wren: {
+    id: 'wren', manner: { size: 0.9, tempo: 1.15, settle: 0.6, hand: 1 }, gait: { bounce: 0.8, sway: 0.4, swing: 0.7, nod: 0.9, lean: 5, stoop: 3, bend: 14 }, stride: 1.06, rest: ['concentrating', 0.35], own: {},
+    talk: ['count', 'beat', 'palms'], loud: ['exasperated', 'facepalm'], ask: ['palms', 'tilt'], trail: ['think', 'sigh'], beat: [1.3, 2.5], idle: [['think', 'concentrating', 2], ['tap', 'irritated', 2], ['sigh', 'exhausted', 1]], idleEvery: [6, 12], hears: { nod: 0.5, tilt: 0.3, laughs: 'relief', odd: 'doubletake', oddFeel: 'disbelief' }, gaze: { lag: 0.08, stray: 0.20, away: [0.6, 1.3] }, volume: 0.95,
+  },
 }
 export const profile = (id: string) => PROFILES[id] ?? { ...PLAIN, id }

@@ -13,6 +13,7 @@ import type { Ctx, Npc } from './characters/npc'
 import { Rig } from './gameplay/camera'
 import { Player } from './gameplay/player'
 import type { Quest } from './gameplay/story'
+import { reach, thoomp } from './gameplay/travel'
 import { Perigee } from './places/perigee'
 import type { Mover, Place, PlaceId, Spot } from './places/place'
 import { Shadow } from './render/shadow'
@@ -29,7 +30,7 @@ export class Game {
   ui = new UI(); sound = new Sound(); input!: Input; r!: THREE.WebGLRenderer; scene = new THREE.Scene(); space = new Space(); places: Partial<Record<PlaceId, Place>> = {}; place!: Place; player!: Player; rig!: Rig; shadow!: Shadow
   bits!: Map<string, THREE.Object3D>; /** drawn effects, and whoever is directing the small scenes */ fx = new Fx(); dir = new Director(); private studio: Studio | null = null; private rehearsing = false; private party: Npc[] = []
   mode: Mode = 'title'; private before: Mode = 'play'; private near: Spot | null = null; private cool = 0; quest: Quest = { met: false, found: 0, done: false, hummed: false, bits: [false, false, false] }; settings = { sound: true, sens: 1, invert: false, quality: 'Auto' }
-  private face3 = new THREE.PerspectiveCamera(22, 1, 0.1, 30); private speaker: Npc | null = null; private lastSpeaker: Npc | null = null; private w = 1; private h = 1; private scale = 1; private maxScale = 1; private ft = 16; private ftN = 0; time = 0; counterTop = 1.24; private flick = 0; private timers: { t: number; ok: () => void }[] = []; private loose: { o: THREE.Object3D; v: THREE.Vector3; t: number; spin: number }[] = []; private dragHint = false; manual = false
+  private face3 = new THREE.PerspectiveCamera(22, 1, 0.1, 30); private speaker: Npc | null = null; private lastSpeaker: Npc | null = null; private w = 1; private h = 1; private scale = 1; private maxScale = 1; private ft = 16; private ftN = 0; time = 0; counterTop = 1.24; private flick = 0; private timers: { t: number; ok: () => void; f?: (dt: number) => void }[] = []; private loose: { o: THREE.Object3D; v: THREE.Vector3; t: number; spin: number }[] = []; private dragHint = false; manual = false
 
   async boot() {
     THREE.ColorManagement.enabled = false; progress.on = p => this.ui.loading(p * 0.98); this.ui.loading(0)
@@ -56,6 +57,8 @@ export class Game {
     this.dir.cancel(); this.fx.clear(); for (const n of to.npcs) if (n.perf) this.acts(n.perf)
     if (this.place) { this.place.g.removeFromParent(); this.ui.clearBarks() } this.place = to; this.scene.add(to.g); to.town.activate(); this.player.col = this.rig.col = to.town.col; this.near = null; for (const l of this.loose) l.o.removeFromParent(); this.loose = []; if (!to.told) { to.told = true; to.story() }
   }
+  /** go somewhere else, by tube or (quick) by magic */
+  async travel(id: PlaceId, quick = false) { if (!quick) return thoomp(this, id); const to = await reach(this, id); this.place.leave(); this.enter(to); to.arrive(); const s = to.start(); this.player.place(s.p, s.yaw); this.rig.snap(s.p, s.yaw + Math.PI) }
   private begin() {
     this.sound.start(); this.sound.pop(); this.mode = 'play'; this.ui.mode('play'); this.rig.shift = 0; this.input.clear(); this.input.lock(); this.player.a.hop(); const y0 = this.player.yaw, t0 = this.time; const turn = () => { const k = smooth(0, 0.7, this.time - t0); if (this.player.vel.length() < 0.4) this.player.yaw = y0 + (Math.PI - y0) * k; if (k < 1) requestAnimationFrame(turn) }; turn()
     setTimeout(() => this.ui.placeCard(this.place.title, this.place.sub), 900)
@@ -99,10 +102,12 @@ export class Game {
   async say(n: Npc, s: string, mood?: Mood) { await this.speak(n, s, mood) }
   ask(n: Npc, s: string, choices: string[], mood?: Mood) { return this.speak(n, s, mood, choices) }
   wait(s: number) { return new Promise<void>(ok => this.timers.push({ t: s, ok })) }
+  /** do something a little at a time. f gets how far through it is, and how long this frame took */
+  during(secs: number, f: (k: number, dt: number) => void) { return new Promise<void>(ok => { let t = 0; const q = { t: 1e9, ok, f: (dt: number) => { t += dt; f(Math.min(1, t / secs), dt); if (t >= secs) q.t = 0 } }; this.timers.push(q) }) }
   bark(n: Npc, s: string, secs = 2.6) { if (n.a && !/^\*/.test(s)) n.a.talking = Math.min(secs - 0.4, 0.25 + s.length * 0.045); this.ui.bark(n, () => n.head().add(V(0, n.card.id === 'gerald' ? 0.3 : n.card.id === 'nino' ? 0.75 : n.card.id === 'fenn' ? 0.6 : 0.52, 0)), s, secs); if (this.mode !== 'title') this.sound.blip(n.card.voice, n.card.wave, n.pos) }
   face(p: THREE.Vector3) { const y = Math.atan2(p.x - this.player.pos.x, p.z - this.player.pos.z); if (!this.player.seat) this.player.yaw += wrap(y - this.player.yaw) * 0.0; this.want = y } private want: number | null = null
   private setSpeaker(n: Npc | null) { if (this.lastSpeaker === n) { this.speaker = n; return } this.lastSpeaker?.a.root.traverse(o => o.layers.disable(FACE)); n?.a.root.traverse(o => o.layers.enable(FACE)); this.speaker = this.lastSpeaker = n; if (this.lastExpr && this.lastExpr !== n) this.lastExpr.a.talking = 0; this.lastExpr = n } private lastExpr: Npc | null = null
-  sit(p: THREE.Vector3, yaw: number, _h: number, view?: { yaw: number; pitch: number }) { const g = this.town.col.floor(V(this.player.pos.x, this.player.pos.y + 0.1, this.player.pos.z), 0.3), h = p.y - g; this.player.sit(p.clone().setY(g), yaw, h); this.rig.focus = { p: p.clone(), w: 0.0, yaw: view?.yaw ?? yaw + Math.PI + 0.5, pitch: view?.pitch ?? rad(6), dist: 1 }; setTimeout(() => { if (this.rig.focus && this.player.seat) this.rig.focus = null }, 1500) }
+  sit(p: THREE.Vector3, yaw: number, _h: number, view?: { yaw: number; pitch: number }) { const g = this.town.col.floor(V(this.player.pos.x, this.player.pos.y + 0.1, this.player.pos.z), 0.3), h = p.y - g; this.player.sit(p.clone().setY(g), yaw, h); this.rig.focus = { p: p.clone(), w: 0.0, yaw: view?.yaw ?? yaw + Math.PI + 0.5, pitch: view?.pitch ?? rad(6), dist: 1 }; const f = this.rig.focus; setTimeout(() => { if (this.rig.focus === f) this.rig.focus = null }, 1500) }
   reward() { this.player.play('cheer', 1.7); this.sound.fanfare(); this.ui.hop(); setTimeout(() => { const s = this.bits.get('slice')!.clone(); s.rotation.set(0.3, 0, 0); this.player.take(s, 'eat'); setTimeout(() => this.player.drop(), 16000) }, 1500) }
   flicker() { this.flick = 1.6 }
   async shoot() {
@@ -114,11 +119,11 @@ export class Game {
 
   // ------------------------------------------------------------------ frame
   step(dt: number) {
-    const P = this.player, I = this.input, col = this.town.col; if (this.mode === 'pause') return; this.time += dt; U.uTime.value += dt; I.update(dt); for (const t of this.timers) if ((t.t -= dt) <= 0) t.ok(); this.timers = this.timers.filter(t => t.t > 0)
+    const P = this.player, I = this.input, col = this.town.col; if (this.mode === 'pause') return; this.time += dt; U.uTime.value += dt; I.update(dt); for (const t of this.timers) { t.f?.(dt); if ((t.t -= dt) <= 0) t.ok() } this.timers = this.timers.filter(t => t.t > 0)
     const play = this.mode === 'play', f = this.rig.forward(), wish = V(); if (play) wish.set(f.x * I.move.y - f.z * I.move.x, 0, f.z * I.move.y + f.x * I.move.x); if (P.seat && play && (I.move.length() > 0.5 || I.takeJump())) { P.stand(); this.rig.focus = null }
     // what is interesting from here
     this.cool -= dt; if (play) this.scan(); if (this.near && play && this.cool < 0 && I.takeAct()) { if (P.seat) P.stand(); void this.doing(this.near) } else if (this.mode === 'scope') { if (I.takeAct() || I.takeJump()) this.leaveScope() } else if (play && P.seat && I.takeAct()) { P.stand(); this.rig.focus = null }
-    if (this.mode === 'title') P.lookAt = this.rig.cam.position.clone().add(V(-0.3, 0, 0)); else { P.lookAt = null; if (this.speaker) P.lookAt = this.speaker.head(); else if (this.near && this.near.kind !== 'sit') P.lookAt = this.near.at().add(V(0, -0.35, 0)); else { let b = 4.6; for (const n of [...this.place.npcs, ...this.place.others()]) if (n.a.root.visible && n.near < b && n.near > 0.3) { b = n.near; P.lookAt = n.head() } if (P.lookAt && P.vel.length() > 3.4) P.lookAt = null } }
+    if (this.mode === 'title') P.lookAt = this.rig.cam.position.clone().add(V(-0.3, 0, 0)); else { P.lookAt = null; if (this.speaker) P.lookAt = this.speaker.head(); else if (this.near && this.near.kind !== 'sit') P.lookAt = this.near.at().add(V(0, -0.35, 0)); else { let b = 4.6; for (const n of [...this.place.npcs, ...this.place.others()]) if (n.a.root.visible && n.near < b && n.near > 0.3 && Math.abs(n.pos.y - P.pos.y) < 2.4) { b = n.near; P.lookAt = n.head() } if (P.lookAt && P.vel.length() > 3.4) P.lookAt = null } }
     if (this.want !== null) { if (this.mode === 'talk' && !P.seat) P.yaw += wrap(this.want - P.yaw) * (1 - Math.exp(-11 * dt)); else this.want = null }
     P.interest = play && !!this.near && this.near.kind !== 'talk' && this.near.kind !== 'sit'; this.dir.update(dt); this.fx.update(dt)
     P.update(dt, wish, I.run, () => play && I.takeJump(), f)

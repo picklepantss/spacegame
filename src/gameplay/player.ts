@@ -28,6 +28,20 @@ export class Player {
   sit(p: THREE.Vector3, yaw: number, h: number) { this.seat = { p: p.clone(), yaw, h, from: this.pos.clone(), t: 0, out: false }; this.vel.set(0, 0, 0); this.ges = null }
   stand() { if (this.seat && !this.seat.out) { this.seat.out = true; this.seat.t = 1; const f = V(Math.sin(this.seat.yaw), 0, Math.cos(this.seat.yaw)); this.seat.from = this.seat.p.clone().addScaledVector(f, 0.62); this.seat.from.y = this.col.floor(this.seat.from.clone().setY(this.pos.y + 0.5), 0.6) } }
   get seated() { return !!this.seat }
+  /** down a chute, feet first */ private rail: { line: THREE.Vector3[]; d: number[]; s: number; v: number; i: number; out: THREE.Vector3; done: () => void } | null = null
+  slide(line: THREE.Vector3[], out: THREE.Vector3, done: () => void) { const d = [0]; for (let k = 1; k < line.length; k++) d.push(d[k - 1] + line[k].distanceTo(line[k - 1])); this.rail = { line, d, s: 0, v: 1.6, i: 0, out, done }; this.vel.set(0, 0, 0); this.ges = null; this.mien('delighted', 1.2) }
+  get sliding() { return !!this.rail || !!this.leap }
+  private riding(dt: number) {
+    const r = this.rail!, L = r.line, a = this.a; r.v = damp(r.v, 6.6, 1.1, dt); r.s += r.v * dt; while (r.i < L.length - 2 && r.d[r.i + 1] < r.s) r.i++; const k = clamp((r.s - r.d[r.i]) / (r.d[r.i + 1] - r.d[r.i]), 0, 1), dir = L[r.i + 1].clone().sub(L[r.i]).normalize(); this.pos.lerpVectors(L[r.i], L[r.i + 1], k); this.pos.y -= 0.35; this.yRender = this.pos.y; this.heading = Math.atan2(dir.x, dir.z); this.yaw = dampAngle(this.yaw, this.heading, 10, dt); a.sit = 1; a.seat = { h: 0.16, z: 0, knee: 0.10, spread: 0.08, feet: 0.05, swing: 0.3 }; this.grounded = true
+    for (const [s, q] of [['L', 1], ['R', -1]] as const) a.reach[s] = { p: V(q * 0.26, 0.34 + Math.sin(this.a.time * 11 + q) * 0.03, 0.12), w: 1, pole: V(q, -0.6, -0.4) }
+    if (r.s >= r.d[r.d.length - 1]) { this.rail = null; this.leap = { a: this.pos.clone(), b: r.out, t: -0.75 }; a.squash.v += 7; a.reach = {}; this.vel.set(0, 0, 0); this.mien(null); this.perf.feel('amazement', 1.2, 1.4); r.done() }
+  }
+  /** out of wherever he landed, once he's had a moment */ private leap: { a: THREE.Vector3; b: THREE.Vector3; t: number } | null = null
+  private leaping(dt: number) { const l = this.leap!, a = this.a, was = l.t; l.t += dt; if (l.t < 0) { a.sit = 1; this.pos.copy(l.a); this.pos.y = l.a.y + Math.sin(l.t * 14) * 0.03 * -l.t } else { if (was < 0) a.hop(); const k = Math.min(1, l.t / 0.62); a.sit = Math.max(0, 1 - k * 4); this.pos.lerpVectors(l.a, l.b, k); this.pos.y += Math.sin(k * Math.PI) * 1.05; this.yaw = this.heading = dampAngle(this.yaw, Math.atan2(l.b.x - l.a.x, l.b.z - l.a.z), 9, dt); this.grounded = false; if (k >= 1) { this.leap = null; a.sit = 0; this.grounded = true; this.vel.set(0, 0, 0); a.land(5); this.onLand(5) } } this.yRender = this.pos.y }
+  /** somebody else is moving him */ held = false
+  /** shut in something round that's on the move: its walls and floor are the only ones that count */ box: { x: number; z: number; r: number; y: number } | null = null
+  /** the floor went up, or down, and took him with it */
+  hoist(dy: number) { this.pos.y += dy; this.yRender += dy }
   /** put something in the right hand and use it: 'eat' or 'drink' */
   take(o: THREE.Object3D, kind: string) { this.drop(); this.hold = o; this.holdKind = kind; this.holdT = 0; this.a.bones.handR.add(o); o.position.set(-0.01, -0.09, 0.05); o.visible = true }
   drop() { if (this.hold) { this.hold.removeFromParent(); this.hold = null; this.a.reach = {} } }
@@ -35,13 +49,13 @@ export class Player {
 
   update(dt: number, wish: THREE.Vector3, run: boolean, jump: () => boolean, camFwd: THREE.Vector3) {
     const a = this.a; if (this.frozen || this.seat) wish.set(0, 0, 0)
-    if (this.seat) this.sitting(dt); else this.moving(dt, wish, run, jump)
+    if (this.held) { this.yRender = this.pos.y; this.vel.set(0, 0, 0); a.speed = 0 } else if (this.rail || this.leap) wish.set(0, 0, 0); else if (this.seat) this.sitting(dt); else this.moving(dt, wish, run, jump)
     // --- expression
     const sp = Math.hypot(this.vel.x, this.vel.z); a.speed = this.seat ? 0 : sp; a.grounded = this.grounded; a.vy = this.vel.y; const rate = dt > 0 ? wrap(this.yaw - this.wasYaw) / dt : 0; this.wasYaw = this.yaw; a.turn = damp(a.turn, clamp(rate, -5, 5), 10, dt)
     let hy = 0, hp = 0, gz = 0, gp = 0; const eye = V(this.pos.x, this.yRender + 1.25, this.pos.z)
     if (this.lookAt) { const d = this.lookAt.clone().sub(eye), l = Math.hypot(d.x, d.z); hy = wrap(Math.atan2(d.x, d.z) - this.yaw); hp = -Math.atan2(d.y, Math.max(l, 0.5)); if (Math.abs(hy) > 2.0) { hy = 0; hp = 0 } gz = clamp(hy, -1.3, 1.3) * 0.25; hy = clamp(hy, -1.05, 1.05) * 0.85; gp = -hp * 0.35 }
     else { const c = wrap(Math.atan2(camFwd.x, camFwd.z) - this.yaw); if (Math.abs(c) < 1.9) hy = clamp(c, -0.9, 0.9) * (sp > 0.4 ? 0.45 : 0.6); hy += clamp(a.turn * 0.10, -0.35, 0.35) }
-    a.posture.lean = 0; a.posture.side = 0; a.posture.hip = 0; a.posture.chest = 0; a.headRoll = damp(a.headRoll, 0, 6, dt); let arm = 0; if (!this.hold) a.reach = {}
+    a.posture.lean = 0; a.posture.side = 0; a.posture.hip = 0; a.posture.chest = 0; a.headRoll = damp(a.headRoll, 0, 6, dt); let arm = 0; if (!this.hold) a.reach = {}; if (this.rail) this.riding(dt); else if (this.leap) this.leaping(dt)
     a.mood.mouth = 'smile'
     this.still = sp > 0.15 || !this.grounded || this.frozen || this.seat ? 0 : this.still + dt; if (this.still > 5.5 && !this.ges) { let n = this.last; while (n === this.last) n = choose(['look', 'scratch', 'stretch', 'bounce', 'pack', 'kick', 'sky', 'yawn']); this.last = n; this.ges = { n, t: 0, dur: { look: 2.8, scratch: 1.8, stretch: 2.7, bounce: 1.5, pack: 1.6, kick: 1.8, sky: 3.6, yawn: 2.9 }[n]! }; this.still = rnd(0, 2.5); if (n === 'scratch' || n === 'stretch' || n === 'bounce' || n === 'yawn') this.perf.do(n); const f = ({ look: 'curious', scratch: 'confused', sky: 'amazement', kick: 'bored', pack: 'happy', bounce: 'happy', stretch: 'relief' } as Partial<Record<string, Emotion>>)[n]; if (f) this.mien(f, n === 'sky' ? 0.7 : 0.85) }
     if (this.ges) { const g = this.ges; g.t += dt; if (sp > 0.3 || !this.grounded || g.t > g.dur) { this.ges = null; this.mien(null) } else { const q = g.t / g.dur, w = smooth(0, 0.18, q) * smooth(1, 0.8, q), T = g.t
@@ -75,10 +89,10 @@ export class Player {
     if (!this.grounded) { this.vel.y -= (this.vel.y < 0.6 ? 19 : 14.5) * dt; this.vel.y = Math.max(this.vel.y, -14) }
     // --- move in small slices so nothing thin is skipped
     const n = Math.max(1, Math.ceil((Math.hypot(this.vel.x, this.vel.z) * dt) / 0.12)), h = dt / n, p = this.pos
-    for (let i = 0; i < n; i++) { const ox = p.x, oz = p.z; p.x += this.vel.x * h; p.z += this.vel.z * h; if (col.resolve(p, RADIUS, TALL, g ? STEP : 0.12)) { const ax = (p.x - ox) / h, az = (p.z - oz) / h, l = Math.hypot(ax, az), c = Math.hypot(this.vel.x, this.vel.z); if (l < c * 0.98) { const kk = 1 - Math.exp(-30 * h); this.vel.x = lerp(this.vel.x, ax, kk); this.vel.z = lerp(this.vel.z, az, kk) } } }
-    const fl = col.floor(p, this.grounded ? STEP : 0.12, 0.13)
+    const B = this.box; for (let i = 0; i < n; i++) { const ox = p.x, oz = p.z; p.x += this.vel.x * h; p.z += this.vel.z * h; if (B) { const bx = p.x - B.x, bz = p.z - B.z, d = Math.hypot(bx, bz); if (d > B.r) { p.x = B.x + (bx / d) * B.r; p.z = B.z + (bz / d) * B.r } } else if (col.resolve(p, RADIUS, TALL, g ? STEP : 0.12)) { const ax = (p.x - ox) / h, az = (p.z - oz) / h, l = Math.hypot(ax, az), c = Math.hypot(this.vel.x, this.vel.z); if (l < c * 0.98) { const kk = 1 - Math.exp(-30 * h); this.vel.x = lerp(this.vel.x, ax, kk); this.vel.z = lerp(this.vel.z, az, kk) } } }
+    const fl = B ? B.y : col.floor(p, this.grounded ? STEP : 0.12, 0.13)
     if (this.grounded) { if (p.y - fl > 0.36) { this.grounded = false; this.vel.y = Math.min(this.vel.y, 0) } else p.y = fl }
-    else { const y = p.y + this.vel.y * dt; if (this.vel.y > 0) { const c = col.ceiling(p, TALL); if (y + 1.62 > c) { this.vel.y = 0 } else p.y = y } else if (y <= fl) { p.y = fl; this.fallV = -this.vel.y; this.vel.y = 0; this.grounded = true; this.a.land(this.fallV); this.onLand(this.fallV) } else p.y = y }
+    else { const y = p.y + this.vel.y * dt; if (this.vel.y > 0) { const c = B ? B.y + 2.6 : col.ceiling(p, TALL); if (y + 1.62 > c) { this.vel.y = 0 } else p.y = y } else if (y <= fl) { p.y = fl; this.fallV = -this.vel.y; this.vel.y = 0; this.grounded = true; this.a.land(this.fallV); this.onLand(this.fallV) } else p.y = y }
     this.yRender = this.grounded && Math.abs(this.yRender - p.y) < 0.5 ? damp(this.yRender, p.y, 20, dt) : p.y
     if (p.y < -2 || !isFinite(p.x) || !col.within(p)) this.onLost()
   }

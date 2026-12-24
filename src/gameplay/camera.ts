@@ -10,14 +10,23 @@ export class Rig {
   /** a conversation or a seat gently borrows the framing */
   focus: { p: THREE.Vector3; w: number; yaw?: number; dist?: number; pitch?: number; h?: number } | null = null; private fw = 0; private fp = new THREE.Vector3()
   scope: { yaw: number; pitch: number } | null = null; private scopeW = 0
+  /** seen from outside something that's carrying him: stay this far off it, on this side */
+  orbit: { p: THREE.Vector3; yaw: number; r: number; h: number; sway: number } | null = null; private oy = 0; private op = 0
+  /** cut to it */
+  attach(p: THREE.Vector3, yaw: number, r: number, h = 1.2, sway = 0.6) { this.orbit = { p, yaw, r, h, sway }; this.oy = this.op = 0 }
   col!: Collide
   /** in a small room: come closer, see wider, and find somewhere to stand */
   tight = false; private tw = 0; private seek = 0; private seekT = 0
   resize(w: number, h: number) { this.portrait = w < h; this.fov = this.portrait ? 60 : w / h > 1.95 ? 45 : 48; this.dist = this.portrait ? 4.5 : 4.05; this.cam.aspect = w / h; this.cam.fov = this.fov; this.cam.updateProjectionMatrix() }
   snap(p: THREE.Vector3, yaw: number) { this.px.copy(p); this.yaw = yaw; this.pitch = rad(5); this.free = 1; this.first = true }
+  hoist(dy: number) { this.px.y += dy }
   /** flat forward, for movement */
   forward(out = new THREE.Vector3()) { return out.set(-Math.sin(this.yaw), 0, -Math.cos(this.yaw)) }
   update(dt: number, target: THREE.Vector3, look: { x: number; y: number }, heading: number, speed: number, eyeH = 1.30) {
+    if (this.orbit) { // a cut, then a slow drift, with a little say in it
+      const o = this.orbit; this.oy = clamp(this.oy - look.x * 0.6, -o.sway, o.sway); this.op = clamp(this.op + look.y * 0.6, -0.35, 0.5); const y = o.yaw + this.oy, t = 0.17 + this.op, r = o.r * (this.portrait ? 1.22 : 1); this.yaw = wrap(y); this.pitch = rad(5); this.px.copy(target); this.free = 1; this.pull = r
+      this.cam.position.set(o.p.x + Math.sin(y) * Math.cos(t) * r, o.p.y + o.h + Math.sin(t) * r, o.p.z + Math.cos(y) * Math.cos(t) * r); this.cam.rotation.set(-t, y, 0, 'YXZ'); this.cam.fov = this.fov + 4; this.cam.updateProjectionMatrix(); this.cam.updateMatrixWorld(); return
+    }
     if (this.scope) { const s = this.scope; s.yaw -= look.x * 0.16; s.pitch = clamp(s.pitch - look.y * 0.16, rad(-14), rad(62)) }
     else { this.yaw = wrap(this.yaw - look.x); this.pitch = clamp(this.pitch + look.y, rad(-32), rad(62)) }
     if (Math.abs(look.x) + Math.abs(look.y) > 1e-4) this.idle = 0; else this.idle += dt

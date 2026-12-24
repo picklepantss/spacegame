@@ -18,6 +18,15 @@ export const CARDS: Record<string, Card> = {
   fenn: { id: 'fenn', name: 'Fennimore', colour: '#c25743', voice: 300, wave: 'square', face: [0.18, 0.33] },
   nino: { id: 'nino', name: 'Nino', colour: '#d8573f', voice: 140, wave: 'sawtooth', face: [0.24, 0.40] },
   oort: { id: 'oort', name: 'Mrs. Oort', colour: '#c978b4', voice: 210, wave: 'sawtooth', face: [0.17, 0.32] },
+  zib: { id: 'zib', name: 'Zib', colour: '#b9cf3a', voice: 470, face: [0.20, 0.34] },
+  obb: { id: 'obb', name: 'Big Obb', colour: '#5f93c4', voice: 84, wave: 'triangle', face: [0.16, 0.38] },
+  vesper: { id: 'vesper', name: 'Vesper', colour: '#8a5fb0', voice: 230, wave: 'triangle', face: [0.16, 0.34] },
+  tam: { id: 'tam', name: 'Tam', colour: '#3fa39b', voice: 205, wave: 'sawtooth', face: [0.18, 0.35] },
+  lune: { id: 'lune', name: 'Lune', colour: '#a98fd6', voice: 200, wave: 'triangle', face: [0.18, 0.36] },
+  dot: { id: 'dot', name: 'Dot', colour: '#ef93ac', voice: 560, wave: 'triangle', face: [0.13, 0.27] },
+  colonel: { id: 'colonel', name: 'The Colonel', colour: '#8fc7ab', voice: 128, wave: 'sawtooth', face: [0.18, 0.38] },
+  fig: { id: 'fig', name: 'Fig', colour: '#e3b43a', voice: 300, wave: 'sawtooth', face: [0.17, 0.33] },
+  wren: { id: 'wren', name: 'Wren', colour: '#6f78c9', voice: 255, face: [0.18, 0.36] },
   dough: { id: 'dough', name: 'Dolores', colour: '#d9b06a', voice: 180, wave: 'triangle', face: [-0.02, 0.22] },
 }
 /** world point in an actor's chest (or spine) space, for hand targets */

@@ -16,7 +16,7 @@ export class Director {
   cancel(key?: string) { const out = this.runs.filter(r => key === undefined || r.key === key); this.runs = this.runs.filter(r => !out.includes(r)); for (const r of out) { for (const s of r.stack.reverse()) s.return(); r.end(false) } }
   update(dt: number) {
     dt *= this.speed; for (const r of [...this.runs]) {
-      r.wait -= dt; if (r.wait > 0) continue; if (r.until) { if (!r.until(dt)) continue; r.until = null }
+      r.wait = Math.max(r.wait - dt, -dt); if (r.wait > 0) continue; if (r.until) { if (!r.until(dt)) continue; r.until = null }
       for (let guard = 0; guard < 40; guard++) {
         const s = r.stack[r.stack.length - 1]; if (!s) { this.runs = this.runs.filter(q => q !== r); r.end(true); break } let n: IteratorResult<Beat, void>; try { n = s.next() } catch (e) { console.error(e); this.cancel(r.key); break }
         if (n.done) { r.stack.pop(); continue } const v = n.value; if (typeof v === 'number') { r.wait = v + Math.min(0, r.wait); if (r.wait > 0) break; continue } if (v instanceof Playing) { r.until = () => v.done || v.ending; break } if (typeof v === 'function') { r.until = v; break } if (v && typeof v === 'object') { r.stack.push(v as Script); continue } break

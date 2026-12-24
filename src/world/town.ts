@@ -103,8 +103,8 @@ export class Town {
   private between(d: THREE.Vector3, p: THREE.Vector3, e: THREE.Vector3) { const x = e.x - p.x, z = e.z - p.z, l = x * x + z * z, t = l > 1e-4 ? Math.min(1, Math.max(0, ((d.x - p.x) * x + (d.z - p.z) * z) / l)) : 0; return Math.hypot(p.x + x * t - d.x, p.z + z * t - d.z) < 1.3 && Math.abs(e.y - d.y - 1.4) < 2 }
   setWindow(i: number, on: boolean) { this.winGoal[i] = on ? 1 : 0 }
   update(dt: number, near: THREE.Vector3[] = [], eye?: THREE.Vector3) {
-    for (const a of this.autos.values()) {
-      a.hold = Math.max(0, a.hold - dt); const want = a.hold > 0 || (!a.locked && (near.some(p => Math.hypot(p.x - a.p.x, p.z - a.p.z) < 2.0 && Math.abs(p.y - a.p.y) < 1.4) || (a.open > 0.2 && eye && near[0] && this.between(a.p, near[0], eye)))) ? 1 : 0; if (want !== a.want) { a.want = want; this.onDoor(a.p) }
+    for (const [n, a] of this.autos) { const lift = n.startsWith('lift') // which has its own ideas
+      a.hold = Math.max(0, a.hold - dt); const want = a.hold > 0 || (!lift && (near.some(p => Math.hypot(p.x - a.p.x, p.z - a.p.z) < (a.locked ? (a.open > 0.3 ? 0.8 : 0) : 2.0) && Math.abs(p.y - a.p.y) < 1.4) || (a.open > 0.2 && eye && near[0] && this.between(a.p, near[0], eye)))) ? 1 : 0; if (want !== a.want) { a.want = want; this.onDoor(a.p) }
       a.open = damp(a.open, a.want, 7, dt); for (const [o, h, s] of a.leaves) o.position.set(h.x + Math.cos(o.rotation.y) * s * a.open * a.w * 0.44, h.y, h.z - Math.sin(o.rotation.y) * s * a.open * a.w * 0.44)
     }
     if (eye) for (const r of this.rooms) { const d = r.p.distanceTo(eye); for (const o of r.o) { o.visible = d < this.reach.value + 5; for (const h of r.ink) h.visible = d < 17 } }
