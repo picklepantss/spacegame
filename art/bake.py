@@ -9,8 +9,8 @@ KEY = V(.50, -.22, .80); KEY /= np.linalg.norm(KEY)
 def say(*a): print('%5.1fs' % (time.time()-T0), *a, flush=True)
 
 def _shade_job(a):
-    P, _ = a; b = kit._B['b']; o = np.empty(len(P)); k = Vector(KEY)
-    for i in range(len(P)): o[i] = b.ray_cast(Vector(P[i]), k, 30)[3] is None
+    P, _ = a; b = kit._B['b']; o = np.empty(len(P)); k = Vector(KEY); far = kit._B.get('reach', 30)
+    for i in range(len(P)): o[i] = b.ray_cast(Vector(P[i]), k, far)[3] is None
     return o
 def bake(W, G, dm, height, inside, rect, ground='ground.png', heights='height.png'):
     """vertex occlusion and lamp warmth, the ground light map (warmth, key light, occlusion) and the height map (centimetres, 0 to 2.55 m)"""
@@ -22,7 +22,7 @@ def bake(W, G, dm, height, inside, rect, ground='ground.png', heights='height.pn
         for q in W.static.parts: k = NAMES[q.c[0]]; n0[k] += len(q.P); n1[k] += 1
         print([(k, v, n1[k]) for k, v in n0.most_common(40)]); print('sum before tess', sum(n0.values()))
     say('built', len(W.static.P), 'static tris', len(W.static.L), 'lines', len(G.P), 'ground', len(dm.P), 'dome')
-    ALL = np.concatenate([W.static.P[W.static.F[:, 0, 2] < .5], G.P]); kit.bvh_of(ALL); LM = np.array(W.lamps)
+    ALL = np.concatenate([W.static.P[W.static.F[:, 0, 2] < .5], G.P]); kit.bvh_of(ALL); kit._B['reach'] = getattr(W, 'reach_', 30); LM = np.array(W.lamps)
     up, un, inv = uniq(W.static.P, W.static.N); say(len(up), 'unique verts'); rays = 10 if FAST else 30
     ao = np.ones(len(up)) if DRAFT else par(kit._ao_job, up, un, rays, 1.5); W.static.AO = np.clip(1-(1-ao[inv])*1.05, .22, 1).reshape(-1, 3); say('ao')
     wm = np.zeros(len(up)) if DRAFT else par(kit._lamp_job, up, un, LM); W.static.F[..., 0] = np.clip(wm[inv], 0, 1).reshape(-1, 3); say('lamps', len(LM))
@@ -63,7 +63,8 @@ def export(W, G, dm, rect, glb):
         m.C = np.repeat(np.array([[q[2], min(q[3][0]*30, 255), min(q[3][1]*60, 255)] for q in W.panes], float), n, 0)[:, None].repeat(3, 1); m.F = np.zeros((len(m.P), 3, 4)); m.L = np.zeros((0, 2, 3)); m.LW = np.zeros((0, 2, 2)); g.add('panes', m, uv=np.concatenate([q[1] for q in W.panes]), ink=False)
     if W.bubble: bb = Model(); [bb.add(q, xf=F) for F, q in W.bubble]; bb.build(9); g.add('bubbles', bb, ink=False)
     if W.water: ww = Model(); [ww.add(q, xf=F) for F, q in W.water]; ww.build(9); g.add('waters', ww, ink=False)
-    for n, (m, piv, yaw) in W.dyn.items(): m.build(1.2); selfao(m); g.add(n, m, t=tuple(piv), extras={'yaw': math.radians(yaw)})
+    if hasattr(W, 'more'): W.more(g)
+    for n, (m, piv, yaw) in W.dyn.items(): m.build(1.2); selfao(m); m.F[..., 0] = getattr(W, 'warmth', {}).get(n, 0); g.add(n, m, t=tuple(piv), extras={'yaw': math.radians(yaw)})
     for q in W.glass:
         if len(q) == 3: m = Model(); m.add(q[1]); m.build(9); g.add(q[2]+'_glass', m, t=tuple(W.dyn[q[2]][1]), extras={'yaw': math.radians(W.dyn[q[2]][2])}, ink=False)
     g.save(OUT+'/'+glb); say('town')

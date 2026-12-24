@@ -14,6 +14,7 @@ export const U = {
   uInk: { value: new THREE.Vector4(3.4, 1.0, 0.001, 0.62) },
   uRes: { value: new THREE.Vector2(1, 1) },
   uPower: { value: 1 }, // station lighting level
+  uSoft: { value: 0 }, // 0: orange street lamps, 1: the calmer light indoors
 }
 
 export const PARS_V = /* glsl */`
@@ -29,7 +30,7 @@ export const PARS_V = /* glsl */`
 `
 
 export const LIGHT_F = /* glsl */`
-  uniform vec3 uKey; uniform sampler2D uShadow; uniform mat4 uShadowM; uniform float uShadowOn; uniform float uPower;
+  uniform vec3 uKey; uniform sampler2D uShadow; uniform mat4 uShadowM; uniform float uShadowOn; uniform float uPower; uniform float uSoft;
   uniform sampler2D uGround; uniform vec4 uGroundRect; uniform sampler2D uPaint;
   float castShadow(vec3 w, float nl) {
     if (uShadowOn < 0.5) return 1.0;
@@ -55,9 +56,9 @@ export const LIGHT_F = /* glsl */`
   }
   vec3 warmed(vec3 c, vec3 base, float w) {
     #ifdef GROUND
-      vec3 hot = base * vec3(1.38, 1.10, 0.76) + vec3(0.165, 0.082, 0.0); w = 1.0 - pow(1.0 - min(w, 1.0), 1.7);
+      vec3 hot = mix(base * vec3(1.38, 1.10, 0.76) + vec3(0.165, 0.082, 0.0), base * vec3(1.26, 1.13, 0.94) + vec3(0.110, 0.066, 0.010), uSoft); w = 1.0 - pow(1.0 - min(w, 1.0), 1.7);
     #else
-      vec3 hot = base * vec3(1.22, 1.08, 0.80) + vec3(0.135, 0.072, 0.012); w = 1.0 - pow(1.0 - min(w, 1.0), 1.25);
+      vec3 hot = mix(base * vec3(1.22, 1.08, 0.80) + vec3(0.135, 0.072, 0.012), base * vec3(1.19, 1.10, 0.94) + vec3(0.090, 0.056, 0.016), uSoft); w = 1.0 - pow(1.0 - min(w, 1.0), 1.25);
     #endif
     float s = 0.45 * smoothstep(0.08, 0.16, w) + 0.30 * smoothstep(0.26, 0.36, w) + 0.25 * smoothstep(0.52, 0.64, w);
     return mix(c, min(hot, vec3(1.0)), 0.78 * mix(w, s, 0.62) * uPower);

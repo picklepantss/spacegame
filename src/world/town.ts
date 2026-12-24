@@ -13,6 +13,8 @@ export class Town {
   private pane = Array.from({ length: 96 }, () => new THREE.Vector2(0, 1)); private paneGoal = Array.from({ length: 96 }, () => new THREE.Vector2(0, 1)); private paneT = 3; private kinds: number[] = []
   /** how far away you can still see into a room; past that the glass is simply lit */
   reach = { value: 41 }
+  protected soft = 0
+  protected irises = [0.42, 0.42, 1, 0, 0.7]
   /** doors that open for you; a locked one waits to be asked */
   autos = new Map<string, { p: THREE.Vector3; w: number; open: number; want: number; locked: boolean; hold: number; leaves: [THREE.Object3D, THREE.Vector3, number][] }>(); onDoor: (p: THREE.Vector3) => void = () => {}
   private rooms: { p: THREE.Vector3; o: THREE.Object3D[]; ink: THREE.Object3D[] }[] = []
@@ -31,7 +33,7 @@ export class Town {
     this.activate(); return this
   }
   /** this district's light map is the one on the ground */
-  activate() { U.uGround.value = this.light; U.uGroundRect.value.fromArray(this.data.rect) }
+  activate() { U.uGround.value = this.light; U.uGroundRect.value.fromArray(this.data.rect); U.uSoft.value = this.soft }
   /** hang whatever moves */
   protected fit() {}
   private windows() {
@@ -106,7 +108,7 @@ export class Town {
       a.open = damp(a.open, a.want, 7, dt); for (const [o, h, s] of a.leaves) o.position.set(h.x + Math.cos(o.rotation.y) * s * a.open * a.w * 0.44, h.y, h.z - Math.sin(o.rotation.y) * s * a.open * a.w * 0.44)
     }
     if (eye) for (const r of this.rooms) { const d = r.p.distanceTo(eye); for (const o of r.o) { o.visible = d < this.reach.value + 5; for (const h of r.ink) h.visible = d < 17 } }
-    this.paneT -= dt; if (this.paneT < 0 && this.kinds.length) { this.paneT = rnd(2.5, 6); const i = Math.floor(rnd(this.kinds.length)), g = this.paneGoal[i], k = this.kinds[i]; if (k === 0) g.x = g.x > 0.5 ? 0 : rnd(1) < 0.12 ? 1 : 0; if (k === 1) g.y = choose([0.42, 0.42, 1, 0, 0.7]); if (k === 2) g.y = choose([1, 0.75, 0.55, 0.1]) }
+    this.paneT -= dt; if (this.paneT < 0 && this.kinds.length) { this.paneT = rnd(2.5, 6); const i = Math.floor(rnd(this.kinds.length)), g = this.paneGoal[i], k = this.kinds[i]; if (k === 0) g.x = g.x > 0.5 ? 0 : rnd(1) < 0.12 ? 1 : 0; if (k === 1) g.y = choose(this.irises); if (k === 2) g.y = choose([1, 0.75, 0.55, 0.1]) }
     for (let i = 0; i < this.kinds.length; i++) { const p = this.pane[i], g = this.paneGoal[i]; p.x = damp(p.x, g.x, 3, dt); p.y += Math.max(-dt * 0.5, Math.min(dt * 0.5, g.y - p.y)) }
     this.winT -= dt; if (this.winT < 0) { this.winT = rnd(3.5, 9); const i = Math.floor(rnd(this.data.windows)); this.winGoal[i] = this.winGoal[i] > 0.5 && this.winGoal.slice(0, this.data.windows).reduce((a, b) => a + b, 0) > this.data.windows * 0.72 ? 0 : 1 }
     for (let i = 0; i < this.win.length; i++) this.win[i] = damp(this.win[i], this.winGoal[i], 14, dt)

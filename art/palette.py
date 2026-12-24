@@ -40,7 +40,7 @@ PAL = dict(
     # atomic-age garden and gadgets
     bushlt='#8a9c4c', bushlo='#4f6138', fern='#4a8a7c', fernlt='#74b39a', ferndk='#376a66', plum='#7d5f9c', plumlt='#a484bf', moss='#5e7a45', mosslt='#8fa552',
     coral='#df6b58', corallt='#ee9175', coraldk='#b34e48', mint='#8fc4a8', mintdk='#639a88', aqua='#5fa9ae', aqualt='#8fcac6', aquadk='#427f8a', mustard='#dba63c', mustarddk='#b5822c', salmon='#e8a08a', bone='#e9dcc8', bonedk='#c4b29c',
-    chrome='#b9b6cc', chromedk='#7f7b98', chromelt='#dedbe8', neonpink='#ff7fb0', neonteal='#7ff0dc', neonamber='#ffc64d', bulbon='#fff0b0', screenblue='#8fb8f0', foam='#f4eef6', tubcol='#efe3dc', grape='#8a5fc0', lime='#a8cc4a', limedk='#86a838', peach='#f2b28a', sky='#6aa2dc', skydk='#4b7cb8', rust='#b8603c',
+    chrome='#b9b6cc', chromedk='#7f7b98', chromelt='#dedbe8', neonpink='#ff7fb0', neonteal='#7ff0dc', neonamber='#ffc64d', bulbon='#fff0b0', screenblue='#8fb8f0', foam='#f4eef6', tubcol='#efe3dc', grape='#8a5fc0', lime='#a8cc4a', limedk='#86a838', peach='#f2b28a', sky='#6aa2dc', skydk='#4b7cb8', rustold='#b8603c',
     farhull='#4b4964', farhull2='#5b5674', farlit='#ffc83c',
     # homes: one civilisation, eight ways of living in it
     hull='#a199a8', hulllt='#b7aebb', hulldk='#837b8f', hullin='#cfc3c4', rib='#514e63', riblt='#666279', ribdk='#3b394b', gasket='#4f827d', gasketdk='#396460', clamp='#e0702a', clampdk='#b4541c',
@@ -48,6 +48,7 @@ PAL = dict(
     wallin='#e2b264', wallin2='#cf9750', wallmint='#a3bda6', wallrose='#dda58c', wallcream='#ecd5a4', ceilin='#efcf92', floorin='#b98257', floorin2='#a8744d', trimin='#8f5f45', shutter='#8d8698', stonecap='#8c8596', tile='#a9cbc4', tile2='#7fa9a6', sheet='#5b69b0', sheetlt='#7d8bd0', cushion='#c9573f', cushiondk='#a34432', sage='#93a56f', rugblue='#4c5a8e', paper='#f3ead8',
     # Aurora Gardens
     shell='#c6b6cc', shell2='#d8b9a6', shell3='#b9b3d2', shelldk='#9a8bab', shellin='#e6c79c', lily='#5d9a62', lilylt='#8cba70', lilydk='#457a52', pond='#3b4f7a', water='#2c5a7c',
+    glassdoor='#8fb4bb', mwall='#918a95', mwalllt='#a8a0aa', mwalldk='#736c79', mrib='#4d4857', mriblt='#676173', mribdk='#38343f', mfloor='#847d8d', mfloor2='#978f9c', mfloordk='#716a7a', mteal='#366672', mtealdk='#274a54', carpet='#2f5863', carpetdk='#254750', carpetlt='#44707a', mceil='#77707e', aptwall='#a29598', aptwalldk='#85787c', aptceil='#8e7565', aptfloor='#8d8286', aptfloor2='#9a8478', rust='#c8603f', rustdk='#a14a33', rugcor='#d3705a', rugsun='#e8a55e', cream3='#efdcae', lattice='#666a88', latticedk='#4e5068', brass='#d9a441', cityg='#4a5a4a', cityp='#6d6684', citytr='#4f7352', citytr2='#5f8a5c', citytrdk='#3d5b47', tow1='#a19a9e', tow1lt='#b5adb0', tow1dk='#7d767b', tow2='#a59a98', tow2lt='#b9aeaa', tow2dk='#807573', tow3='#8f90a4', tow3lt='#a3a5b6', tow3dk='#6d6e86', soap='#bfe3e0', towel='#f1d6c8', milk='#f2ead9',
     rail='#e7dcc8', raildk='#b9a99a', sun='#f6bd23', sundk='#d2901a', cloudlt='#e4e2f2', cloudc='#b9b8d8', clouddk='#8f90bb', quill='#7f9be0', quilldk='#5f78c0', cardi='#d9a23a', lento='#d99a72', lentodk='#b97a58', bix='#9a78d0', bixdk='#7a5ab0', bern='#6a8f86', bernlt='#8db3a0', berndk='#4f7270',
 )
 NAMES = list(PAL)

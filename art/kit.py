@@ -285,7 +285,7 @@ def tess(P, A, maxlen):
 
 class Model:
     """collects shaded objects into final arrays"""
-    def __init__(s): s.parts = []; s.lines = []; s.extra_lines = []; s.grp = 0
+    def __init__(s): s.parts = []; s.lines = []; s.extra_lines = []; s.grp = 0; s.fine = {}          # fine: how finely to cut the faces of each group
     def add(s, *soups, xf=None):
         for q in soups:
             if isinstance(q, (list, tuple)): s.add(*q, xf=xf); continue
@@ -307,7 +307,7 @@ class Model:
             sway = np.zeros(q.P.shape[:2]) if q.sway is None else np.clip(q.sway(q.P.reshape(-1, 3)).reshape(-1, 3), 0, 1)
             fx = np.stack([np.zeros_like(sway), sway, np.full_like(sway, q.glow), np.full_like(sway, q.hull/2)], 2)
             col = np.broadcast_to(np.array([rgb(NAMES[i]) for i in q.c], float)[:, None], (len(q.P), 3, 3))
-            p, (n, h, col, fx) = tess(q.P, [n, h, col.copy(), fx], maxlen)
+            p, (n, h, col, fx) = tess(q.P, [n, h, col.copy(), fx], s.fine.get(q.grp, maxlen))
             P.append(p); N.append(n); S.append(h); C.append(col); F.append(fx); GP.append(np.full(len(p), q.grp))
             if len(l):
                 sw = 0 if q.sway is None else np.clip(q.sway(l.reshape(-1, 3)).reshape(-1, 2), 0, 1); GL.append(np.full(len(l), q.grp)); L.append(l); LW.append(np.stack([np.full(l.shape[:2], float(q.line)), np.broadcast_to(sw, l.shape[:2])], 2))
