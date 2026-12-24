@@ -3,6 +3,10 @@
 An evening on Perigee Lane, and a late one in Meridian Towers: a small third-person cartoon adventure set on a residential space station.
 Three.js, TypeScript and Vite. No engine, no downloaded models, no image textures of characters or places.
 
+## Play it
+
+https://picklepantss.github.io/spacegame/ always has the latest version. `.github/workflows/website.yml` rebuilds it whenever `main` changes.
+
 ## Run it
 
 ```
