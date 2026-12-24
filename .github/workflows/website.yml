@@ -4,23 +4,17 @@ name: Website
 on:
   push:
     branches: [main]
-    paths-ignore: ['**.md', 'art/**']
-  # While Settings > Pages > Source is "Deploy from a branch", GitHub also puts up the raw source on every push.
-  # Going again after that one leaves the playable version on top. Not needed once Source is "GitHub Actions".
-  workflow_run:
-    workflows: ['pages build and deployment']
-    types: [completed]
   workflow_dispatch:
 
 permissions:
+  actions: read
   contents: read
   pages: write
   id-token: write
 
-# one at a time; a newer push waits for the one before it to finish
 concurrency:
-  group: pages
-  cancel-in-progress: false
+  group: website
+  cancel-in-progress: true
 
 jobs:
   website:
@@ -41,5 +35,17 @@ jobs:
       - uses: actions/upload-pages-artifact@v5
         with:
           path: dist
+      # While Settings > Pages > Source is "Deploy from a branch", GitHub also puts up the raw source on every push.
+      # Going after it leaves the playable version on top. With Source set to "GitHub Actions" there's nothing to wait for.
+      - name: Let GitHub's own copy go first
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for i in $(seq 1 60); do
+            state=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$GITHUB_SHA" --jq '[.workflow_runs[] | select(.name == "pages build and deployment") | .status] | first // "none"')
+            echo "$i: $state"
+            if [ "$state" = completed ] || { [ "$state" = none ] && [ "$i" -ge 4 ]; }; then break; fi
+            sleep 5
+          done
       - id: deploy
         uses: actions/deploy-pages@v5
