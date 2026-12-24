@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { FACE_V, Moulds, moulds } from '../acting/mouth'
 import { LIGHT_F, PARS_V, U } from './shared'
 
 type Kind = 'world' | 'ground' | 'actor'
@@ -6,13 +7,20 @@ const VERT = /* glsl */`
   attribute vec4 color; attribute vec4 _fx;
   varying vec3 vC; varying float vAO; varying vec3 vN; varying vec3 vW; varying vec4 vFx;
   ${PARS_V}
+  #ifdef ACTOR
+    ${FACE_V}
+  #endif
   #include <common>
   #include <skinning_pars_vertex>
   void main() {
     vec3 objectNormal = normal;
     #include <skinbase_vertex>
     #include <skinnormal_vertex>
-    vec3 transformed = position;
+    #ifdef ACTOR
+      vec3 transformed = moulded(position, normal);
+    #else
+      vec3 transformed = position;
+    #endif
     #include <skinning_vertex>
     vec4 w = modelMatrix * vec4(transformed, 1.0); w.xyz = swayed(w.xyz, _fx.y);
     vW = w.xyz; vN = mat3(modelMatrix) * objectNormal; vC = color.rgb; vAO = color.a; vFx = _fx;
@@ -58,7 +66,7 @@ const cache = new Map<string, THREE.ShaderMaterial>()
 export function toon(kind: Kind = 'world', o: { tint?: THREE.Color; unique?: boolean; side?: THREE.Side } = {}): THREE.ShaderMaterial {
   const k = kind + (o.side ?? 0)
   if (!o.unique && !o.tint && cache.has(k)) return cache.get(k)!
-  const m = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: pick(), defines: { [kind.toUpperCase()]: 1 }, side: o.side ?? THREE.FrontSide, name: 'toon-' + kind })
+  const m = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: pick(kind === 'actor' ? moulds() : {}), defines: { [kind.toUpperCase()]: 1 }, side: o.side ?? THREE.FrontSide, name: 'toon-' + kind })
   if (o.tint) m.uniforms.uTint.value = o.tint
   if (!o.unique && !o.tint) cache.set(k, m)
   return m
@@ -70,13 +78,20 @@ export const hullMat = new THREE.ShaderMaterial({
   vertexShader: /* glsl */`
     attribute vec4 _fx; attribute vec3 _sn; uniform float uHull;
     ${PARS_V}
+    #ifdef ACTOR
+      ${FACE_V}
+    #endif
     #include <common>
     #include <skinning_pars_vertex>
     void main() {
       vec3 objectNormal = _sn;
       #include <skinbase_vertex>
       #include <skinnormal_vertex>
-      vec3 transformed = position;
+      #ifdef ACTOR
+        vec3 transformed = moulded(position, _sn);
+      #else
+        vec3 transformed = position;
+      #endif
       #include <skinning_vertex>
       vec4 w = modelMatrix * vec4(transformed, 1.0); w.xyz = swayed(w.xyz, _fx.y);
       vec4 mv = viewMatrix * w; float d = max(-mv.z, 0.1);
@@ -87,7 +102,8 @@ export const hullMat = new THREE.ShaderMaterial({
     }`,
   fragmentShader: `void main() { gl_FragColor = vec4(0.043, 0.035, 0.063, 1.0); }`,
 })
-export const actorHull = hullMat.clone(); actorHull.uniforms = { ...U, uHull: { value: 1.12 } }
+/** each person has their own, because the outline has to follow their cheeks */
+export const actorHull = (m: Moulds) => new THREE.ShaderMaterial({ name: 'hull-actor', side: THREE.BackSide, defines: { ACTOR: 1 }, uniforms: { ...U, uHull: { value: 1.12 }, ...m }, vertexShader: hullMat.vertexShader, fragmentShader: hullMat.fragmentShader })
 
 /** Crease lines: each edge is a camera-facing ribbon with a pixel width, anti-aliased by MSAA like any other geometry. */
 export const ribbonMat = new THREE.ShaderMaterial({

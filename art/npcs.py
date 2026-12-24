@@ -16,7 +16,7 @@ def nw(c, z0, z1, a='neck', b='head'): return lambda P: {a: 1-sm(z0, z1, P[:, 2]
 def arms(c, r, col, cut_at=None, tris=300):
     """bare arms from shoulder to wrist"""
     for s in 'LR':
-        A, E, H = (c.pos(n+s) for n in ('arm', 'fore', 'hand')); f = chain([A, E, H], [r*1.05, r, r*.95], .015); w = armw(c, s, .035); c.add(tube(crom([A, (A+E)/2, E, (E+H)/2, H], 3), r, col, 9, smooth=80, ink=180), w)
+        A, E, H = (c.pos(n+s) for n in ('arm', 'fore', 'hand')); f = chain([A, E, H], [r*1.05, r, r*.95], .015); w = armw(c, s, .035); c.add(tube(crom([A+(E-A)*(cut_at or 0), A+(E-A)*.6, E, (E+H)/2, H], 3), r, col, 9, smooth=80, ink=180), w)
 def tee(c, col, trim, z0, z1, w0, w1, slen=.75, r=.055, hem=None, tris=1500, belly=0.):
     """short-sleeved top"""
     t = U(.04, cone((0, 0, z0-.05), w0, w1, z1-z0+.02, .015), ell((0, 0, z1-.03), (abs(c.pos('armL')[0])+.012, w1[1]*1.02, .055)), *([ell((0, -.03, z0+.10), (w0[0]*1.05, w0[1]*1.2+belly, .13))] if belly else []))
@@ -36,29 +36,43 @@ def shorts(c, col, top, hem, waist, r0, r1, lx, tris=1300):
 
 # ------------------------------------------------------------------ on the bench
 def plunk():
-    c = Char('plunk'); human(c, .40, .25, .11, (.27, -.07, .84), (.40, -.14, .70), (.42, -.28, .60), .52, .72, .95, 1.04, lx=.19, ly=-.02)
-    f = U(.22, ell((0, .02, .56), (.43, .37, .33)), ell((0, .0, .98), (.255, .25, .33))); arm = lambda g: chain([c.pos('armL')*V(g*.9, 1, 1), c.pos('foreL')*V(g, 1, 1), c.pos('handL')*V(g, 1, 1)], [.092, .080, .066], .04); av = U(0, arm(1), arm(-1)); g_ = U(.05, f, av)
-    s = skin(g_, (-.62, -.5, .15), (.62, .5, 1.42), .016, 3400, 'blob'); s.ink = 180; w = bodyw(c, .45, .62, .85, fields=(f, av)); w2 = lambda P: (lambda o, a: {**{k: v*(1-a) for k, v in o.items()}, 'neck': a*(1-sm(1.0, 1.1, P[:, 2]))*1., 'head': a*sm(1.0, 1.1, P[:, 2])})(w(P), sm(.88, 1.02, P[:, 2])*(np.abs(P[:, 0]) < .3))
+    c = Char('plunk'); human(c, .40, .25, .11, (.27, -.07, .84), (.452, -.107, .757), (.602, -.158, .688), .52, .72, .95, 1.04, lx=.19, ly=-.02); c.bone('belly', 'spine', (0, -.12, .58)); c.bone('cap', 'head', (0, .03, 1.24))
+    f = U(.22, ell((0, .02, .56), (.43, .37, .33)), ell((0, .0, 1.0), (.255, .25, .385))); arm = lambda g: chain([c.pos('armL')*V(g*.9, 1, 1), c.pos('foreL')*V(g, 1, 1), c.pos('handL')*V(g, 1, 1)], [.092, .080, .066], .04); av = U(0, arm(1), arm(-1)); g_ = U(.05, f, av)
+    s = skin(g_, (-.78, -.5, .15), (.78, .5, 1.46), .015, 4300, 'blob'); s.ink = 180; w = bodyw(c, .45, .62, .85, fields=(f, av), inner=(-.07, .11)); wn = lambda P: (lambda o, a: {**{k: v*(1-a) for k, v in o.items()}, 'neck': a*(1-sm(1.0, 1.1, P[:, 2]))*1., 'head': a*sm(1.0, 1.1, P[:, 2])})(w(P), sm(.88, 1.02, P[:, 2])*(np.abs(P[:, 0]) < .3))
+    def w2(P): o = wn(P); b = .85*sm(.40, .10, np.linalg.norm((P-V(0, -.30, .57))*V(1, 1, 1.15), axis=1))*(1-o.get('armL', 0)-o.get('armR', 0)); return {**{k: v*(1-b) for k, v in o.items()}, 'belly': b}
     for p, r in (((.30, -.13, 1.03), .062), ((.345, -.14, .90), .048), ((.27, -.20, .905), .036), ((-.30, .20, .80), .07), ((.05, .35, .90), .08), ((-.12, .36, .70), .055)):
         q = V(*p); q = q-grad(f, q[None])[0]*f(q[None])[0]
         for k in chainup(split(s, lambda P, q=q, r=r: np.linalg.norm(P-q, axis=1)-r, 'blobspot')): pass
     c.add(s, w2); c.add(seam(f, [(x, -.6, .70+.10*(x/.2)**2) for x in np.linspace(-.17, .17, 12)], .006, n=np.sin(np.linspace(.2, 2.94, 12))), w2)
     for sd, g in (('L', 1), ('R', -1)):
-        hf, P0 = hand(c, sd, .15, 'blob', d=(0, -.8, -.6), tris=520); H, K, A = c.pos('leg'+sd), c.pos('shin'+sd), c.pos('foot'+sd); lf = chain([H, K, A+V(0, 0, .02)], [.150, .128, .098], .04); c.add(skin(lf, (min(H[0], A[0])-.2, -.25, .05), (max(H[0], A[0])+.2, .25, .60), .014, 520, 'blob'), legw(c, sd, .05))
+        hf, P0 = hand(c, sd, .15, 'blob', tris=520); H, K, A = c.pos('leg'+sd), c.pos('shin'+sd), c.pos('foot'+sd); lf = chain([H, K, A+V(0, 0, .02)], [.150, .128, .098], .04); c.add(skin(lf, (min(H[0], A[0])-.2, -.25, .05), (max(H[0], A[0])+.2, .25, .60), .014, 520, 'blob'), legw(c, sd, .05))
         shoe(c, sd, L=.31, W=.098, upper='white', patch='shoenavy', top=.185, tris=560)
-    c.eye('head', (.083, -.205, 1.155), (.090, .098, .072), yaw=10, pupil=.36, lid='blob', head=f); c.eye('head', (-.087, -.200, 1.165), (.082, .092, .070), yaw=-10, pupil=.36, lid='blob', head=f)
+    c.eye('head', (.083, -.200, 1.150), (.090, .098, .072), yaw=10, pupil=.36, lid='blob', head=f, brow='blobspot'); c.eye('head', (-.087, -.196, 1.158), (.082, .092, .070), yaw=-10, pupil=.36, lid='blob', head=f, brow='blobspot')
     c.mouth_on(f, 'head', (.0, 0, .985), .25, .19, (0, 1, .12))
-    # cap, worn slightly sideways
-    cp = [lathe([(.262, 0), (.268, .06), (.235, .155), (.14, .225), (.02, .245)], 'capred', 20, smooth=60, ink=180, caps=(False, True)), gb(.028, 'capwhite', 7, 5).move(0, 0, .245)]; split(cp[0], lambda p: np.maximum(np.maximum(p[:, 1]+.02, np.abs(p[:, 0])-.165+p[:, 2]*.30), p[:, 2]-.222), 'capwhite')
-    a = np.radians(np.linspace(200, 340, 13)); br = np.stack([np.cos(a)*.255, np.sin(a)*.25, 0*a+.012], 1); sw_ = np.sin((a-a[0])/(a[-1]-a[0])*math.pi); bo = np.stack([np.cos(a)*(.268+.05*sw_), np.sin(a)*.26-.21*sw_**.6, -.012+.018*sw_-.055*np.abs(np.cos(a))**2], 1); T = [np.stack([br[:-1], bo[:-1], bo[1:]], 1), np.stack([br[:-1], bo[1:], br[1:]], 1)]; T = np.concatenate(T); cp.append(Soup(np.concatenate([T, T[:, ::-1]-V(0, 0, .018)]), 'capred', smooth=40, ink=180))
-    for q in cp: c.add(q.rot('z', 24).rot('x', -6).rot('y', 4).move(0, .02, 1.205), 'head')
-    c.meta = dict(height=1.45); c.save(OUT+'plunk.glb')
+    # cap: fits the skull because it is the skull, a finger thicker; pushed back, peak off to one side
+    R = rotm('x', -17)@rotm('z', 26); o = V(0, .03, 1.262); L = lambda p: (p-o)@R; skull = lambda p, t: f(p)-t
+    crown = lambda p: skull(p, .020+.030*sm(.01, .13, L(p)[:, 2])); N_, M_ = 40, 9; hub = o+R@V(0, 0, .02); rows = []
+    for j in range(M_):
+        e = math.radians(1+87*(j/(M_-1))**.92); ds = np.array([R@V(math.sin(a)*math.cos(e), -math.cos(a)*math.cos(e), math.sin(e)) for a in np.linspace(0, TAU, N_+1)[:-1]+.5*TAU/N_]); rows.append(np.array([project(crown, (hub+d*.8)[None], -d)[0] for d in ds]))
+    under = rows[0]*.93+(hub-R@V(0, 0, .012))*.07; rows = [under, rows[0]-(R@V(0, 0, 1))*.006]+rows; T, K_ = [], []
+    for j, (a, b_) in enumerate(zip(rows, rows[1:])):
+        a2, b2 = np.roll(a, -1, 0), np.roll(b_, -1, 0); T += [np.stack([a, a2, b2], 1), np.stack([a, b2, b_], 1)]; front = np.arange(N_); wh = ((front < 5) | (front >= N_-5)) & (j >= 2) & (j < 8); K_ += [np.where(wh, IDX['capwhite'], IDX['capred'])]*2
+    q = Soup(np.concatenate([*T, np.stack([rows[-1], np.roll(rows[-1], -1, 0), np.broadcast_to(rows[-1].mean(0)+R@V(0, 0, .002), rows[-1].shape)], 1)]), 'capred', smooth=50, ink=180); q.c = np.concatenate([*K_, np.full(N_, IDX['capred'])]); c.add(q, 'cap')
+    A_ = np.radians(np.linspace(-86, 86, 27)); K = 6; D_ = [R@V(math.sin(a), -math.cos(a), 0) for a in A_]; e0 = np.array([L(project(lambda p: skull(p, .016), (o+R@V(0, 0, .010)+d*.7)[None], -d)[0][None])[0] for d in D_]); ln = .152*np.maximum(np.cos(A_*1.04), .0)**.72+.001
+    def sheet(dz, k): j = k/(K-1); xy = np.stack([e0[:, 0]+np.sin(A_)*ln*j*.80, e0[:, 1]-np.cos(A_)*ln*j], 1); x = xy[:, 0]; z = .012+dz*(1-.45*j)-.95*x*x*j**.7*(ln/.153)-.036*j*np.cos(A_)+.016*j*j*np.cos(A_); return o+np.column_stack([xy, z])@R.T
+    top_, bot = [sheet(.009, k) for k in range(K)], [sheet(-.009, k) for k in range(K)]; rim = sheet(0, K-1)+np.array([d*.007 for d in D_]); rows = top_+[rim]+bot[::-1]; T = []
+    for a, b in zip(rows, rows[1:]): T += [np.stack([a[:-1], b[1:], b[:-1]], 1), np.stack([a[:-1], a[1:], b[1:]], 1)]
+    c.add(fix_out(Soup(np.concatenate(T), 'capred', smooth=50, ink=180)), 'cap')
+    top = o+R@V(0, 0, 1)*.0; t = project(crown, (o+R@V(0, 0, .6))[None], -(R@V(0, 0, 1)))[0]; c.add(gb(.026, 'capwhite', 9, 6).move(*t), 'cap')
+    for a in (0, 60, 120, 180, 240, 300):
+        n = R@V(math.sin(math.radians(a)), math.cos(math.radians(a)), 0); ln = [project(crown, (o+R@V(0, 0, .022+.019*i)+n*.6)[None], -n)[0] for i in range(8)]; ln = [k for k in ln if not np.isnan(k[0])]; len(ln) > 2 and c.add(seam(crown, ln, .0045), 'cap')
+    c.meta = dict(height=1.52); c.save(OUT+'plunk.glb')
 def iris():
-    c = Char('iris'); human(c, .60, .345, .105, (.095, 0, .985), (.185, 0, .81), (.245, -.02, .64), .68, .84, 1.04, 1.12, lx=.052)
+    c = Char('iris'); human(c, .60, .345, .105, (.095, 0, .985), (.260, 0, .878), (.408, -.02, .775), .68, .84, 1.04, 1.12, lx=.052)
     hf = U(.09, ell((0, .01, 1.42), (.185, .165, .185)), cap((0, 0, .97), (0, 0, 1.12), .034, .036), cap((0, 0, 1.12), (0, -.005, 1.22), .036, .078), ell((0, -.02, 1.20), (.092, .085, .07))); c.add(skin(hf, (-.3, -.3, .90), (.3, .3, 1.72), .0115, 1900, 'iris'), nw(c, 1.06, 1.14))
-    for i, (x, y, dx, dy, h) in enumerate(((-.07, .02, -.10, .02, .13), (-.02, .0, -.035, -.03, .17), (.035, .01, .05, -.01, .165), (.085, .03, .13, .03, .12))): p = bez([(x, y, 1.575), (x+dx*.2, y+dy, 1.575+h*.7), (x+dx, y+dy, 1.575+h)], 6); c.add(tube(p, .010, 'black', 5, rs=np.linspace(.012, .007, 6), hull=.3), 'head'); c.add(gb(.020, 'black', 7, 5, hull=.3).move(*p[-1]), 'head')
+    for i, (x, y, dx, dy, h) in enumerate(((-.07, .02, -.10, .02, .13), (-.02, .0, -.035, -.03, .17), (.035, .01, .05, -.01, .165), (.085, .03, .13, .03, .12))): p = bez([(x, y, 1.570), (x+dx*.2, y+dy, 1.575+h*.75), (x+dx, y+dy, 1.575+h*1.12)], 9); n = 'hair%d' % i; c.bone(n, 'head', p[0]); c.bone(n+'b', n, p[4]); hwt = lambda P, a=p[4][2], n=n: {n: 1-sm(a-.03, a+.03, P[:, 2]), n+'b': sm(a-.03, a+.03, P[:, 2])}; c.add(tube(p, .010, 'black', 6, rs=np.linspace(.014, .007, 9), hull=.3), hwt); c.add(gb(.021, 'black', 9, 6, hull=.3).move(*p[-1]), hwt)
     c.eye('head', (0, -.085, 1.425), (.128, .138, .098), pupil=.34, lid='iris', head=hf); c.mouth_on(hf, 'head', (0, 0, 1.215), .165, .115)
-    arms(c, .027, 'iris'); [hand(c, s, .098, 'iris', tris=440) for s in 'LR']; tee(c, 'tee', 'teeblue', .640, 1.02, (.128, .104), (.078, .064), .56, .044); c.add(lathe([(.058, 0), (.062, .012), (.052, .018)], 'teeblue', 12, smooth=60, ink=180, caps=(False, False)).move(0, 0, 1.022), 'chest')
+    arms(c, .027, 'iris', .30); [hand(c, s, .098, 'iris', tris=440) for s in 'LR']; tee(c, 'tee', 'teeblue', .640, 1.02, (.128, .104), (.078, .064), .56, .044); c.add(lathe([(.058, 0), (.062, .012), (.052, .018)], 'teeblue', 12, smooth=60, ink=180, caps=(False, False)).move(0, 0, 1.022), 'chest')
     st = star2(.052)+V(0, .87); shorts(c, 'tan', .69, .44, (.098, .078), .066, .072, .060); legs(c, .026, 'iris', .52, sock='white'); [shoe(c, s, L=.235, W=.066, upper='shoeblue', patch=None, top=.13, tris=420) for s in 'LR']
     f2 = cone((0, 0, .590), (.128, .104), (.078, .064), .40, .015); o = circ(.045, 16); c.add(seam(f2, [(x, -.2, .86+z) for x, z in np.vstack([o, o[:1]])], .014, c='doorpurple'), 'chest'); c.add(seam(f2, [(x, -.2, .86+x*.35) for x in np.linspace(-.072, .072, 8)], .010, .005, c='petal2'), 'chest')
     c.meta = dict(height=1.6); c.save(OUT+'iris.glb')

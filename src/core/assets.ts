@@ -34,7 +34,7 @@ export function dress(root: THREE.Object3D, kind: 'world' | 'actor' = 'world', o
     const m = n as THREE.SkinnedMesh; if (!m.isMesh || n.name === 'mouth') continue
     m.material = toon(kind === 'actor' ? 'actor' : o.ground?.(n.name) ? 'ground' : 'world', { unique: o.unique })
     if (o.hull && !o.hull(n.name)) continue
-    const hm = kind === 'actor' ? actorHull : hullMat, hg = inked(m.geometry), h: THREE.Mesh = m.isSkinnedMesh ? new THREE.SkinnedMesh(hg, hm) : new THREE.Mesh(hg, hm)
+    const mu = (m.material as THREE.ShaderMaterial).uniforms, hm = kind === 'actor' ? actorHull({ uMouldC: mu.uMouldC as any, uMouldV: mu.uMouldV as any }) : hullMat, hg = inked(m.geometry), h: THREE.Mesh = m.isSkinnedMesh ? new THREE.SkinnedMesh(hg, hm) : new THREE.Mesh(hg, hm)
     if (m.isSkinnedMesh) (h as unknown as THREE.SkinnedMesh).bind(m.skeleton, m.bindMatrix)
     h.name = 'hull'; h.renderOrder = 1; m.add(h)
   }

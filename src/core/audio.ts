@@ -37,6 +37,12 @@ export class Sound {
   ding(p: THREE.Vector3) { for (const d of [0, 0.13]) { this.tone(2100, 2090, 0.25, 'sine', 0.13, p, d); this.tone(3140, 3130, 0.14, 'sine', 0.05, p, d) } }
   honk(p: THREE.Vector3) { for (const d of [0, 0.22]) { this.tone(311, 308, 0.17, 'sawtooth', 0.12, p, d); this.tone(392, 389, 0.17, 'square', 0.05, p, d) } }
   clunk(p: THREE.Vector3) { this.tone(120, 60, 0.12, 'square', 0.12, p); this.puff(500, 2, 0.12, 0.9, p); this.tone(170, 90, 0.1, 'square', 0.08, p, 0.2); this.puff(900, 2, 0.1, 0.7, p, 'bandpass', 0.2) }
+  /** small noises that belong to somebody's body language */
+  act(what: string, p?: THREE.Vector3) {
+    if (what === 'scrape') { this.puff(1300, 1.2, 0.5, 0.5, p); this.puff(700, 2, 0.4, 0.35, p) } else if (what === 'drip') this.tone(1500, 900, 0.09, 'sine', 0.09, p); else if (what === 'whistle') { [[1180, 0], [1320, 0.17], [1050, 0.36]].forEach(([f, d]) => this.tone(f, f * 1.03, 0.15, 'sine', 0.05, p, d)) }
+    else if (what === 'gasp') { this.puff(2400, 0.8, 0.22, 0.7, p); this.tone(500, 900, 0.16, 'triangle', 0.08, p) } else if (what === 'wind') this.tone(180, 420, 0.4, 'triangle', 0.07, p); else if (what === 'zip') { this.puff(1800, 0.6, 0.3, 1, p); this.tone(300, 1300, 0.18, 'sawtooth', 0.05, p) } else if (what === 'burst') { this.puff(900, 0.9, 0.16, 1.2, p); this.tone(240, 130, 0.14, 'square', 0.07, p) }
+    else if (what === 'crunch') { for (const d of [0, 0.11, 0.22]) setTimeout(() => this.puff(2100, 2.5, 0.05, 0.7, p), d * 1000) } else if (what === 'stomp') { this.tone(110, 50, 0.12, 'sine', 0.22, p); this.puff(500, 1, 0.09, 0.8, p) } else if (what === 'clap') this.puff(1700, 1.4, 0.06, 1, p); else if (what === 'land') this.tone(130, 60, 0.09, 'sine', 0.12, p); else this.tone(900, 760, 0.035, 'triangle', 0.06, p)
+  }
   boing(p?: THREE.Vector3) { this.tone(150, 420, 0.22, 'sine', 0.2, p); this.tone(420, 240, 0.15, 'sine', 0.12, p, 0.2) }
   squelch(p?: THREE.Vector3) { this.puff(700, 4, 0.16, 1.2, p); this.tone(260, 90, 0.16, 'triangle', 0.13, p) }
   bounce(p: THREE.Vector3) { this.tone(190, 80, 0.12, 'triangle', 0.22, p) }

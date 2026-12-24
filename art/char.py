@@ -8,25 +8,26 @@ from palette import IDX, NAMES, rgb
 def sm(a, b, x): t = np.clip((x-a)/(b-a), 0, 1); return t*t*(3-2*t)
 
 class Char:
-    def __init__(s, name): s.name = name; s.bones = {}; s.parts = []; s.eyes = []; s.mouth = None; s.meta = {}
+    def __init__(s, name): s.name = name; s.bones = {}; s.parts = []; s.eyes = []; s.mouth = None; s.meta = {}; s.mscale = 1
     def bone(s, n, parent, pos): s.bones[n] = (parent, V(*pos)); return s
     def pos(s, n): return s.bones[n][1]
     def add(s, soup, w): s.parts.append((soup, w)); return soup
-    def eye(s, bone, pos, r, yaw=0, pitch=0, pupil=.42, lid='skin', white='tooth', rest=.0, head=None):
+    def eye(s, bone, pos, r, yaw=0, pitch=0, pupil=.42, lid='skin', white='tooth', rest=.0, head=None, brow=None):
         """pos: eyeball centre; r: (half width, half height, depth); yaw to the character's left, degrees"""
-        p = yup(V(*pos)-s.pos(bone)); s.eyes.append(dict(bone=bone, pos=[round(float(x), 4) for x in p], r=[float(x) for x in r], yaw=float(yaw), pitch=float(pitch), pupil=pupil, lid='#%02x%02x%02x' % rgb(lid), white='#%02x%02x%02x' % rgb(white), rest=rest, rim=s._rim(head, pos, r, yaw, pitch) if head else None))
+        p = yup(V(*pos)-s.pos(bone)); s.eyes.append(dict(bone=bone, pos=[round(float(x), 4) for x in p], r=[float(x) for x in r], yaw=float(yaw), pitch=float(pitch), pupil=pupil, lid='#%02x%02x%02x' % rgb(lid), white='#%02x%02x%02x' % rgb(white), rest=rest, rim=s._rim(head, pos, r, yaw, pitch) if head else None, **(dict(brow='#%02x%02x%02x' % rgb(brow)) if brow else {})))
     def _rim(s, f, pos, r, yaw, pitch, w=28, h=20):
         """distance of each eyeball vertex to the head skin (mm), so the runtime can ink an even rim where they meet"""
         u, v = np.meshgrid(np.arange(w+1)/w, np.arange(h+1)/h); ph, th = u.ravel()*TAU, v.ravel()*math.pi
         q = np.stack([-np.cos(ph)*np.sin(th)*r[0], np.cos(th)*r[1], np.sin(ph)*np.sin(th)*r[2]], 1); a, b = math.radians(yaw), math.radians(-pitch)
         Ry = np.array([[math.cos(a), 0, math.sin(a)], [0, 1, 0], [-math.sin(a), 0, math.cos(a)]]); Rx = np.array([[1, 0, 0], [0, math.cos(b), -math.sin(b)], [0, math.sin(b), math.cos(b)]])
         q = q@(Ry@Rx).T; q = np.stack([q[:, 0], -q[:, 2], q[:, 1]], 1)+V(*pos); return np.clip(np.round(f(q)*1000), -60, 60).astype(int).tolist()
-    def mouth_on(s, f, bone, c, w, h, d=(0, 1, 0), n=(17, 9), lift=.004, bend=0.):
-        """project a grid along d onto the surface f; the runtime draws mouth shapes on it"""
-        c = V(*c); d = V(*d); d = d/np.linalg.norm(d); r = np.cross(V(0, 0, 1), d); r = r/np.linalg.norm(r); r = -r; u = np.cross(d, r); u = u*(1 if u[2] > 0 else -1)
+    def mouth_on(s, f, bone, c, w, h, d=(0, 1, 0), n=(25, 19), lift=.004, grow=1.3, tall=1.5):
+        """project a grid along d onto the surface f; the runtime draws mouth shapes on it. w is the design width; the patch is bigger, so a mouth can gape"""
+        s.mscale = grow; h = w*tall; w = w*grow; c = V(*c); d = V(*d); d = d/np.linalg.norm(d); r = np.cross(V(0, 0, 1), d); r = r/np.linalg.norm(r); r = -r; u = np.cross(d, r); u = u*(1 if u[2] > 0 else -1)
         U_, V_ = np.meshgrid(np.linspace(0, 1, n[0]), np.linspace(0, 1, n[1])); g = c-d*.4+np.outer(U_.ravel()-.5, r)*w+np.outer(V_.ravel()-.5, u)*h
         q = project(f, g, d); bad = np.isnan(q[:, 0])
-        if bad.any(): print(s.name, 'mouth misses', bad.sum()); q[bad] = g[bad]+d*.4
+        if bad.any():   # past the edge of the head: tuck it round the side, out of sight
+            ok = np.flatnonzero(~bad); near = ok[((g[bad][:, None]-g[ok][None])**2).sum(2).argmin(1)]; q[bad] = g[bad]+d*(((q[near]-g[near])@d)+.05)[:, None]
         N = grad(f, q); q = q+N*lift; i = np.arange(n[0]*n[1]).reshape(n[1], n[0]); a, b, e, k = i[:-1, :-1].ravel(), i[:-1, 1:].ravel(), i[1:, 1:].ravel(), i[1:, :-1].ravel()
         t = np.concatenate([np.stack([a, b, e], 1), np.stack([a, e, k], 1)]); fn = np.cross(q[t[0, 1]]-q[t[0, 0]], q[t[0, 2]]-q[t[0, 0]])
         if fn@d > 0: t = t[:, ::-1]
@@ -47,7 +48,7 @@ class Char:
         P, N, S_, C, F, J, W = map(np.concatenate, (P, N, S_, C, F, J, W))
         bvh_of(P); up, un, inv = uniq(P, N); ao = par(job=__import__('kit')._ao_job, P=up, N=un, chunks=8) if False else par(__import__('kit')._ao_job, up, un, rays, far, chunks=8)
         AO = np.clip(1-(1-ao[inv])*1.1, aomin, 1).reshape(-1, 3)
-        g = GLB(); names = list(s.bones); root = g.node(s.name, extras=dict(eyes=s.eyes, mouthBone=s.mouth[3] if s.mouth else None, bones=names, **s.meta)); ids = {}
+        g = GLB(); names = list(s.bones); root = g.node(s.name, extras=dict(eyes=s.eyes, mouthBone=s.mouth[3] if s.mouth else None, mouthScale=s.mscale, bones=names, **s.meta)); ids = {}
         for n in names: ids[n] = g.node(n, t=s.pos(n)-(s.pos(s.bones[n][0]) if s.bones[n][0] else 0), root=False)
         for n in names: ch = [ids[m] for m in names if s.bones[m][0] == n]; ch and g.nodes[ids[n]].update(children=ch)
         g.nodes[root]['children'] = [ids[n] for n in names if not s.bones[n][0]]
@@ -109,7 +110,7 @@ def shoe(c, side, L=.27, W=.082, h=.055, upper='shoew', patch='shoeo', sole='sol
         b = split(u, fl, patch)
         for q in chainup(b): c.add(seam(f, q, .0045), 'foot'+side)
     if laces:
-        for i in range(3): yy = ya-.062-i*.026; zz = .3; g = np.array([[x+t*W*.42, yy+abs(t)*.004, zz] for t in np.linspace(-1, 1, 7)]); q = project(f, g, (0, 0, -1)); c.add(tube(q+V(0, 0, .002), .0075, laces, 5, smooth=60, ink=180, hull=.55), 'foot'+side)
+        for i in range(3): yy = ya-.062-i*.026; zz = .3; g = np.array([[x+t*W*.42, yy+abs(t)*.004, zz] for t in np.linspace(-1, 1, 7)]); q = project(f, g, (0, 0, -1)); q = q[~np.isnan(q[:, 0])]; len(q) > 2 and c.add(tube(q+V(0, 0, .002), .0075, laces, 5, smooth=60, ink=180, hull=.55), 'foot'+side)
     w = (lambda P: {'foot'+side: 1-sm(ya-.07, ya-.115, P[:, 1]), 'toe'+side: sm(ya-.07, ya-.115, P[:, 1])}) if 'toe'+side in c.bones else 'foot'+side
     c.add(u, w); c.add(cyl(W*.52, .006, 'black', 12, smooth=60).move(x, ya+.012, top-.004).set(hull=0), 'foot'+side)
     if tread:

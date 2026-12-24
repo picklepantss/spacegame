@@ -29,9 +29,9 @@ def build(out):
     for q in chainup(b): c.add(seam(f, q, .007), hw)
     for x in (.017, -.017): c.add(seam(f, [(x, -.2, 1.338), (x*1.25, -.2, 1.331), (x*1.35, -.2, 1.322)], .009), 'head')
     # three soft spikes in a mohawk row, front one tallest
-    for x, y, a, l, r, t in ((.012, -.05, 6, .165, .036, -9), (.0, .025, 34, .160, .036, 0), (-.012, .085, 62, .125, .033, 9)):
-        base = V(x, y, 1.462); d = rotm('y', -t)@rotm('x', -a)@V(0, 0, 1); bend = V(0, .035, -.012)
-        sf = chain([base-d*.03, base+d*l*.5, base+d*l+bend], [r*1.05, r*1.05, r*.62], .02); c.add(skin(sf, base-.12, base+.24, .008, 640, 'spike'), 'spikes')
+    for i, (x, y, a, l, r, t) in enumerate(((.012, -.05, 6, .165, .036, -9), (.0, .025, 34, .160, .036, 0), (-.012, .085, 62, .125, .033, 9))):
+        base = V(x, y, 1.462); c.bone('spk%d' % i, 'spikes', base); d = rotm('y', -t)@rotm('x', -a)@V(0, 0, 1); bend = V(0, .035, -.012)
+        sf = chain([base-d*.03, base+d*l*.5, base+d*l+bend], [r*1.05, r*1.05, r*.62], .02); c.add(skin(sf, base-.12, base+.24, .008, 640, 'spike'), 'spk%d' % i)
     # eyes sit in the ends of the hammer, turned outwards: readable from front, side and (head turned) from behind
     for s, g in (('L', 1), ('R', -1)): c.eye('head', (g*.290, -.090, 1.358), (.100, .114, .074), yaw=g*34, pitch=0, pupil=.40, lid='skin', head=f)
     c.mouth_on(f, 'head', (0, 0, 1.252), .20, .124, (0, 1, 0))
