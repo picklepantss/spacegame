@@ -178,6 +178,86 @@ def dough():
     c.mouth_on(f, 'top', (0, 0, .195), .105, .070)
     for x, y in ((.12, .10), (-.10, .12), (-.14, -.02)): p = project(f, [(x, y, .6)], (0, 0, -1))[0]; c.add(gb(.014, 'doughdk', 6, 4, sq=(1, 1, .4), hull=0).move(*p), 'body')
     c.meta = dict(height=.4); c.save(OUT+'dough.glb')
-ALL = dict(plunk=plunk, iris=iris, pip=pip, dreel=dreel, vander=vander, gerald=gerald, fenn=fenn, nino=nino, oort=oort, dough=dough)
+# ------------------------------------------------------------------ Aurora Gardens
+def quill():
+    """retired; has opinions about drizzle"""
+    c = Char('quill'); human(c, .70, .39, .10, (.126, .01, 1.12), (.238, .02, .91), (.282, -.06, .72), .78, .95, 1.17, 1.26, lx=.070)
+    hf = U(.05, ell((0, -.005, 1.47), (.150, .150, .185)), cap((0, .01, 1.12), (0, 0, 1.32), .044, .070), ell((0, -.055, 1.375), (.105, .098, .080)), ell((0, -.165, 1.435), (.036, .055, .030)))
+    c.add(skin(hf, (-.3, -.3, 1.05), (.3, .3, 1.72), .0115, 1700, 'quill'), nw(c, 1.18, 1.28))
+    for az, z, L, up in ((0, 1.60, .34, .60), (32, 1.56, .31, .42), (-32, 1.56, .31, .42), (0, 1.49, .30, .16), (58, 1.48, .27, .20), (-58, 1.48, .27, .20), (24, 1.40, .24, -.08), (-24, 1.40, .24, -.08), (0, 1.62, .30, 1.0)):          # a swept-back crest of soft quills
+        t = math.radians(az); d = V(math.sin(t), math.cos(t), 0); a = V(0, .02, z)+d*.085; e = a+d*L*math.cos(up)+V(0, 0, L*math.sin(up)); m = (a+e)/2+V(0, 0, .035); q = tube(bez([a, m, e], 7), .05, 'quill', 9, rs=[.050, .058, .058, .050, .038, .024, .010], smooth=80, ink=180); split(q, lambda P, e=e, L=L: np.linalg.norm(P-e, axis=1)-L*.36, 'quilldk'); c.add(q, 'head')
+    for g in (1, -1): c.eye('head', (g*.062, -.115, 1.510), (.054, .066, .044), yaw=g*12, pupil=.40, lid='quill', rest=.16, head=hf); c.add(seam(hf, [(g*(.030+.075*t), -.3, 1.600+.026*math.sin(t*math.pi)-.010*t) for t in np.linspace(0, 1, 7)], .013, .004, c='quilldk'), 'head')
+    c.mouth_on(hf, 'head', (0, 0, 1.350), .125, .085)
+    tor_ = U(.05, cone((0, .005, .64), (.152, .128), (.108, .080), .48, .02), ell((0, .01, 1.10), (.130, .085, .06))); sl = lambda g: chain([c.pos(n+'L')*V(g, 1, 1) for n in ('arm', 'fore', 'hand')], [.054, .055, .056], .03); sv = U(0, sl(1), sl(-1)); f = U(.03, tor_, sv); w = bodyw(c, .70, .82, 1.00, fields=(tor_, sv)); q = skin(f, (-.38, -.28, .58), (.38, .28, 1.22), .0125, 2200, 'cardi')
+    fr = lambda p: np.where(p[:, 1] < 0, np.abs(p[:, 0])-np.interp(p[:, 2], [.60, .86, 1.17], [.010, .016, .070]), 1.); split(q, fr, 'offwhite'); split(q, lambda p: np.maximum(p[:, 2]-.672, -1), 'mustarddk'); c.add(q, w)
+    for g in (1, -1): c.add(seam(tor_, [(g*x, -.4, z) for x, z in ((.072, 1.165), (.045, 1.02), (.020, .87), (.014, .67))], .011, .004, c='mustarddk'), w)
+    for z in (.72, .80, .88): c.add(gb(.013, 'wooddk', 7, 5, hull=.4).move(*(project(tor_, [(.038, -.4, z)], (0, 1, 0))[0]+V(0, -.004, 0))), 'spine')
+    c.add(front(np.array([(-.050, .012), (-.050, -.030), (0, -.004), (.050, -.030), (.050, .012)]), -.012, .012, 'coral').move(0, -.098, 1.135), 'chest')
+    lg = lambda g: chain([(.058*g, .0, .70), (.076*g, -.004, .40), (.082*g, .01, .12)], [.074, .058, .052], .03); sf = U(.015, cone((0, 0, .62), (.145, .115), (.125, .098), .08, .015), lg(1), lg(-1)); q = skin(sf, (-.25, -.2, .02), (.25, .2, .78), .0125, 1000, 'slacks'); clip(q, lambda p: p[:, 2]-.105, 'ink'); L, R = legw(c, 'L', .05), legw(c, 'R', .05)
+    def sw(P): a = sm(-.02, .02, P[:, 0]); l, r = L(P), R(P); o = {k: v*a for k, v in l.items()}; [o.__setitem__(k, o.get(k, 0)+v*(1-a)) for k, v in r.items()]; return o
+    c.add(q, sw); [shoe(c, s, L=.25, W=.064, h=.032, upper='bench', patch=None, sole='bone', top=.12, tris=360, laces=None, tread=False) for s in 'LR']; [hand(c, s, .108, 'quill', d=(0, -.7, -.6), tris=420) for s in 'LR']; c.meta = dict(height=1.85); c.save(OUT+'quill.glb')
+def duncan():
+    """a very small weather system, fully house-trained"""
+    c = Char('duncan'); c.bone('trunk', None, (0, 0, .20)); c.bone('head', 'trunk', (0, -.06, .24)); c.bone('tail', 'trunk', (0, .24, .18))
+    E = [((0, 0, .22), (.20, .22, .15)), ((.17, .02, .17), (.13, .14, .11)), ((-.17, .03, .18), (.13, .14, .11)), ((.09, .06, .32), (.12, .12, .11)), ((-.08, -.02, .34), (.13, .13, .12)), ((.02, .20, .20), (.13, .11, .11)), ((0, -.15, .19), (.15, .11, .115))]
+    f = I(.03, U(.022, *[ell(*e) for e in E]), lambda p: .075-p[:, 2]); s = skin(f, (-.45, -.45, .02), (.45, .5, .6), .013, 1700, 'cloudc'); split(s, lambda p: .30-grad(f, p, .02)[:, 2]-.35*grad(f, p, .02)[:, 0], 'cloudlt'); split(s, lambda p: p[:, 2]-.108-.012*np.sin(p[:, 0]*22), 'clouddk')
+    c.add(s, lambda P: (lambda t, h: {'tail': t, 'head': h*(1-t), 'trunk': (1-t)*(1-h)})(sm(.14, .30, P[:, 1]), .8*sm(.02, -.12, P[:, 1])))
+    for g in (1, -1): c.eye('head', (g*.062, -.215, .235), (.042, .050, .034), yaw=g*12, pupil=.52, lid='cloudc', head=f); c.add(seam(f, [(g*(.10+.03*t), -.5, .175+.004*t) for t in (-1, 0, 1)], .010, .004, c='petal'), 'head')
+    c.mouth_on(f, 'head', (0, 0, .165), .095, .062); c.add(sweep(np.column_stack([circ(.150, 18, 0, .125), np.zeros(18)]), circ(.014, 5), 'collar', closed=True, smooth=80, ink=180).rot('x', 82).move(0, -.075, .205), 'head'); c.add(gb(.022, 'gold', 8, 6).move(0, -.190, .083), 'head'); c.meta = dict(height=.5); c.save(OUT+'duncan.glb')
+def lento():
+    """stationmaster of a line with one station"""
+    c = Char('lento'); human(c, .36, .22, .09, (.185, -.02, .80), (.285, -.06, .64), (.275, -.20, .54), .46, .64, .88, 1.28, lx=.115, ly=0.); c.bone('neck2', 'neck', (0, -.03, 1.08))
+    tor_ = U(.08, ell((0, .03, .56), (.255, .225, .235)), ell((0, .0, .80), (.185, .125, .09))); sl = lambda g: chain([c.pos(n+'L')*V(g, 1, 1) for n in ('arm', 'fore', 'hand')], [.070, .070, .066], .03); sv = U(0, sl(1), sl(-1)); f = U(.03, tor_, sv); w = bodyw(c, .42, .54, .70, fields=(tor_, sv)); q = skin(f, (-.5, -.4, .25), (.5, .4, .95), .0145, 2200, 'teal')
+    split(q, lambda p: np.where(p[:, 1] < 0, np.abs(p[:, 0])-np.interp(p[:, 2], [.70, .89], [.0, .055]), 1.), 'offwhite'); clip(q, lambda p: p[:, 2]-.375, 'slacks'); c.add(q, w); c.add(seam(tor_, [(0, -.5, z) for z in np.linspace(.70, .40, 9)], .006), w)
+    for z in (.64, .55, .46):
+        for g in (1, -1): c.add(gb(.018, 'gold', 8, 6, hull=.5).move(*(project(tor_, [(g*.062, -.5, z)], (0, 1, 0))[0]+V(0, -.006, 0))), 'spine')
+    for g in (1, -1): c.add(gb(1, 'gold', 10, 6, sq=(.062, .070, .022), hull=.8).move(g*.195, -.02, .872), 'arm'+('L' if g > 0 else 'R'))
+    nk = chain([(0, .0, .84), (0, -.045, 1.04), (0, -.02, 1.26)], [.078, .062, .070], .03); hf = U(.05, nk, ell((0, -.035, 1.395), (.150, .165, .120)), ell((0, -.165, 1.350), (.105, .100, .078)))
+    def hw(P): a, b = sm(.90, 1.04, P[:, 2]), sm(1.18, 1.32, P[:, 2]); return {'neck': 1-a, 'neck2': a*(1-b), 'head': b}
+    q = skin(hf, (-.3, -.4, .80), (.3, .3, 1.6), .0118, 2000, 'lento'); split(q, lambda p: np.where((p[:, 2] < 1.27) & (p[:, 1] < .0), np.abs(p[:, 0])-.040, 1.), 'crust'); c.add(q, hw); [c.add(seam(nk, [(x, -.4, z-.010*math.cos(x*30)) for x in np.linspace(-.036, .036, 5)], .005, c='lentodk'), hw) for z in (1.00, 1.07, 1.14, 1.21)]
+    for g in (1, -1): c.eye('head', (g*.066, -.148, 1.438), (.052, .056, .042), yaw=g*10, pupil=.42, lid='lento', rest=.34, head=hf); c.add(gb(1, 'black', 6, 5, hull=0, sq=(.008, .008, .012)).move(g*.030, -.262, 1.385), 'head')
+    c.mouth_on(hf, 'head', (0, 0, 1.318), .150, .085)
+    for g in (1, -1): c.add(tube(bez([(0, -.262, 1.352), (g*.07, -.285, 1.338), (g*.135, -.235, 1.350), (g*.165, -.215, 1.385)], 8), .02, 'offwhite', 7, rs=[.020, .026, .028, .025, .020, .015, .010, .005], smooth=80, ink=180), 'head')
+    cp = [lathe([(.148, 0), (.150, .055), (.205, .085), (.200, .115), (.13, .145), (0, .150)], ['coraldk', 'teal', 'teal', 'teal', 'teal'], 22, smooth=50, ink=180, caps=(False, True)), gb(1, 'gold', 10, 7, sq=(.030, .012, .030), hull=.8).move(0, -.158, .060), sweep(np.column_stack([circ(.151, 22), np.full(22, .008)]), circ(.012, 5), 'gold', closed=True, smooth=80, ink=180)]
+    a = np.radians(np.linspace(212, 328, 11)); k = np.sin((a-a[0])/(a[-1]-a[0])*math.pi)**.7; bi = np.stack([np.cos(a)*.146, np.sin(a)*.146, 0*a+.010], 1); bo = np.stack([np.cos(a)*(.160+.03*k), np.sin(a)*.160-.10*k, .006-.012*k], 1); T = np.concatenate([np.stack([bi[:-1], bo[:-1], bo[1:]], 1), np.stack([bi[:-1], bo[1:], bi[1:]], 1)]); cp.append(Soup(np.concatenate([T, T[:, ::-1]-V(0, 0, .012)]), 'black', smooth=40, ink=180, hull=.25))
+    for q in cp: c.add(q.rot('x', -7).move(0, -.015, 1.485), 'head')
+    [hand(c, s, .125, 'lento', d=(-.2*(1 if s == 'L' else -1), -.8, -.4), tris=440, fingers=2) for s in 'LR']; legs_ = lambda g: chain([(.105*g, .01, .38), (.118*g, .0, .22), (.124*g, .01, .10)], [.098, .080, .072], .03)
+    for sd, g in (('L', 1), ('R', -1)): lf = legs_(g); q = skin(lf, (min(0, g*.28), -.2, .03), (max(0, g*.28), .2, .52), .014, 460, 'slacks'); clip(q, lambda p: p[:, 2]-.095, 'ink'); c.add(q, legw(c, sd, .05)); shoe(c, sd, L=.24, W=.080, h=.034, upper='black', patch=None, sole='wooddk', top=.115, tris=320, laces=None, tread=False)
+    c.add(tube([(.16, -.17, .60), (.10, -.225, .53), (.02, -.225, .50)], .007, 'gold', 5, hull=.4, ink=180), 'spine'); c.meta = dict(height=1.65); c.save(OUT+'lento.glb')
+def bix():
+    """armed bands, snorkel, no lesson booked"""
+    c = Char('bix'); human(c, .34, .205, .075, (.115, 0, .60), (.225, -.02, .53), (.310, -.06, .45), .40, .50, .635, .68, lx=.072)
+    hf = U(.05, ell((0, 0, .845), (.215, .180, .165)), cap((0, 0, .64), (0, 0, .76), .056, .09), mir(U(.02, cap((.17, .02, .93), (.235, .05, 1.045), .045, .020)))); c.add(skin(hf, (-.4, -.3, .58), (.4, .3, 1.12), .0115, 1700, 'bix'), nw(c, .64, .71))
+    tee(c, 'aqua', 'bone', .33, .625, (.126, .106), (.090, .070), .55, .046, tris=1000); arms(c, .034, 'bix'); [hand(c, s, .085, 'bix', tris=360, fingers=2) for s in 'LR']
+    shorts(c, 'coral', .385, .195, (.128, .108), .078, .076, .068, tris=800)
+    for s, g in (('L', 1), ('R', -1)): K, A = c.pos('shin'+s), c.pos('foot'+s); c.add(tube([K+V(0, 0, .05), K, A, A-V(0, 0, .03)], .036, 'bix', 9, smooth=80, ink=180), legw(c, s, .03)); c.add(gb(1, 'bix', 12, 7, sq=(.056, .096, .042)).move(A[0], -.035, .036), 'foot'+s)
+    for x, y, z, r, a in ((-.098, -.140, .870, .054, -20), (0, -.160, .905, .062, 0), (.098, -.140, .870, .054, 20)): c.eye('head', (x, y+.012, z), (r, r*1.08, r*.8), yaw=a, pupil=.46, lid='bix', head=hf)
+    c.mouth_on(hf, 'head', (0, 0, .745), .17, .105)
+    ring_ = torus(.225, .072, 'coral', 24, 10); C = ring_.cen(); ring_.paint('offwhite', (np.floor(np.arctan2(C[:, 1], C[:, 0])/TAU*8) % 2 == 0)); ring_.smooth = 80; ring_.ink = 180; c.add(ring_.rot('x', 7).move(0, 0, .375), 'spine')
+    c.add(tube(bez([(-.085, -.170, .735), (-.20, -.150, .72), (-.25, -.06, .86), (-.245, -.02, 1.10)], 10), .020, 'mustard', 7, smooth=80, ink=180), 'head'); c.add(cyl(.026, .06, 'coral', 8).move(-.245, -.02, 1.08), 'head')
+    for g in (1, -1): b = c.pos('arm'+('L' if g > 0 else 'R')); e = c.pos('fore'+('L' if g > 0 else 'R')); m = b+(e-b)*.72; q = torus(.042, .030, 'mustard', 14, 7).rot('y', 90).rot('y', g*30); c.add(q.move(*m), 'arm'+('L' if g > 0 else 'R'))
+    c.meta = dict(height=1.12); c.save(OUT+'bix.glb')
+def bernard():
+    """an island who would rather you didn't mention it. z = 0 is the waterline"""
+    import garden
+    c = Char('bernard'); c.bone('trunk', None, (0, 0, 0)); c.bone('neck', 'trunk', (0, -1.05, -.10)); c.bone('head', 'neck', (0, -1.38, .10)); c.bone('finL', 'trunk', (.95, -.30, -.10)); c.bone('finR', 'trunk', (-.95, -.30, -.10)); c.bone('tail', 'trunk', (0, 1.25, -.05))
+    sh = U(.12, ell((0, .05, -.22), (1.32, 1.42, .40)), *[ell((1.05*math.cos(a), .05+1.12*math.sin(a), -.14), (.36, .36, .20)) for a in np.arange(9)/9*TAU+.3]); q = skin(sh, (-1.7, -1.8, -.75), (1.7, 1.9, .5), .055, 1500, 'berndk'); split(q, lambda p: .02-p[:, 2]+.03*np.sin(p[:, 0]*5)*np.cos(p[:, 1]*4), 'soil'); split(q, lambda p: .10-p[:, 2]+.03*np.sin(p[:, 0]*7+1)*np.cos(p[:, 1]*6), 'moss'); c.add(q, 'trunk')
+    for q in garden.bernard_top().static.parts: q.sway = 0; c.add(q, 'trunk')
+    for g in (1, -1): c.add(gb(1, 'bern', 12, 7, sq=(.34, .20, .06)).rot('z', g*-24).move(g*1.30, -.42, -.08), 'fin'+('L' if g > 0 else 'R'))
+    c.add(gb(1, 'bern', 10, 6, sq=(.12, .26, .06)).move(0, 1.48, -.05), 'tail')
+    hf = U(.08, chain([(0, -1.00, -.20), (0, -1.28, -.08), (0, -1.42, .08)], [.22, .19, .19], .05), ell((0, -1.50, .22), (.30, .28, .23)), ell((0, -1.70, .13), (.25, .20, .15)), mir(ell((.15, -1.55, .40), (.105, .10, .10)))); q = skin(hf, (-.5, -2.05, -.45), (.5, -.75, .6), .023, 1900, 'bern'); split(q, lambda p: p[:, 2]-.085-.25*(p[:, 1] > -1.35), 'bernlt')
+    for x, y, r in ((.17, -1.36, .055), (-.12, -1.30, .07), (.02, -1.38, .04), (-.20, -1.42, .04)): p = project(hf, [(x, y, 1.)], (0, 0, -1))[0]; split(q, lambda P, p=p, r=r: np.linalg.norm(P-p, axis=1)-r, 'berndk')
+    c.add(q, lambda P: (lambda a, b: {'trunk': 1-a, 'neck': a*(1-b), 'head': a*b})(sm(-.98, -1.16, P[:, 1]), sm(-1.24, -1.42, P[:, 1])))
+    for g in (1, -1): c.eye('head', (g*.150, -1.600, .415), (.085, .090, .068), yaw=g*14, pupil=.50, lid='bern', rest=.28, head=hf); c.add(gb(1, 'berndk', 6, 5, hull=0, sq=(.018, .012, .012)).move(*(project(hf, [(g*.06, -2.4, .215)], (0, 1, 0))[0])), 'head')
+    c.mouth_on(hf, 'head', (0, -1.62, .105), .30, .15); [c.add(gb(1, 'petal' if i % 2 else 'corallt', 7, 4, sq=(.024, .012, .050)).rot('x', 48).move(0, -.040, .02).rot('z', i*60).move(.0, -1.47, .440), 'head') for i in range(6)]; c.add(gb(.026, 'mustard', 8, 6).move(0, -1.47, .465), 'head'); c.meta = dict(height=.7); c.save(OUT+'bernard.glb')
+def operator():
+    """the voice of the Thoomp Exchange. z = 0 is the top of the post"""
+    c = Char('operator'); c.bone('trunk', None, (0, 0, 0)); c.bone('head', 'trunk', (0, 0, .06)); c.bone('eye', 'head', (0, -.13, .345)); c.bone('horn', 'head', (0, -.12, .16)); a = lambda w, *q: [c.add(x.set(line=0), w) for x in q]
+    a('trunk', lathe([(.05, -.02), (.10, 0), (.09, .04), (.045, .07)], 'chrome', 14, smooth=50, ink=180))
+    a('head', lathe([(.10, .05), (.175, .08), (.19, .20), (.185, .40), (.13, .50), (.05, .535)], ['coral', 'coral', 'coral', 'coral', 'coraldk'], 20, smooth=50, ink=180).scale(1, .72, 1), torus(.186, .014, 'chrome', 22, 6).scale(1, .72, 1).move(0, 0, .265), cyl(.012, .10, 'chrome', 6).move(0, 0, .53), gb(.034, 'neonteal', 9, 7, glow=1).move(0, 0, .645), *[q for g in (1, -1) for q in (cyl(.045, .05, 'chrome', 12).rot('y', 90*g).move(g*.185, 0, .33), lathe([(.075, 0), (.070, .035), (.03, .05)], 'framedk', 14, smooth=50, ink=180).rot('y', 90*g).move(g*.215, 0, .33))], torus(.225, .014, 'chrome', 18, 6, arc=.5).rot('x', 90).move(0, 0, .335))
+    a('horn', lathe([(.030, 0), (.045, .04), (.10, .10), (.115, .11), (.095, .095)], ['chrome', 'mustard', 'mustard', 'framedk'], 18, smooth=50, ink=180, caps=(True, True)).rot('x', 90).move(0, -.115, .16))
+    for g in (1, -1): a('eye', cyl(.062, .05, 'framedk', 16).rot('x', 90).move(g*.072, -.105, .370), gb(.048, 'neonamber', 12, 8, sq=(1, .35, 1), glow=1, hull=.4).move(g*.072, -.158, .370), gb(.015, 'tooth', 7, 5, glow=1, hull=0).move(g*.072-.016, -.176, .386)); a('head', tube(np.array([(g*.030, -.150, .452), (g*.075, -.140, .470), (g*.125, -.110, .455)]), .010, 'black', 5, hull=.3))
+    c.meta = dict(height=.6); c.save(OUT+'operator.glb')
+ALL = dict(plunk=plunk, iris=iris, pip=pip, dreel=dreel, vander=vander, gerald=gerald, fenn=fenn, nino=nino, oort=oort, dough=dough, quill=quill, duncan=duncan, lento=lento, bix=bix, bernard=bernard, operator=operator)
 if __name__ == '__main__':
     for n in (sys.argv[1:] or ALL): ALL[n]()

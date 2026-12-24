@@ -24,6 +24,7 @@ PAL = dict(
     oven='#8b6a6a', ovenhot='#ff9a2e', menu='#3c3550',
     screen='#7fd6b8', screenpink='#f27aa6', bulbwarm='#ffe08a', gold='#e8b53a',
     # player
+    mumskin='#63bdb4', dadskin='#439a9c', petallt='#d97fb0', dressmum='#e0a838', aprondk='#cdbfc0', cardig='#7c9169', cardidk='#657a55', shirtdad='#ead9c0', slacksdad='#5a5478', romper='#8f7fce', romperdk='#7464b4',
     skin='#4fb3b0', skindk='#3f9a9b', navy='#2b2f6f', spike='#f4681f', hoodie='#f4a80c', hoodiedk='#dd930a', pack='#c93434', packdk='#a82a30',
     shorts='#41395c', shortsdk='#332d4a', shoeo='#f47a22', shoew='#e6d9de', sole='#efe6e8', tread='#9b8f9c', string='#f1e8dc',
     # npcs
@@ -41,6 +42,13 @@ PAL = dict(
     coral='#df6b58', corallt='#ee9175', coraldk='#b34e48', mint='#8fc4a8', mintdk='#639a88', aqua='#5fa9ae', aqualt='#8fcac6', aquadk='#427f8a', mustard='#dba63c', mustarddk='#b5822c', salmon='#e8a08a', bone='#e9dcc8', bonedk='#c4b29c',
     chrome='#b9b6cc', chromedk='#7f7b98', chromelt='#dedbe8', neonpink='#ff7fb0', neonteal='#7ff0dc', neonamber='#ffc64d', bulbon='#fff0b0', screenblue='#8fb8f0', foam='#f4eef6', tubcol='#efe3dc', grape='#8a5fc0', lime='#a8cc4a', limedk='#86a838', peach='#f2b28a', sky='#6aa2dc', skydk='#4b7cb8', rust='#b8603c',
     farhull='#4b4964', farhull2='#5b5674', farlit='#ffc83c',
+    # homes: one civilisation, eight ways of living in it
+    hull='#a199a8', hulllt='#b7aebb', hulldk='#837b8f', hullin='#cfc3c4', rib='#514e63', riblt='#666279', ribdk='#3b394b', gasket='#4f827d', gasketdk='#396460', clamp='#e0702a', clampdk='#b4541c',
+    hullw='#aca194', hullwlt='#c2b7a8', hullwdk='#8d8178', hullb='#949cab', hullblt='#abb3c0', hullbdk='#777e92', hullg='#99a297', hullglt='#b0b9ab', hullgdk='#7c867d', hullr='#ae9a9c', hullrlt='#c4b0b0', hullrdk='#8f7b82', tank='#3f8f96', tankdk='#2c6874', tanklt='#7cc4bd', sand='#e3c994',
+    wallin='#e2b264', wallin2='#cf9750', wallmint='#a3bda6', wallrose='#dda58c', wallcream='#ecd5a4', ceilin='#efcf92', floorin='#b98257', floorin2='#a8744d', trimin='#8f5f45', shutter='#8d8698', stonecap='#8c8596', tile='#a9cbc4', tile2='#7fa9a6', sheet='#5b69b0', sheetlt='#7d8bd0', cushion='#c9573f', cushiondk='#a34432', sage='#93a56f', rugblue='#4c5a8e', paper='#f3ead8',
+    # Aurora Gardens
+    shell='#c6b6cc', shell2='#d8b9a6', shell3='#b9b3d2', shelldk='#9a8bab', shellin='#e6c79c', lily='#5d9a62', lilylt='#8cba70', lilydk='#457a52', pond='#3b4f7a', water='#2c5a7c',
+    rail='#e7dcc8', raildk='#b9a99a', sun='#f6bd23', sundk='#d2901a', cloudlt='#e4e2f2', cloudc='#b9b8d8', clouddk='#8f90bb', quill='#7f9be0', quilldk='#5f78c0', cardi='#d9a23a', lento='#d99a72', lentodk='#b97a58', bix='#9a78d0', bixdk='#7a5ab0', bern='#6a8f86', bernlt='#8db3a0', berndk='#4f7270',
 )
 NAMES = list(PAL)
 IDX = {n: i for i, n in enumerate(NAMES)}

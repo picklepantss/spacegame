@@ -108,7 +108,7 @@ export class Game {
     this.flick = Math.max(0, this.flick - dt); U.uPower.value = this.flick > 0 ? (Math.sin(this.flick * 23) * Math.sin(this.flick * 7.7) > -0.1 ? 1 : 0.15) : damp(U.uPower.value, 1, 8, dt)
     // the view
     const look = this.mode === 'play' || this.mode === 'scope' ? I.takeLook() : (I.takeLook(), { x: 0, y: 0 }); if (this.mode === 'title') { look.x = Math.cos(this.time * 0.22) * 0.0006; look.y = 0 }
-    this.rig.update(dt, P.pos, look, P.heading, P.seat || this.mode !== 'play' ? 0 : Math.hypot(P.vel.x, P.vel.z), P.seat ? 1.12 : 1.30); if (this.mode !== 'scope') P.a.root.visible = this.rig.gap > 0.72
+    this.rig.tight = this.town.indoor(P.pos); this.rig.update(dt, P.pos, look, P.heading, P.seat || this.mode !== 'play' ? 0 : Math.hypot(P.vel.x, P.vel.z), P.seat ? 1.12 : 1.30); if (this.mode !== 'scope') P.a.root.visible = this.rig.gap > 0.72
     if (this.mode === 'scope') { const s = this.rig.scope!; const d = this.rig.cam.getWorldDirection(V()); void s; this.ui.scope(true, this.space.sight(d, this.rig.cam.position) || (this.time % 9 < 4 && !this.dragHint ? '' : '')) }
     this.space.update(dt, this.rig.cam.position); this.ui.update(dt, this.rig.cam, this.w, this.h, this.mode === 'talk' || this.mode === 'scope'); this.promptAt()
     const right = V(Math.cos(this.rig.yaw), 0, -Math.sin(this.rig.yaw)); this.sound.update(this.rig.cam.position, right, this.place.mix(), dt)
@@ -119,7 +119,7 @@ export class Game {
   }
   private promptAt() { const s = this.near; if (!s || this.mode !== 'play') { this.ui.setPrompt(null); return } const p = s.at().project(this.rig.cam); let x = (p.x * 0.5 + 0.5) * this.w, y = (0.5 - p.y * 0.5) * this.h; if (p.z > 1) { x = this.w / 2; y = this.h * 0.4 } this.ui.setPrompt({ x: clamp(x, 110, this.w - 110), y: clamp(y, 74, this.h * 0.80), verb: s.verb, kind: s.kind }) }
   render() {
-    const r = this.r, cam = this.rig.cam, P = this.player.pos; r.info.reset(); const f = this.rig.forward(); this.shadow.render(r, this.scene, P.clone().addScaledVector(f, 5)); const low = this.settings.quality === 'Low' || (this.settings.quality === 'Auto' && this.scale < 0.95); for (const h of this.place.far) h.o.visible = h.p.distanceTo(cam.position) < (low ? 32 : this.input.touch ? 42 : 1e4)
+    const r = this.r, cam = this.rig.cam, P = this.player.pos; r.info.reset(); const f = this.rig.forward(); this.shadow.render(r, this.scene, P.clone().addScaledVector(f, 5)); const low = this.settings.quality === 'Low' || (this.settings.quality === 'Auto' && this.scale < 0.95); this.town.reach.value = low ? 25 : this.input.touch ? 32 : 41; for (const h of this.place.far) h.o.visible = h.p.distanceTo(cam.position) < (low ? 32 : this.input.touch ? 42 : 1e4)
     const ink = this.rig.portrait ? 0.80 : 1; U.uInk.value.set(3.4, 1.0, (2 * Math.tan(rad(cam.fov / 2)) / 1080) * ink, 0.62); const px = r.getPixelRatio(); U.uRes.value.set(this.w * px, this.h * px * 1); r.setViewport(0, 0, this.w, this.h); r.setScissorTest(false); r.setClearColor(SPACE); r.clear(); r.render(this.scene, cam); this.calls = [r.info.render.triangles, r.info.render.calls]
     if (this.speaker && this.ui.talking) this.portrait(this.speaker)
   } calls = [0, 0]

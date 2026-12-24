@@ -11,6 +11,8 @@ export class Rig {
   focus: { p: THREE.Vector3; w: number; yaw?: number; dist?: number; pitch?: number; h?: number } | null = null; private fw = 0; private fp = new THREE.Vector3()
   scope: { yaw: number; pitch: number } | null = null; private scopeW = 0
   col!: Collide
+  /** in a small room: come closer, see wider, and find somewhere to stand */
+  tight = false; private tw = 0; private seek = 0; private seekT = 0
   resize(w: number, h: number) { this.portrait = w < h; this.fov = this.portrait ? 60 : w / h > 1.95 ? 45 : 48; this.dist = this.portrait ? 4.5 : 4.05; this.cam.aspect = w / h; this.cam.fov = this.fov; this.cam.updateProjectionMatrix() }
   snap(p: THREE.Vector3, yaw: number) { this.px.copy(p); this.yaw = yaw; this.pitch = rad(5); this.free = 1; this.first = true }
   /** flat forward, for movement */
@@ -20,11 +22,12 @@ export class Rig {
     else { this.yaw = wrap(this.yaw - look.x); this.pitch = clamp(this.pitch + look.y, rad(-32), rad(62)) }
     if (Math.abs(look.x) + Math.abs(look.y) > 1e-4) this.idle = 0; else this.idle += dt
     // drift behind the player once the hand is off the camera
-    if (!this.focus && this.idle > 0.9 && speed > 0.6) { const d = wrap(heading + Math.PI - this.yaw), side = Math.sin(d); this.yaw = wrap(this.yaw + clamp(side, -1, 1) * Math.min(1, speed / 3) * smooth(0.9, 2.2, this.idle) * 0.95 * dt); this.pitch = damp(this.pitch, rad(5), 0.35 * smooth(1.5, 3, this.idle), dt) }
+    if (!this.focus && this.idle > 0.9 && speed > 0.6) { const d = wrap(heading + Math.PI - this.yaw), side = Math.sin(d); this.yaw = wrap(this.yaw + clamp(side, -1, 1) * Math.min(1, speed / 3) * smooth(0.9, 2.2, this.idle) * 0.95 * dt); this.pitch = damp(this.pitch, rad(lerp(5, 13, this.tw)), lerp(0.35, 1.2, this.tw) * smooth(1.5, 3, this.idle), dt) }
     if (this.first) { this.px.copy(target); this.first = false }
     this.px.x = damp(this.px.x, target.x, 22, dt); this.px.z = damp(this.px.z, target.z, 22, dt); this.px.y = damp(this.px.y, target.y, Math.abs(target.y - this.px.y) > 0.8 ? 14 : 8, dt)
     const f = this.focus; this.fw = damp(this.fw, f ? f.w : 0, 5, dt); if (f) { this.fp.copy(f.p); if (f.yaw !== undefined && this.idle > 0.25) { this.yaw += wrap(f.yaw - this.yaw) * (1 - Math.exp(-3.4 * dt)) } if (f.pitch !== undefined && this.idle > 0.25) this.pitch = damp(this.pitch, f.pitch, 3.4, dt) }
-    const base = this.dist * lerp(1, f?.dist ?? 1, this.fw), up = smooth(rad(10), rad(-30), this.pitch), sideWant = (this.portrait ? 0.16 : 0.50) * (1 - this.fw) + (this.sh = damp(this.sh, this.shift, 3, dt))
+    this.tw = damp(this.tw, this.tight && !f ? 1 : 0, 3.2, dt)
+    const base = lerp(this.dist, Math.min(this.dist, 3.1), this.tw) * lerp(1, f?.dist ?? 1, this.fw), up = smooth(rad(10), rad(-30), this.pitch), sideWant = (this.portrait ? 0.16 : lerp(0.50, 0.30, this.tw)) * (1 - this.fw) + (this.sh = damp(this.sh, this.shift, 3, dt))
     const pv = new THREE.Vector3(this.px.x, this.px.y + lerp(eyeH, f?.h ?? eyeH, this.fw), this.px.z).lerp(new THREE.Vector3(this.fp.x, this.px.y + (f?.h ?? eyeH), this.fp.z), this.fw * 0.5)
     // shoulder offset, shortened beside walls
     const right = new THREE.Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw)), so = pv.clone().addScaledVector(right, sideWant), sf = this.col.sweep(pv, so, 0.2); this.side = damp(this.side, sf, sf < this.side ? 30 : 4, dt); pv.addScaledVector(right, sideWant * this.side)
@@ -32,10 +35,11 @@ export class Rig {
     // never under the pavement: slide in along the view line instead
     const gy = this.col.ground(pv.x + back.x * want, pv.z + back.z * want) + 0.26; if (back.y < 0) want = Math.min(want, Math.max(0.9, (pv.y - Math.max(gy, this.px.y - 0.3)) / -back.y))
     const end = pv.clone().addScaledVector(back, want), k = Math.max(0.12, this.col.sweep(pv, end, 0.21)); this.free = k < this.free ? damp(this.free, k, 26, dt) : damp(this.free, k, 3.2, dt); if (this.free > k + 0.12) this.free = k + 0.12
+    if (this.tw > 0.5 && !f && this.idle > 0.35) { if ((this.seekT -= dt) < 0) { this.seekT = 0.12; let best = want * k + 0.55, turn = 0; for (const o of [0.45, -0.45, 0.9, -0.9, 1.4, -1.4]) { const y = this.yaw + o, d = new THREE.Vector3(Math.sin(y) * cp, Math.sin(this.pitch), Math.cos(y) * cp), s = want * this.col.sweep(pv, pv.clone().addScaledVector(d, want), 0.21) - Math.abs(o) * 0.35; if (s > best) { best = s; turn = o } } this.seek = turn } this.yaw = wrap(this.yaw + clamp(this.seek * 1.6, -1.5, 1.5) * dt) } else this.seek = 0
     this.pull = want * this.free; const pos = pv.clone().addScaledVector(back, this.pull); pos.y = Math.max(pos.y, this.col.ground(pos.x, pos.z) + 0.2)
     const tilt = rad(this.portrait ? 2.5 : 5.2) * Math.cos(clamp(this.pitch * 1.5, -1.5, 1.5)) * (1 - this.fw * 0.7), lp = -this.pitch + tilt
     this.scopeW = damp(this.scopeW, this.scope ? 1 : 0, 7, dt); this.zoom = damp(this.zoom, speed > 3.6 ? 1.045 : 1, 3, dt)
-    const s = this.scope; if (s && this.scopeW > 0.5) { this.cam.position.set(target.x, target.y + 1.45, target.z); this.cam.rotation.set(s.pitch, s.yaw, 0, 'YXZ'); this.cam.fov = lerp(30, 11, sat((this.scopeW - 0.5) * 2)) } else { this.cam.position.copy(pos); this.cam.rotation.set(lp, this.yaw, 0, 'YXZ'); this.cam.fov = this.fov * this.zoom * lerp(1, 0.75, this.scopeW) } this.cam.updateProjectionMatrix(); this.cam.updateMatrixWorld()
+    const s = this.scope; if (s && this.scopeW > 0.5) { this.cam.position.set(target.x, target.y + 1.45, target.z); this.cam.rotation.set(s.pitch, s.yaw, 0, 'YXZ'); this.cam.fov = lerp(30, 11, sat((this.scopeW - 0.5) * 2)) } else { this.cam.position.copy(pos); this.cam.rotation.set(lp, this.yaw, 0, 'YXZ'); this.cam.fov = (this.fov + this.tw * (this.portrait ? 6 : 12)) * this.zoom * lerp(1, 0.75, this.scopeW) } this.cam.updateProjectionMatrix(); this.cam.updateMatrixWorld()
   }
   get gap() { return this.pull }
 }

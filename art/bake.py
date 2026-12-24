@@ -33,6 +33,7 @@ def bake(W, G, dm, height, inside, rect, ground='ground.png', heights='height.pn
         sub = np.zeros((N, N), bool); sub[::2, ::2] = True; sb = sub.reshape(-1) & ins; w2 = np.zeros(len(pts)); a2 = np.ones(len(pts)); w2[sb] = par(kit._lamp_job, pts[sb], nn[sb], LM, chunks=32); say('ground lamps'); a2[sb] = par(kit._ao_job, pts[sb], nn[sb], 10 if FAST else 22, 1.3, chunks=32); say('ground ao')
         upz = lambda a, s: gaussian_filter(np.repeat(np.repeat(a.reshape(N, N)[::2, ::2], 2, 0), 2, 1), s)
         img = np.stack([np.clip(upz(w2, 1.6), 0, 1), gaussian_filter(sun.reshape(N, N), .8), np.clip(upz(a2, 1.3), .25, 1)], -1); Image.fromarray((img[::-1]*255).round().astype(np.uint8)).save(OUT+'/'+ground, optimize=True)    # row 0 = far north = smallest z
+    elif not os.path.exists(OUT+'/'+ground): Image.fromarray(np.tile(np.array([[[60, 255, 255]]], np.uint8), (8, 8, 1))).save(OUT+'/'+ground)
     hs = height(*np.meshgrid(X0+(np.arange(1024)+.5)/1024*SX, Y0+(np.arange(1024)+.5)/1024*SY)); Image.fromarray((np.clip(hs, 0, 2.55)*100).round().astype(np.uint8)[::-1]).save(OUT+'/'+heights, optimize=True); say('maps')
 
 def selfao(m, floor=None, far=.9):
@@ -48,17 +49,24 @@ def export(W, G, dm, rect, glb):
     X0, Y0 = rect[:2]
     def chunks(m, name, g, size=20.):
         c = m.P.mean(1)[:, :2]; k = np.floor((c-V(X0, Y0))/size).astype(int); l = m.L.mean(1)[:, :2]; kl = np.floor((l-V(X0, Y0))/size).astype(int)
-        for i, j in sorted({tuple(x) for x in k}): g.add('%s_%d_%d' % (name, i, j), m, (k == (i, j)).all(1), (kl == (i, j)).all(1))
+        for i, j in sorted({tuple(x) for x in k[m.GP == 0]}): g.add('%s_%d_%d' % (name, i, j), m, (k == (i, j)).all(1) & (m.GP == 0), (kl == (i, j)).all(1) & (m.GL == 0))
+        for r in sorted(set(m.GP[m.GP > 0].astype(int))): g.add('room_%d' % r, m, m.GP == r, m.GL == r)
     g = GLB(); chunks(W.static, 'town', g); chunks(G, 'ground', g, 30.); g.add('dome', dm)
     P, N_, S_, C, F_, A_ = [], [], [], [], [], []
+    if not W.win.parts: W.window(Frame(0, 0, 0, -60), panel(rectp(.1, .1), 0, 'window'))
     for q in W.win.parts: m = Model(); m.add(q); m.build(9); m.F[..., 0] = q.win/255; P.append(m.P); N_.append(m.N); S_.append(m.S); C.append(m.C); F_.append(m.F); A_.append(m.AO)
     w = Model(); w.P, w.N, w.S, w.C, w.F, w.AO = map(np.concatenate, (P, N_, S_, C, F_, A_)); w.L = np.zeros((0, 2, 3)); w.LW = np.zeros((0, 2, 2)); g.add('windows', w)
     if any(len(q) == 2 for q in W.glass): sg = Model(); [sg.add(q[1], xf=q[0]) for q in W.glass if len(q) == 2]; sg.build(9); g.add('shopglass', sg, ink=False)
+    if W.panes:
+        # smart glass: uv is metres from the middle of the pane; colour carries number, half width, half height and kind
+        m = Model(); n = [len(q[0]) for q in W.panes]; m.P = np.concatenate([q[0] for q in W.panes]); f = np.cross(m.P[:, 1]-m.P[:, 0], m.P[:, 2]-m.P[:, 0]); f /= np.linalg.norm(f, axis=1, keepdims=True); m.N = np.repeat(f[:, None], 3, 1); m.S = m.N.copy(); m.AO = np.repeat([q[4]*20/255 for q in W.panes], n)[:, None].repeat(3, 1)
+        m.C = np.repeat(np.array([[q[2], min(q[3][0]*30, 255), min(q[3][1]*60, 255)] for q in W.panes], float), n, 0)[:, None].repeat(3, 1); m.F = np.zeros((len(m.P), 3, 4)); m.L = np.zeros((0, 2, 3)); m.LW = np.zeros((0, 2, 2)); g.add('panes', m, uv=np.concatenate([q[1] for q in W.panes]), ink=False)
     if W.bubble: bb = Model(); [bb.add(q, xf=F) for F, q in W.bubble]; bb.build(9); g.add('bubbles', bb, ink=False)
+    if W.water: ww = Model(); [ww.add(q, xf=F) for F, q in W.water]; ww.build(9); g.add('waters', ww, ink=False)
     for n, (m, piv, yaw) in W.dyn.items(): m.build(1.2); selfao(m); g.add(n, m, t=tuple(piv), extras={'yaw': math.radians(yaw)})
     for q in W.glass:
         if len(q) == 3: m = Model(); m.add(q[1]); m.build(9); g.add(q[2]+'_glass', m, t=tuple(W.dyn[q[2]][1]), extras={'yaw': math.radians(W.dyn[q[2]][2])}, ink=False)
     g.save(OUT+'/'+glb); say('town')
 def describe(W, D, rect, path, **more):
     """everything the game needs to know that isn't a triangle"""
-    X0, Y0, SX, SY = rect; json.dump(dict(cols=W.cols, anchors=W.anch, glow=W.glow, windows=W.nwin, rect=[X0, -(Y0+SY), SX, SY], dome=dict(c=[D.c[0], -D.c[1]], r=D.r.tolist(), h=D.h), **more, tubes=W.tubes, **({'arrow': W.arrow} if hasattr(W, 'arrow') else {}), lamps=[[round(float(x), 2) for x in (l[0], l[2], -l[1], l[3], l[4])] for l in W.lamps]), open(OUT+'/'+path, 'w'), separators=(',', ':')); say('done', len(W.cols), 'colliders', W.nwin, 'windows')
+    X0, Y0, SX, SY = rect; json.dump(dict(cols=W.cols, anchors=W.anch, glow=W.glow, windows=W.nwin, rect=[X0, -(Y0+SY), SX, SY], dome=dict(c=[D.c[0], -D.c[1]], r=D.r.tolist(), h=D.h), **more, indoors=[dict(p=[g3((*q[:2], 0))[::2] for q in f(np.column_stack([p, np.zeros(len(p))]))], y0=round(z0-.2, 2), y1=round(z1, 2)) for f, p, z0, z1 in W.floors], tubes=W.tubes, **({'swim': [g3(q) for q in W.swim]} if hasattr(W, 'swim') else {}), **({'arrow': W.arrow} if hasattr(W, 'arrow') else {}), lamps=[[round(float(x), 2) for x in (l[0], l[2], -l[1], l[3], l[4])] for l in W.lamps]), open(OUT+'/'+path, 'w'), separators=(',', ':')); say('done', len(W.cols), 'colliders', W.nwin, 'windows')

@@ -26,7 +26,7 @@ npm run build      # static site in dist/, works from any folder
 - `src/game.ts` boots everything, runs the loop, and holds the helpers that conversations use.
 - `src/gameplay/story.ts` is all the dialogue, the things you can poke at, and the Dolores quest. Start here to add a line or an object.
 - `src/gameplay/player.ts`, `camera.ts` are movement and camera feel. The speeds are named constants at the top of `player.ts`.
-- `src/characters/actor.ts` is the procedural animation rig; `cast.ts` is each neighbour's behaviour.
+- `src/characters/actor.ts` is the procedural animation rig; `cast.ts` is each neighbour's behaviour, and `family.ts` is Ham's family at number six.
 - `src/world/` is the town, collision, traffic and outer space. `robots.ts` runs the delivery robots, the flying bathtub, the sweeper and the gardener; `crew.ts` is the kids on the school bus; `gear.ts` is the parcel tubes and moving gadgets.
 - `src/render/materials.ts` is the look: three-band toon shading, ink outlines, crease lines.
 - `src/ui/` is the title, dialogue box, prompts and menus.
@@ -43,10 +43,23 @@ python art/world.py --draft  # shapes only, no lighting, for a quick check
 python art/robots.py         # robots, their cargo, and the bus kids
 python art/player.py         # Ham
 python art/npcs.py plunk     # one neighbour, or no name for all of them
+python art/family.py mum     # Ham's mum, dad or little sister
+python art/lot.py tank --draft --as tank   # one home on an empty lot: open look.html?d=_lottank
 python art/bits.py           # fries, pizza slice, drinks can
 ```
 
-Colours live in `art/palette.py`. Houses are in `art/homes.py` (one function per home), plants in `art/flora.py`, the diner in `art/arch.py`, the bus in `art/bus.py`, tubes and gadgets in `art/tech.py`.
+Colours live in `art/palette.py`. Plants in `art/flora.py`, the diner in `art/arch.py`, the bus in `art/bus.py`, tubes and gadgets in `art/tech.py`.
+
+## The homes
+
+Every home on Perigee Lane is planned from the rooms outwards: a floor plan first, then the shells round it, then windows where the rooms want them.
+
+- `art/shell.py` is the building language: chamfered shells, recessed windows (clear, iris, slatted, fogged or flooded), sliding doors, station ribs, clamps and parcel tubes.
+- `art/rooms.py` is the furniture and appliances.
+- `art/ham.py` is number six, which you can walk into: hall, living room, kitchen, stairs, two bedrooms, bathroom, and a hatch from Ham's room to the roof.
+- `art/street.py` is the other seven. Their rooms are furnished and you can see in, but their front doors stay shut for now.
+
+`art/aurora.py` and `art/garden.py` are the start of the next district and aren't in the game yet.
 
 ## Development pages
 

@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { dress, loadGLB, track } from '../core/assets'
 import { Bench, Dough, Dreel, Fenn, Gerald, Nino, Oort, Rope, Vander } from '../characters/cast'
+import { Diner, Mum } from '../characters/family'
 import { Ctx, Npc, Path } from '../characters/npc'
 import { story } from '../gameplay/story'
 import { casts } from '../render/shadow'
@@ -17,18 +18,20 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
 export class Perigee extends Place {
   readonly id = 'perigee'; readonly title = 'Perigee Lane'; readonly sub = 'Saturday, probably'
   declare town: Lane; gear = new Gear(); robots = new Robots(); shuttle!: Shuttle; private rope = new Rope(); private lastDoor = 0
-  cast!: { bench: Bench; dreel: Dreel; vander: Vander; gerald: Gerald; fenn: Fenn; nino: Nino; oort: Oort; dough: Dough[]; scooter: Scooter }
+  cast!: { bench: Bench; dreel: Dreel; vander: Vander; gerald: Gerald; fenn: Fenn; nino: Nino; oort: Oort; dough: Dough[]; scooter: Scooter; mum: Mum; dad: Diner; nib: Diner }
   start() { return { p: V(-0.15, 0.2, 4.2), yaw: Math.PI } }
   async build() {
-    const G = this.game, mov = track(loadGLB('movers.glb')), T = (this.town = new Lane()); await T.load('town', 'ground.png', 'height.png'); const mv = dress(await mov, 'world'), col = T.col; this.g.add(T.g); await this.gear.load(T); this.g.add(this.gear.g); this.gear.onThoomp = p => { if (G.mode !== 'title') G.sound.thoomp(p) }; this.chunks()
+    const G = this.game, mov = track(loadGLB('movers.glb')), T = (this.town = new Lane()); await T.load('town', 'ground.png', 'height.png'); const mv = dress(await mov, 'world'), col = T.col; this.g.add(T.g); T.onDoor = p => { if (G.mode !== 'title') G.sound.door(p) }; await this.gear.load(T); this.g.add(this.gear.g); this.gear.onThoomp = p => { if (G.mode !== 'title') G.sound.thoomp(p) }; this.chunks()
     const bit = (n: string) => { const o = G.bits.get(n)!.clone(); o.position.set(0, 0, 0); casts(o); return o }, fries = bit('fries'), disc = bit('disc'), b1 = T.at('bench1'), vander = new Vander(), dough = [new Dough(0), new Dough(1), new Dough(2)], road = T.data.road as number[][]
-    const bench = new Bench(b1, T.yaw('bench1'), b1.y, fries, bit('fry')), c = (this.cast = { bench, dreel: new Dreel(), vander, gerald: new Gerald(vander), fenn: new Fenn(), nino: new Nino(disc), oort: new Oort(), dough, scooter: new Scooter(new Path(circuit(road, 5, 31, 1.45, 4.3), true), mv.get('scooterpink')!) })
-    this.npcs = [bench.plunk, bench.iris, c.dreel, c.vander, c.gerald, c.fenn, c.nino, c.oort, ...dough]
+    const bench = new Bench(b1, T.yaw('bench1'), b1.y, fries, bit('fry')), c = (this.cast = { bench, dreel: new Dreel(), vander, gerald: new Gerald(vander), fenn: new Fenn(), nino: new Nino(disc), oort: new Oort(), dough, mum: new Mum(), dad: new Diner('dad'), nib: new Diner('nib'), scooter: new Scooter(new Path(circuit(road, 5, 31, 1.45, 4.3), true), mv.get('scooterpink')!) })
+    this.npcs = [bench.plunk, bench.iris, c.dreel, c.vander, c.gerald, c.fenn, c.nino, c.oort, c.mum, c.dad, c.nib, ...dough]
     await Promise.all([bench.load(col.ground(b1.x, b1.z)), c.scooter.load(), ...this.npcs.slice(2).map(n => n.load())])
     c.dreel.start(new Path([[-4.0, 3.6], [-3.7, 0], [-3.8, -4], [-3.7, -10], [-3.4, -14], [-2.2, -18.5], [-0.6, -23.2], [2.2, -27.4], [5.6, -31.2], [9.6, -34.2], [13.2, -35.6]]).clear(col, 0.42), 9); c.dreel.stops = [{ s: 4, secs: 3.6, what: 'sigh' }, { s: 15, secs: 5, what: 'peek' }, { s: 26, secs: 3.6, what: 'sigh' }, { s: 38, secs: 4, what: 'peek' }]
     c.vander.start(new Path([[4.1, 5.0], [4.0, 0.2], [5.2, -1.6], [9, -0.7], [13.5, -0.9], [17.2, -0.6], [19.2, 1.8], [19.0, 6], [17.0, 10.6], [13.2, 13.2], [9.6, 13.2], [7.2, 12.0], [5.4, 9.8]], true).clear(col, 0.5), 7)
     const st = T.at('busstop'), sf = T.facing('busstop'); c.fenn.home = T.yaw('busstop'); c.fenn.put(st.x - sf.x * 0.35 - 1.0, st.y, st.z - sf.z * 0.35, c.fenn.home); const n = T.at('nino'); c.nino.home = T.yaw('nino'); c.nino.put(n.x, n.y, n.z, c.nino.home)
-    const ob = T.at('balcony2'), of = T.facing('balcony2'), oy = T.yaw('balcony2'); c.oort.put(ob.x + of.x * 0.88 - Math.cos(oy) * 0.35, ob.y + 0.50, ob.z + of.z * 0.88 + Math.sin(oy) * 0.35, oy)
+    const ob = T.at('balcony2'), of = T.facing('balcony2'), oy = T.yaw('balcony2'); c.oort.put(ob.x, ob.y, ob.z, oy)
+    c.mum.posts = (['homemum', 'homekitchen'] as const).map((k, i) => ({ p: T.at(k), yaw: T.yaw(k), what: i ? 'cook' : 'door' })); c.mum.take(0)
+    for (const [n, k, h, up, z] of [[c.dad, 'homedad', 0.545, 0, 0.10], [c.nib, 'homenib', 0.685, 0.60, 0]] as const) { const p = T.at(k); n.home = T.yaw(k); n.a.seat = { h, z, knee: 0.04, spread: 0.05, feet: up, swing: up ? 0.8 : 0 }; n.put(p.x, p.y, p.z, n.home) }
     const lk = T.at('deckbench'), ly = T.yaw('deckbench'); dough[0].home = ly; dough[0].solid.off = true; dough[0].still = true; dough[0].put(lk.x - Math.cos(ly) * 0.55, lk.y, lk.z + Math.sin(ly) * 0.55, ly)
     const seat = T.nodes.get('swingseat')!, sw = (d: Dough) => { d.pos.copy(seat.localToWorld(V(0, -1.98, 0))); d.a.root.rotation.x = T.swing.a; d.home = T.yaw('swing') }; dough[1].mount = sw; dough[1].still = true; dough[1].solid.off = true; sw(dough[1]); const cc = T.at('couch'), cy = T.yaw('couch'); dough[2].home = cy; dough[2].still = true; dough[2].solid.off = true; dough[2].put(cc.x + Math.cos(cy) * 0.38, cc.y, cc.z - Math.sin(cy) * 0.38, cy)
     this.settle(...this.npcs, c.scooter.pip); this.g.add(fries, disc, this.rope.mesh, c.scooter.g); col.solids.push(c.scooter.solid)
@@ -46,13 +49,13 @@ export class Perigee extends Place {
   movers(): Mover[] { return [{ p: this.cast.scooter.pos, r: 0.5 }] }
   ignores(n: Npc, p: THREE.Vector3) { const c = this.cast; return n === c.gerald || (n === c.vander && p === c.gerald.pos) }
   asleep(n: Npc) { if (n instanceof Dough && n.state === 'gone') { n.solid.off = true; return true } return false }
-  visible(n: Npc, d: number) { return n instanceof Dough || d < 62 }
+  visible(n: Npc, d: number) { if (n instanceof Diner) return d < this.town.reach.value; return n instanceof Dough || d < 62 }
   update(x: Ctx, movers: Mover[]) {
     const G = this.game, c = this.cast, P = G.player, dt = x.dt, bus = this.shuttle
     x.movers = movers.filter(m => m.p !== c.scooter.pos); if (bus.g.visible) { const s = Math.sin(bus.yaw), k = Math.cos(bus.yaw); for (const o of [-2, 0, 2]) x.movers.push({ p: bus.pos.clone().add(V(s * o, 0, k * o)), r: 1.1 }) } c.scooter.update(x); if (c.scooter.bell) G.sound.ding(c.scooter.pos)
     x.movers = movers; this.robots.update(x); bus.update(x); if (bus.blocked > 0.35 && bus.honk <= 0 && bus.g.visible) { bus.honk = 4; G.sound.honk(bus.pos) } bus.honk -= dt
     this.rope.mesh.visible = c.vander.a.root.visible; if (this.rope.mesh.visible) this.rope.set(c.vander.a.bonePos('handR').add(V(0, -0.05, 0)), c.gerald.a.bonePos('neck').add(V(0, 0.05, 0)), 1.9, c.gerald.pos.y)
-    this.town.update(dt, [P.pos, c.dreel.pos]); if (this.town.door.want !== this.lastDoor) { this.lastDoor = this.town.door.want; G.sound.door(this.town.at('shopdoor')) }
+    this.town.update(dt, c.mum.what === 'door' ? [P.pos, c.dreel.pos, c.mum.pos] : [P.pos, c.dreel.pos], G.rig.cam.position); if (this.town.door.want !== this.lastDoor) { this.lastDoor = this.town.door.want; G.sound.door(this.town.at('shopdoor')) }
     this.gear.update(dt, P.pos, G.rig.cam.position)
   }
   mix() { const T = this.town; return { music: T.at('jukebox'), inside: this.inside(), open: T.door.open, engine: { p: this.shuttle.pos, v: this.shuttle.sound }, hum: T.at('hatch'), awake: this.game.quest.done, water: null } }

@@ -19,9 +19,9 @@ class Soup:
         s.P = np.zeros((0, 3, 3)) if P is None else np.asarray(P, float).reshape(-1, 3, 3)
         s.c = np.zeros(len(s.P), int) if c is None else (np.full(len(s.P), IDX[c]) if isinstance(c, str) else np.asarray(c, int))
         s.smooth, s.ink, s.sway, s.glow, s.line, s.hull = smooth, ink, sway, glow, line, hull
-        s.N = None; s.win = 0
+        s.N = None; s.win = 0; s.grp = 0
     def copy(s):
-        o = Soup(s.P.copy(), s.c.copy(), s.smooth, s.ink, s.sway, s.glow, s.line, s.hull); o.N = None if s.N is None else s.N.copy(); o.win = s.win; return o
+        o = Soup(s.P.copy(), s.c.copy(), s.smooth, s.ink, s.sway, s.glow, s.line, s.hull); o.N = None if s.N is None else s.N.copy(); o.win = s.win; o.grp = s.grp; return o
     def set(s, **k):
         for a, b in k.items(): setattr(s, a, b)
         return s
@@ -49,11 +49,11 @@ def rotm(axis, deg):
     return np.array({'x': [[1, 0, 0], [0, c, -s], [0, s, c]], 'y': [[c, 0, s], [0, 1, 0], [-s, 0, c]], 'z': [[c, -s, 0], [s, c, 0], [0, 0, 1]]}[axis])
 
 # ------------------------------------------------------------------ blender bridge
-def to_obj(s, name='tmp'):
+def to_obj(s, name='tmp', used=None):
     v, inv = np.unique(np.round(s.P.reshape(-1, 3), 5), axis=0, return_inverse=True)
     f = inv.reshape(-1, 3); ok = (f[:, 0] != f[:, 1]) & (f[:, 1] != f[:, 2]) & (f[:, 0] != f[:, 2])
     me = bpy.data.meshes.new(name); me.from_pydata(v.tolist(), [], f[ok].tolist())
-    used = np.unique(s.c)
+    used = np.unique(s.c) if used is None else used
     lut = {u: i for i, u in enumerate(used)}
     for u in used: me.materials.append(mat(u))
     me.polygons.foreach_set('material_index', np.array([lut[x] for x in s.c[ok]], np.int32)); me.update()
@@ -82,6 +82,22 @@ def cut(s, *cutters):
     bpy.context.view_layer.update(); r = from_obj(ob, s)
     for c in cs: me = c.data; bpy.data.objects.remove(c); bpy.data.meshes.remove(me)
     return mend(r)
+def volume(s): return float(np.einsum('ij,ij->i', s.P[:, 0], np.cross(s.P[:, 1], s.P[:, 2])).sum()/6)
+def carve(s, *cutters):
+    """cut many holes in one body, checking each: the volume that goes must be the volume that was there"""
+    v = volume(s); lo, hi = s.P.reshape(-1, 3).min(0), s.P.reshape(-1, 3).max(0)
+    for c in cutters:
+        a, b = c.P.reshape(-1, 3).min(0), c.P.reshape(-1, 3).max(0)
+        if (a > hi).any() or (b < lo).any(): continue
+        room = min(np.prod(np.minimum(b, hi)-np.maximum(a, lo)), volume(c))+.05; best = None
+        for solver, j in (('MANIFOLD', 0), ('EXACT', 0), ('MANIFOLD', 3e-4), ('EXACT', 7e-4), ('EXACT', 2e-3)):
+            us = np.unique(np.r_[s.c, c.c]); ob = to_obj(s, used=us); co = to_obj(c.copy().move(j, -j*.7, j*.4), 'cut', us); m = ob.modifiers.new('x', 'BOOLEAN'); m.operation = 'DIFFERENCE'; m.object = co; m.solver = solver
+            bpy.context.view_layer.update(); r = from_obj(ob, s); me = co.data; bpy.data.objects.remove(co); bpy.data.meshes.remove(me); w = volume(r)
+            if len(r.P) and v-room <= w <= v+.02: best = r; break
+        if best is None: print('  carve: gave up on a cutter', round(v, 2), round(w, 2), round(room, 2)); continue
+        s, v = best, w
+    ob = to_obj(s); bpy.context.view_layer.update(); m = ob.modifiers.new('d', 'DECIMATE'); m.decimate_type = 'DISSOLVE'; m.angle_limit = math.radians(.6); m.delimit = {'MATERIAL'}; r = from_obj(ob, s)
+    return mend(r if abs(volume(r)-v) < .05 else s)
 def mend(s, eps=.004):
     """remove slivers without opening cracks: hand the sliver's apex to the triangle across its longest edge"""
     for _ in range(10):
@@ -269,20 +285,21 @@ def tess(P, A, maxlen):
 
 class Model:
     """collects shaded objects into final arrays"""
-    def __init__(s): s.parts = []; s.lines = []; s.extra_lines = []
+    def __init__(s): s.parts = []; s.lines = []; s.extra_lines = []; s.grp = 0
     def add(s, *soups, xf=None):
         for q in soups:
             if isinstance(q, (list, tuple)): s.add(*q, xf=xf); continue
             q = q.copy() if xf else q
             if xf: q.P = xf(q.P.reshape(-1, 3)).reshape(-1, 3, 3)
+            if s.grp: q = q if xf else q.copy(); q.grp = s.grp
             s.parts.append(q)
         return s
     def line(s, pts, w=1., closed=False, sway=None):
         pts = np.asarray(pts, float); q = np.stack([pts[:-1], pts[1:]], 1)
         if closed: q = np.concatenate([q, [[pts[-1], pts[0]]]])
-        s.extra_lines.append((q, w, sway))
+        s.extra_lines.append((q, w, sway, s.grp))
     def build(s, maxlen=1.0):
-        P, N, S, C, F, L, LW = [], [], [], [], [], [], []
+        P, N, S, C, F, L, LW, GP, GL = [], [], [], [], [], [], [], [], []
         for q in s.parts:
             if not len(q.P): continue
             n, h, l = shade(q)
@@ -291,13 +308,13 @@ class Model:
             fx = np.stack([np.zeros_like(sway), sway, np.full_like(sway, q.glow), np.full_like(sway, q.hull/2)], 2)
             col = np.broadcast_to(np.array([rgb(NAMES[i]) for i in q.c], float)[:, None], (len(q.P), 3, 3))
             p, (n, h, col, fx) = tess(q.P, [n, h, col.copy(), fx], maxlen)
-            P.append(p); N.append(n); S.append(h); C.append(col); F.append(fx)
+            P.append(p); N.append(n); S.append(h); C.append(col); F.append(fx); GP.append(np.full(len(p), q.grp))
             if len(l):
-                sw = 0 if q.sway is None else np.clip(q.sway(l.reshape(-1, 3)).reshape(-1, 2), 0, 1); L.append(l); LW.append(np.stack([np.full(l.shape[:2], float(q.line)), np.broadcast_to(sw, l.shape[:2])], 2))
-        for q, w, sw in s.extra_lines: L.append(q); LW.append(np.stack([np.full(q.shape[:2], w), np.zeros(q.shape[:2]) if sw is None else np.clip(sw(q.reshape(-1, 3)).reshape(-1, 2), 0, 1)], 2))
+                sw = 0 if q.sway is None else np.clip(q.sway(l.reshape(-1, 3)).reshape(-1, 2), 0, 1); GL.append(np.full(len(l), q.grp)); L.append(l); LW.append(np.stack([np.full(l.shape[:2], float(q.line)), np.broadcast_to(sw, l.shape[:2])], 2))
+        for q, w, sw, g_ in s.extra_lines: GL.append(np.full(len(q), g_)); L.append(q); LW.append(np.stack([np.full(q.shape[:2], w), np.zeros(q.shape[:2]) if sw is None else np.clip(sw(q.reshape(-1, 3)).reshape(-1, 2), 0, 1)], 2))
         cc = lambda x, sh: np.concatenate(x) if x else np.zeros(sh)
         s.P, s.N, s.S, s.C, s.F = cc(P, (0, 3, 3)), cc(N, (0, 3, 3)), cc(S, (0, 3, 3)), cc(C, (0, 3, 3)), cc(F, (0, 3, 4))
-        s.L, s.LW = cc(L, (0, 2, 3)), cc(LW, (0, 2, 2)); s.AO = np.ones(s.P.shape[:2]); return s
+        s.L, s.LW = cc(L, (0, 2, 3)), cc(LW, (0, 2, 2)); s.GP, s.GL = cc(GP, (0,)), cc(GL, (0,)); s.AO = np.ones(s.P.shape[:2]); return s
 
 # ------------------------------------------------------------------ occlusion and lamp bake
 def hemi(n):
@@ -314,10 +331,10 @@ def _ao_job(a):
         out[i] = 1-s/rays
     return out
 def _lamp_job(a):
-    P, N, lamps = a; bvh = _B['b']; out = np.zeros(len(P))
+    P, N, lamps = a; bvh = _B['b']; out = np.zeros(len(P)); O, R2 = lamps[:, :3], lamps[:, 3]**2
     for i in range(len(P)):
-        p, n = P[i], N[i]
-        for l in lamps:
+        p, n = P[i], N[i]; e = O-p
+        for l in lamps[np.einsum('ij,ij->i', e, e) < R2]:
             d = l[:3]-p; r = math.sqrt(d@d)
             if r > l[3]: continue
             d /= max(r, 1e-6); c = n@d
@@ -373,10 +390,10 @@ class GLB:
         s.nodes.append(n); i = len(s.nodes)-1
         if root: s.roots.append(i)
         return i
-    def add(s, name, m, mask=None, lmask=None, t=None, extras=None, ink=True, local=True):
+    def add(s, name, m, mask=None, lmask=None, t=None, extras=None, ink=True, local=True, uv=None):
         """split a built Model into a mesh node and an ink-line node"""
         k = slice(None) if mask is None else mask; off = V(0, 0, 0) if local or t is None else V(*t)
-        if len(m.P[k]): s.node(name, [s.prim(m.P[k]-off, m.N[k], m.S[k], m.C[k], m.AO[k], m.F[k])], t=t, extras=extras)
+        if len(m.P[k]): s.node(name, [s.prim(m.P[k]-off, m.N[k], m.S[k], m.C[k], m.AO[k], m.F[k], uv=uv)], t=t, extras=extras)
         l = slice(None) if lmask is None else lmask
         if ink and len(m.L[l]): s.node(name+'__ink', [s.lines(m.L[l]-off, m.LW[l])], t=t)
     def save(s, path):

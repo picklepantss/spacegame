@@ -9,6 +9,13 @@ export interface Anchor { p: number[]; yaw: number; w?: number; d?: number }
 /** The scenery of one district: baked geometry, windows, glass, halos, and where everything is. */
 export class Town {
   g = new THREE.Group(); data!: any; col!: Collide; nodes!: Map<string, THREE.Object3D>; clear!: THREE.ShaderMaterial; private win = new Float32Array(96).fill(1); private winGoal = new Float32Array(96).fill(1); private winT = 4; private halos!: THREE.InstancedMesh; private light!: THREE.Texture
+  /** smart glass: x fogs a pane over, y opens its shutter */
+  private pane = Array.from({ length: 96 }, () => new THREE.Vector2(0, 1)); private paneGoal = Array.from({ length: 96 }, () => new THREE.Vector2(0, 1)); private paneT = 3; private kinds: number[] = []
+  /** how far away you can still see into a room; past that the glass is simply lit */
+  reach = { value: 41 }
+  /** doors that open for you; a locked one waits to be asked */
+  autos = new Map<string, { p: THREE.Vector3; w: number; open: number; want: number; locked: boolean; hold: number; leaves: [THREE.Object3D, THREE.Vector3, number][] }>(); onDoor: (p: THREE.Vector3) => void = () => {}
+  private rooms: { p: THREE.Vector3; o: THREE.Object3D[]; ink: THREE.Object3D[] }[] = []
   at(n: string): THREE.Vector3 { const a = this.data.anchors[n]; if (!a) throw new Error('no anchor ' + n); return new THREE.Vector3(...(a.p as [number, number, number])) }
   yaw(n: string): number { return this.data.anchors[n].yaw }
   /** the direction an anchor's front points (its local -y in Blender is +z here) */
@@ -18,8 +25,8 @@ export class Town {
     this.data = JSON.parse(new TextDecoder().decode(await track(bytes(id + '.json')))); const tex = track(new THREE.TextureLoader().loadAsync(BASE + ground)); this.col = new Collide(this.data.cols, this.data.rect, this.data.dome); await track(this.col.heights(BASE + height))
     const s = await track(loadGLB(id + '.glb')); this.g.add(s); this.nodes = dress(s, 'world', { ground: n => n.startsWith('ground'), hull: n => !n.startsWith('ground') && !/glass|windows|bubbles/.test(n) })
     const t = (this.light = await tex); t.colorSpace = THREE.NoColorSpace; t.flipY = false; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.needsUpdate = true; U.uPaint.value = paintTexture()
-    for (const [k, o] of this.nodes) { if (o.userData.yaw !== undefined) o.rotation.y = o.userData.yaw; if (/^(town|ground|dome|bubbles)/.test(k)) { o.updateMatrixWorld(); o.matrixAutoUpdate = false; o.traverse(c => { c.matrixAutoUpdate = false }) } }
-    this.windows(); this.glass(); this.makeHalos(); this.fit()
+    for (const [k, o] of this.nodes) { if (o.userData.yaw !== undefined) o.rotation.y = o.userData.yaw; if (/^(town|ground|dome|bubbles|room)/.test(k)) { o.updateMatrixWorld(); o.matrixAutoUpdate = false; o.traverse(c => { c.matrixAutoUpdate = false }) } }
+    this.windows(); this.glass(); this.panes(); this.makeHalos(); this.doors(); this.fit()
     for (let i = 0; i < this.data.windows; i++) this.win[i] = this.winGoal[i] = i % 7 === 3 ? 0 : 1
     this.activate(); return this
   }
@@ -39,13 +46,68 @@ export class Town {
     // domes and parcel tubes: a clear rim, a window-shaped glint, and otherwise good manners
     const bub = this.nodes.get('bubbles') as THREE.Mesh | undefined; const clear = (this.clear = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.FrontSide, vertexShader: `varying vec3 vN; varying vec3 vV; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vN = mat3(modelMatrix) * normal; vV = cameraPosition - w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
       fragmentShader: `varying vec3 vN; varying vec3 vV; void main() { vec3 n = normalize(vN), v = normalize(vV); float f = 1.0 - abs(dot(n, v)), w = fwidth(f) * 1.5; float rim = smoothstep(0.62 - w, 0.62 + w, f) * 0.16 + smoothstep(0.84 - w, 0.84 + w, f) * 0.34; float g = dot(n, normalize(vec3(-0.35, 0.72, 0.60))), gw = fwidth(g) * 1.5; float gl = smoothstep(0.80 - gw, 0.80 + gw, g) * (1.0 - smoothstep(0.93 - gw, 0.93 + gw, g)); gl_FragColor = vec4(mix(vec3(0.62, 0.84, 0.96), vec3(1.0), gl), 0.10 + rim + gl * 0.42); }` })); if (bub) { bub.renderOrder = 2; bub.material = clear }
+    const wat = this.nodes.get('waters') as THREE.Mesh | undefined; if (wat) { wat.renderOrder = 1; wat.material = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uTime: U.uTime }, vertexShader: `varying vec3 vW; varying vec3 vN; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vN = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * viewMatrix * w; }`,
+      fragmentShader: `varying vec3 vW; varying vec3 vN; uniform float uTime; void main() { vec3 n = normalize(vN); float a = sin(dot(vW, vec3(2.3, 1.7, 2.0)) + uTime * 0.9) + 0.6 * sin(dot(vW, vec3(-1.1, 3.1, 2.7)) - uTime * 0.7), f = fwidth(a); float s = smoothstep(0.7 - f, 0.7 + f, a), top = smoothstep(0.7, 0.8, n.y); gl_FragColor = vec4(mix(vec3(0.20, 0.58, 0.62), vec3(0.42, 0.80, 0.78), max(s * 0.6, top)), 0.62 + 0.12 * s); }` }) }
   }
   private makeHalos() {
     const L = this.data.glow as { p: number[]; s: number; k: string; c: string }[], g = new THREE.PlaneGeometry(1, 1); const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uPower: U.uPower }, vertexShader: `varying vec2 vU; varying vec3 vC; void main() { vU = uv * 2.0 - 1.0; vC = instanceColor; vec4 c = viewMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0); float s = length(instanceMatrix[0].xyz); c.xyz *= 1.0 - s * 0.35 / length(c.xyz); c.xy += position.xy * s * 2.0; gl_Position = projectionMatrix * c; }`, fragmentShader: `varying vec2 vU; varying vec3 vC; uniform float uPower; void main() { float r = length(vU); float a = 0.20 * smoothstep(1.0, 0.0, r) + 0.10 * smoothstep(0.62, 0.55, r); gl_FragColor = vec4(vC * a * uPower, 1.0); }` })
     const h = (this.halos = new THREE.InstancedMesh(g, m, L.length)); L.forEach((l, i) => { h.setMatrixAt(i, new THREE.Matrix4().makeScale(l.s, l.s, l.s).setPosition(l.p[0], l.p[1], l.p[2])); h.setColorAt(i, new THREE.Color().setStyle(l.c, THREE.NoColorSpace as any)) }); h.frustumCulled = false; h.renderOrder = 4; this.g.add(h)
   }
+  private panes() {
+    const m = this.nodes.get('panes') as THREE.Mesh | undefined; if (!m) return
+    const c = m.geometry.getAttribute('color'); for (let i = 0; i < c.count; i++) this.kinds[Math.round(c.getX(i) * 255)] = Math.round(c.getW(i) * 255 / 20)
+    this.kinds.forEach((k, i) => { const v = this.paneGoal[i]; v.set(k === 3 ? 1 : k === 0 && i % 9 === 4 ? 1 : 0, k === 1 ? 0.42 : k === 2 ? [0.55, 1, 0.75][i % 3] : 1); this.pane[i].copy(v) })
+    m.renderOrder = 3; m.material = new THREE.ShaderMaterial({ transparent: true, side: THREE.DoubleSide, uniforms: { uPane: { value: this.pane }, uPower: U.uPower, uTime: U.uTime, uReach: this.reach }, vertexShader: `attribute vec4 color; uniform vec2 uPane[96]; varying vec2 vU; varying vec2 vH; varying float vK; varying vec2 vS; varying vec3 vW; void main() { vU = uv; vH = color.yz * 255.0 / vec2(30.0, 60.0); vK = floor(color.a * 255.0 / 20.0 + 0.5); vS = uPane[int(color.r * 255.0 + 0.5)]; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+      fragmentShader: `varying vec2 vU; varying vec2 vH; varying float vK; varying vec2 vS; varying vec3 vW; uniform float uPower, uTime, uReach;
+        float ln(float d, float w) { float f = fwidth(d); return 1.0 - smoothstep(w, w + f * 1.2, abs(d)); }
+        void main() {
+          float d = distance(cameraPosition, vW), away = smoothstep(uReach * 0.72, uReach, d), side = gl_FrontFacing ? 1.0 : 0.0, wide = clamp(d * 0.0016, 0.007, 0.05);
+          float q = vU.x * 0.82 + vU.y * 0.40 + vH.x * 0.34, f = fwidth(q); float gl = smoothstep(-0.20 - f, -0.20 + f, q) * (1.0 - smoothstep(0.02 - f, 0.02 + f, q)) + smoothstep(0.12 - f, 0.12 + f, q) * (1.0 - smoothstep(0.17 - f, 0.17 + f, q));
+          vec4 c = vec4(vec3(1.0, 0.86, 0.52), (0.05 + 0.20 * gl) * mix(0.35, 1.0, side));
+          float g = vU.y / vH.y; vec3 fog = mix(vec3(0.86, 0.56, 0.23), vec3(1.0, 0.79, 0.36), smoothstep(-0.9, 0.5, g)) * mix(1.0, 1.10, gl) * mix(0.55, 1.0, uPower);
+          c = mix(c, vec4(fog, 0.97), max(vS.x, away) * mix(0.6, 1.0, side));
+          vec3 ink = vec3(0.055, 0.045, 0.080);
+          if (vK > 0.5 && vK < 1.5 && vS.y < 0.995) {
+            vec2 o = vU - vec2(-vH.x * 0.34, -vH.y * 1.04); float r = length(o), a = atan(o.y, o.x) + 0.30 * r / vH.x, top = 3.55 * (1.0 - vS.y), k = a / 0.36, i = floor(k), t = fract(k);
+            float on = step(a, top); vec3 b = mix(vec3(0.44, 0.41, 0.51), vec3(0.56, 0.52, 0.62), step(0.5, fract(i * 0.5))) * mix(0.86, 1.06, t);
+            b = mix(b, ink, max(ln((min(t, 1.0 - t)) * 0.36 * r, wide), ln(r - 0.13, wide))); c = mix(c, vec4(b, 1.0), on); c = mix(c, vec4(ink, 1.0), ln((a - top) * r, wide * 1.6));
+          } else if (vK > 1.5 && vK < 2.5 && vS.y < 0.995) {
+            float y = vH.y - vU.y, e = vH.y * 2.02 * (1.0 - vS.y), k = (e - y) / 0.17, t = fract(k), on = step(y, e); vec3 b = mix(vec3(0.43, 0.40, 0.50), vec3(0.58, 0.54, 0.64), t); b = mix(b, ink, ln(min(t, 1.0 - t) * 0.17, wide)); c = mix(c, vec4(b, 1.0), on); c = mix(c, vec4(ink, 1.0), ln(y - e, wide * 1.4));
+          }
+          if (vK > 3.5) { // somebody's sitting room, which is full of water
+            vec2 u = vU; float w = sin(u.x * 2.1 + uTime * 0.7) * 0.10 + sin(u.x * 4.7 - uTime * 0.5) * 0.04, y = u.y + w, ray = sin(u.x * 1.5 + u.y * 0.9 + sin(uTime * 0.21) * 1.4) + 0.6 * sin(u.x * 3.1 + u.y * 1.8 - uTime * 0.17), fr = fwidth(ray);
+            float lit = smoothstep(0.80 - fr, 0.80 + fr, ray); vec3 t = mix(vec3(0.10, 0.34, 0.42), vec3(0.22, 0.60, 0.62), smoothstep(-1.0, 1.0, y / vH.y)); c = vec4(t * mix(0.6, 1.0, uPower), 0.42); c.rgb += lit * 0.10; c.a += lit * 0.10;
+            float top = vH.y * 0.80 + w * 0.5, fy = fwidth(y); float air = smoothstep(top - fy, top + fy, u.y), line = ln(u.y - top, 0.022); c = mix(c, vec4(0.86, 0.96, 0.90, 0.10), air); c = mix(c, vec4(0.80, 0.97, 0.93, 0.90), line);
+            for (int i = 0; i < 3; i++) { float k = float(i), cw = 0.62 + k * 0.17, col = floor(u.x / cw + k * 0.37), h = fract(sin(col * 91.7 + k * 17.3) * 43758.5), v = 0.35 + 0.3 * h, py = mod(uTime * v + h * 9.0, vH.y * 3.4) - vH.y; vec2 b = vec2((fract(u.x / cw + k * 0.37) - 0.5) * cw + sin(uTime * 2.0 + h * 6.0) * 0.05, u.y - py); float r = 0.03 + 0.05 * h, dd = length(b), fd = fwidth(dd) + 0.002, on = step(0.35, h) * (1.0 - air); c = mix(c, vec4(0.88, 1.0, 0.97, 0.85), on * (1.0 - smoothstep(0.012, 0.012 + fd, abs(dd - r)))); }
+            c = mix(c, vec4(mix(vec3(0.13, 0.40, 0.46), vec3(0.30, 0.68, 0.68), smoothstep(-0.6, 0.6, y / vH.y)) * mix(0.55, 1.0, uPower), 0.98), away);
+            c.rgb = mix(c.rgb, vec3(1.0), gl * 0.16);
+          }
+          gl_FragColor = c;
+        }` })
+  }
+  /** fog a pane over, or work its shutter */
+  /** in somebody's rooms, on this floor? */
+  indoor(p: THREE.Vector3) { return (this.data.indoors as { p: number[][]; y0: number; y1: number }[] | undefined)?.some(r => { if (p.y < r.y0 || p.y > r.y1) return false; let c = false; for (let i = 0, j = r.p.length - 1; i < r.p.length; j = i++) { const [xi, zi] = r.p[i], [xj, zj] = r.p[j]; if (zi > p.z !== zj > p.z && p.x < ((xj - xi) * (p.z - zi)) / (zj - zi) + xi) c = !c } return c }) ?? false }
+  setPane(i: number, fog: number, open = this.paneGoal[i].y) { this.paneGoal[i].set(fog, open) }
+  private doors() {
+    for (const k of Object.keys(this.data.anchors)) if (k.startsWith('auto_')) {
+      const n = k.slice(5), y = this.yaw(k), w = this.data.anchors[k].w as number, leaves: [THREE.Object3D, THREE.Vector3, number][] = []
+      for (const [s, d] of [['L', -1], ['R', 1]] as const) { const o = this.nodes.get(n + s); if (!o) continue; const gl = this.nodes.get(n + s + '_glass'); if (gl) { gl.position.set(0, 0, 0); gl.rotation.set(0, 0, 0); o.add(gl) } leaves.push([o, o.position.clone(), d]) }
+      this.autos.set(n, { p: this.at(k), w, open: 0, want: 0, locked: !!this.data.anchors[k].lock, hold: 0, leaves }); void y
+    }
+    for (const [k, o] of this.nodes) if (/^room_\d+$/.test(k)) { const a = this.data.anchors['room' + k.slice(5)]; if (a) this.rooms.push({ p: new THREE.Vector3(...(a.p as [number, number, number])), o: [o], ink: o.children.filter(c => c.name === 'hull') }) }
+  }
+  /** never shut a door between somebody and whoever is watching them */
+  private between(d: THREE.Vector3, p: THREE.Vector3, e: THREE.Vector3) { const x = e.x - p.x, z = e.z - p.z, l = x * x + z * z, t = l > 1e-4 ? Math.min(1, Math.max(0, ((d.x - p.x) * x + (d.z - p.z) * z) / l)) : 0; return Math.hypot(p.x + x * t - d.x, p.z + z * t - d.z) < 1.3 && Math.abs(e.y - d.y - 1.4) < 2 }
   setWindow(i: number, on: boolean) { this.winGoal[i] = on ? 1 : 0 }
-  update(dt: number, _near: THREE.Vector3[] = []) {
+  update(dt: number, near: THREE.Vector3[] = [], eye?: THREE.Vector3) {
+    for (const a of this.autos.values()) {
+      a.hold = Math.max(0, a.hold - dt); const want = a.hold > 0 || (!a.locked && (near.some(p => Math.hypot(p.x - a.p.x, p.z - a.p.z) < 2.0 && Math.abs(p.y - a.p.y) < 1.4) || (a.open > 0.2 && eye && near[0] && this.between(a.p, near[0], eye)))) ? 1 : 0; if (want !== a.want) { a.want = want; this.onDoor(a.p) }
+      a.open = damp(a.open, a.want, 7, dt); for (const [o, h, s] of a.leaves) o.position.set(h.x + Math.cos(o.rotation.y) * s * a.open * a.w * 0.44, h.y, h.z - Math.sin(o.rotation.y) * s * a.open * a.w * 0.44)
+    }
+    if (eye) for (const r of this.rooms) { const d = r.p.distanceTo(eye); for (const o of r.o) { o.visible = d < this.reach.value + 5; for (const h of r.ink) h.visible = d < 17 } }
+    this.paneT -= dt; if (this.paneT < 0 && this.kinds.length) { this.paneT = rnd(2.5, 6); const i = Math.floor(rnd(this.kinds.length)), g = this.paneGoal[i], k = this.kinds[i]; if (k === 0) g.x = g.x > 0.5 ? 0 : rnd(1) < 0.12 ? 1 : 0; if (k === 1) g.y = choose([0.42, 0.42, 1, 0, 0.7]); if (k === 2) g.y = choose([1, 0.75, 0.55, 0.1]) }
+    for (let i = 0; i < this.kinds.length; i++) { const p = this.pane[i], g = this.paneGoal[i]; p.x = damp(p.x, g.x, 3, dt); p.y += Math.max(-dt * 0.5, Math.min(dt * 0.5, g.y - p.y)) }
     this.winT -= dt; if (this.winT < 0) { this.winT = rnd(3.5, 9); const i = Math.floor(rnd(this.data.windows)); this.winGoal[i] = this.winGoal[i] > 0.5 && this.winGoal.slice(0, this.data.windows).reduce((a, b) => a + b, 0) > this.data.windows * 0.72 ? 0 : 1 }
     for (let i = 0; i < this.win.length; i++) this.win[i] = damp(this.win[i], this.winGoal[i], 14, dt)
   }
@@ -66,8 +128,8 @@ export class Lane extends Town {
     b.computeBoundingSphere(); this.g.add(b)
   }
   private chase(dt: number) { const t = U.uTime.value, c = new THREE.Color(), b = this.bulbs; for (let k = 0; k < 2; k++) { this.vendT[k] = Math.max(0, this.vendT[k] - dt); for (let i = 0; i < 9; i++) { const on = this.vendT[k] > 0 ? Math.sin(t * 26 + i * Math.PI) > 0 : (i - Math.floor(t * 4.5) * (k ? -1 : 1) + 9000) % 3 === 0; on ? c.setRGB(1, k ? 0.62 : 0.93, k ? 0.82 : 0.55) : c.setRGB(0.36, 0.26, 0.40); b.setColorAt(k * 9 + i, c) } } b.instanceColor!.needsUpdate = true }
-  update(dt: number, near: THREE.Vector3[]) {
-    super.update(dt); this.chase(dt)
+  update(dt: number, near: THREE.Vector3[], eye?: THREE.Vector3) {
+    super.update(dt, near, eye); this.chase(dt)
     const t = U.uTime.value; const tilt = this.sign.children[0]; tilt.children[0].rotation.y = t * 0.45; tilt.children[1].rotation.z = Math.sin(t * 0.3) * 0.02; this.sign.position.y = this.at('sign').y + Math.sin(t * 0.8) * 0.03
     const dp = this.at('shopdoor'); this.door.want = near.some(p => Math.hypot(p.x - dp.x, p.z - dp.z) < 2.3 && p.y < 2) ? 1 : 0; this.door.open = damp(this.door.open, this.door.want, 6, dt); this.gate.open = damp(this.gate.open, this.gate.want, 1.6, dt)
     for (const [s, k] of [['L', -1], ['R', 1]] as const) { const d = this.nodes.get('shopdoor' + s)!; d.position.copy(d.userData.home).add(new THREE.Vector3(k * this.door.open * 0.93, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), d.rotation.y)); const g = this.nodes.get('gate' + s)!; g.position.copy(g.userData.home).add(new THREE.Vector3(k * this.gate.open * 2.9, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), g.rotation.y)) }

@@ -1,5 +1,5 @@
 """Hired help: porters with propellers, a sweeper, a gardener, and the things they carry. Run: python art/robots.py"""
-import os
+import os, sys
 from bus import *
 from homes import resident
 from shapely.geometry import Polygon

@@ -103,7 +103,7 @@ def bulb_plant(W, F, s=1., c='leafblue', tip='petal', n=3, seed=0, lit=False):
     r = random.Random(seed); o = []; pal = {'petal': ('petal', 'petal3'), 'coral': ('coral', 'mustard'), 'aqua': ('aqualt', 'bone'), 'mustard': ('mustard', 'coral')}.get(tip, (tip, 'bone'))
     for i in range(n):
         a = i/n*TAU+r.random()*1.2; h = (.98, .70, .52, .4)[i % 4]*r.uniform(.94, 1.08); e = V(math.cos(a)*(.10+.16*i), math.sin(a)*(.10+.16*i), h); R = (.27, .20, .16, .14)[i % 4]; o.append(stem(bez([(0, 0, 0), (e[0]*.1, e[1]*.1, h*.7), e], 6), .026, .018, 'fern')); o.append(gball(R*.36, pal[1], 8, 5).move(*e).set(line=0)); m = 18 if i == 0 else 11
-        for j in range(m): z = 1-2*(j+.5)/m; t = j*2.39996; d = V(math.cos(t)*math.sqrt(1-z*z), math.sin(t)*math.sqrt(1-z*z), z); o.append(tube([e+d*R*.3, e+d*R], .009, pal[0], 3, caps=(False, False), smooth=70, ink=180, hull=.45).set(line=0)); o.append(gball(R*.155, pal[j % 5 == 0], 6, 4, hull=.7).move(*(e+d*R)).set(line=0))
+        for j in range(m): z = 1-2*(j+.5)/m; t = j*2.39996; d = V(math.cos(t)*math.sqrt(1-z*z), math.sin(t)*math.sqrt(1-z*z), z); o.append(tube([e+d*R*.3, e+d*R], .009, pal[0], 3, caps=(False, False), smooth=70, ink=180, hull=.45).set(line=0)); o.append(gball(R*.155, pal[j % 5 == 0], 5, 3, hull=.7).move(*(e+d*R)).set(line=0))
     for i in range(3): a = i*TAU/3+r.random(); o += leaf(arc(.34, .40, a, 6, .5), [.03, .06, .075, .07, .045, .003], 'fernlt', 'fern')
     put(W, F, (o, []), s, .5, 1.1)
 def gramophone(W, F, s=1., c='coral', c2='bone', heart='mustard', seed=0, n=2):
@@ -194,7 +194,7 @@ def vines(W, F, L=2., seed=0, drop=1.0, trough=True, c='fern', c2='fernlt'):
     r = random.Random(seed); o = []
     if trough: W.add(F, bevel(box(L, .30, .26, 'bone'), .04).move(0, .08, -.14))
     lf = lambda p, k, cc: ball(k, cc, 6, 4, sq=(1, .5, 1.15), hull=.75).move(*p).set(line=0)
-    for i in range(int(L/.17)): x = -L/2+.1+i*.17; o.append(ball(r.uniform(.11, .16), (c, c2, c)[i % 3], 9, 6, sq=(1, .9, .8)).move(x, r.uniform(-.02, .12), .13+r.uniform(-.02, .06)).set(line=0))
+    for i in range(int(L/.21)): x = -L/2+.1+i*.21; o.append(ball(r.uniform(.11, .16), (c, c2, c)[i % 3], 9, 6, sq=(1, .9, .8)).move(x, r.uniform(-.02, .12), .13+r.uniform(-.02, .06)).set(line=0))
     for i in range(int(L/.30)):
         x = -L/2+.16+i*.30+r.uniform(-.05, .05); d = drop*r.uniform(.45, 1.0); n = max(2, int(d/.13)); y = -.13
         o.append(tube([(x, 0, .10), (x, y, .02), (x+.02, y-.02, -d)], .012, 'moss', 4, hull=.5, ink=180).set(line=0)); o += [lf((x+(.045 if j % 2 else -.045), y-.02, .02-j*.13), .085-.03*j/n, (c, c2)[(i+j) % 2]) for j in range(n)]
