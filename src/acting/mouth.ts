@@ -88,5 +88,5 @@ export const FACE_V = /* glsl */`
   uniform vec4 uMouldC[4]; uniform vec4 uMouldV[4];
   vec3 moulded(vec3 p, vec3 n) { vec3 o = p; for (int i = 0; i < 4; i++) { vec4 c = uMouldC[i], v = uMouldV[i]; if (c.w > 0.0) { float k = smoothstep(c.w, 0.0, distance(p, c.xyz)); o += k * (v.xyz + n * v.w); } } return o; }
 `
-export const moulds = () => ({ uMouldC: { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) }, uMouldV: { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) } })
+export const moulds = () => ({ uMouldC: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 0, 0)) }, uMouldV: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 0, 0)) } })
 export type Moulds = ReturnType<typeof moulds>
