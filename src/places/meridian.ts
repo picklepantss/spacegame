@@ -97,7 +97,7 @@ export class Meridian extends Place {
   /** the hour moves on */
   later() { LATE.value = 0.8 }
   /** lie down, face up, and that's the end of the day */
-  sleep(r: Resident) { const b = this.town.at('zibbed'); r.day.cancel(); if (r.seat) { r.seat.by = null; r.seat = null } r.rest(b.clone().add(V(0, 0.03, -0.16)), Math.PI); r.perf!.free = false; r.perf!.feel('sleepy', 1.4); r.perf!.look(null) }
+  sleep(r: Resident) { const b = this.town.at('zibbed'); r.day.cancel(); if (r.seat) { r.seat.by = null; r.seat = null } r.rest(b.clone().add(V(0, 0.03, -0.16)), Math.PI); r.perf!.free = false; r.perf!.feel('relaxed', 0.3); r.perf!.look(null) }
   bun() { const g = new THREE.Group(), o = this.item('toy'); o.scale.set(0.62, 0.42, 0.62); g.add(o); return g }
   /** where the lift is, for watching it from outside */ private eye = V()
   /** machine four has finished */ done4 = false

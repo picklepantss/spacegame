@@ -3,7 +3,7 @@
 import { readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { gzipSync } from 'node:zlib'
 const dir = new URL('../dist/assets/', import.meta.url); let a = 0, b = 0
-const later = /^(_|aurora|meridian|bernard|bix|duncan|lento|operator|quill)/ // previews, and a district that isn't open yet
+const later = /^(_|aurora|bernard|bix|duncan|lento|quill)/ // previews, and a district that isn't open yet
 for (const f of readdirSync(dir)) {
   if (later.test(f)) { rmSync(new URL(f, dir)); continue }
   if (!f.endsWith('.glb')) continue

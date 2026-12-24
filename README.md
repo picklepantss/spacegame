@@ -1,6 +1,6 @@
 # Cul-de-Space
 
-An evening on Perigee Lane: a small third-person cartoon adventure set on a residential space station.
+An evening on Perigee Lane, and a late one in Meridian Towers: a small third-person cartoon adventure set on a residential space station.
 Three.js, TypeScript and Vite. No engine, no downloaded models, no image textures of characters or places.
 
 ## Run it
@@ -28,6 +28,8 @@ npm run build      # static site in dist/, works from any folder
 - `src/gameplay/player.ts`, `camera.ts` are movement and camera feel. The speeds are named constants at the top of `player.ts`.
 - `src/characters/actor.ts` is the procedural animation rig; `cast.ts` is each neighbour's behaviour, and `family.ts` is Ham's family at number six.
 - `src/acting/` is faces, gestures, personalities and written scenes; `src/studio/` is the rehearsal room in the pause menu. [LIVING_WORLD.md](LIVING_WORLD.md) explains how they fit together and where the project is heading.
+- `src/places/` is one file per district: what's in it, what's awake, and what to draw from where you're standing. `src/gameplay/meridian.ts` is the towers' people, dialogue and story; `src/gameplay/travel.ts` is the Thoomp, the tube between districts.
+- `src/life/` is people with an evening of their own: errands, routes through a building, lifts, seats and small talk.
 - `src/world/` is the town, collision, traffic and outer space. `robots.ts` runs the delivery robots, the flying bathtub, the sweeper and the gardener; `crew.ts` is the kids on the school bus; `gear.ts` is the parcel tubes and moving gadgets.
 - `src/render/materials.ts` is the look: three-band toon shading, ink outlines, crease lines.
 - `src/ui/` is the title, dialogue box, prompts and menus.
@@ -60,6 +62,14 @@ Every home on Perigee Lane is planned from the rooms outwards: a floor plan firs
 - `art/rooms.py` is the furniture and appliances.
 - `art/ham.py` is number six, which you can walk into: hall, living room, kitchen, stairs, two bedrooms, bathroom, and a hatch from Ham's room to the roof.
 - `art/street.py` is the other seven. Their rooms are furnished and you can see in, but their front doors stay shut for now.
+
+## Meridian Towers
+
+A tube ride from Perigee Lane: a lobby with a café, a glass lift, the eighth floor of Forenoon House, one family's flat, and the glass bridge to the laundrette in Afternoon House.
+
+- `art/meridian.py` is the building, `art/mtower.py` its language, `art/merart.py` and `art/merfit.py` its corridors, furniture and machines. `python art/meridian.py --fast` for quick lighting; without it for the final version (about two and a half minutes).
+- `art/towers.py` is the nine residents; `art/towerbits.py` is what they carry.
+- Only the part you can see is drawn: the building is split into zones, and `view()` in `src/places/meridian.ts` says which ones each spot needs.
 
 `art/aurora.py` and `art/garden.py` are the start of the next district and aren't in the game yet.
 

@@ -1138,6 +1138,24 @@ Everything is in `src/acting/`. It works for any two-legged character; Ham, Plun
 
 **Adding to it.** A feeling is one line in `expressions.ts`; a character's own version of it goes in `profiles.ts` under `own`. A gesture is one entry in `clips.ts`. A line of dialogue takes any feeling by name, and an optional function that runs as the line starts. A new personality is one entry in `PROFILES` and a call to `npc.personality()`.
 
+## People with an evening of their own (Meridian Towers)
+
+The towers are the first place where nobody stands on a mark waiting for the player. Everything reusable is in `src/life/`; nothing in there knows about any particular person.
+
+| File | What it does |
+| --- | --- |
+| `src/life/resident.ts` | `Resident`: decides what to do next, walks there, waits for the lift, sits, carries things, chats, goes home and comes out again. They look for a way round somebody in the way, say sorry, and in the end shuffle past |
+| `src/life/nav.ts` | `Nav`: a walk map for a building with several storeys, made from the same walls the player bumps into. Routes keep off the furniture and step round people |
+| `src/world/lift.ts` | `Lift`: calls, floors, doors, places to stand, and riders. The player and the residents use the same one |
+| `src/gameplay/meridian.ts` | Who does what: each person's errands, what any two of them say to each other, and Zib's evening |
+| `src/gameplay/travel.ts` | Going from one place to another by tube |
+
+**An errand** is `{ id, want, rest, run }`: how much they'd like to do it right now, how long before it crosses their mind again, and a scene that does it. `want` can look at anything, so Wren only goes to the letterboxes when a parcel might be there, and nobody starts a chat when there is nobody to chat to. After an errand they choose again. Out of sight the errands carry on, but nobody spends time on their eyebrows.
+
+**Company.** `follow` keeps somebody beside you, not in front of the camera, and takes the lift or the laundry chute to catch up. `go(..., { with })` waits for whoever is being led, and beckons.
+
+**Adding somebody.** A model from `art/towers.py`, a card in `cast.ts`, a personality in `profiles.ts`, and a list of errands.
+
 ## Phase by phase
 
 | Phase | State |
@@ -1145,15 +1163,16 @@ Everything is in `src/acting/`. It works for any two-legged character; Ham, Plun
 | 1. Facial and physical acting (Ham, Plunk, Iris) | Working in the game and in the rehearsal room |
 | 2. The overloaded pizza robot | Not started |
 | 3. "I'm coming!" | Not started |
-| 4. Autonomous social life | Not started |
+| 4. Autonomous social life | Part of it works in Meridian Towers: nine residents with errands, small talk and no fixed posts. Plunk, Iris, Pip, Sprout and Nino, and plans made between friends, are still to come |
 | 5. Environmental event system | Not started |
 | 6. Optional language intelligence | Not started; nothing in the game needs a language model |
 
 ## Limits known today
 
-- Residents follow fixed paths or stand at posts. They have no needs, plans or memories yet, apart from a few story flags.
+- On Perigee Lane, neighbours still follow fixed paths or stand at posts. In Meridian Towers they choose errands, but have no moods, plans or memories of each other yet.
 - Nothing persists between visits except the settings.
-- Only Ham, Plunk and Iris have their own body language. The others have the full set of faces but keep their older, simpler movement.
+- Ham, Plunk, Iris and the nine residents of Meridian Towers have their own body language. Everybody else has the full set of faces but keeps the older, simpler movement.
 - Scenes are written for a place and a cast. Nothing chooses or combines them yet; that is phases 4 and 5.
 - When both arms go right up, Plunk's armpits show stretched ink lines, and Ham's hands can brush his eyes in the widest waves.
+- In Meridian Towers it is always about eleven at night. Only flat 802 can be walked into; the other doors answer the bell, and residents come and go through 801 and 803.
 - Speed has only been measured in a software renderer. It has never been timed on a real phone or graphics card, and nobody has listened to the new sounds on real speakers.

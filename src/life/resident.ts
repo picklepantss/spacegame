@@ -162,7 +162,7 @@ export class Resident extends Npc<Biped> {
   live(c: Ctx) {
     const a = this.a, dt = c.dt; this.ctx = c; this.clock += dt; a.reach = {}; a.posture.lean = a.posture.chest = a.posture.neck = a.posture.side = 0; a.headYaw = Math.sin(c.t * 0.37 + this.card.voice) * 0.22; a.headPitch = 0; a.gaze.yaw = a.gaze.pitch = 0; this.moved = false
     if (this.away) { if (!this.hold) this.day.update(dt); return }
-    if (this.bed) { a.speed = 0; a.headYaw = 0.25; a.mood.open = 0; a.mood.mouth = 'smile'; this.pos.copy(this.bed.p); this.yaw = this.bed.yaw; return }
+    if (this.bed) { a.speed = 0; a.headYaw = 0.25; a.face.over = { open: 0, low: 0, blink: 0 }; a.mood.mouth = 'smile'; this.pos.copy(this.bed.p); this.yaw = this.bed.yaw; return }
     if (!this.talking && !this.hold) this.day.update(dt); if (!this.moved) { this.speed = damp(this.speed, 0, 11, dt); a.turn = damp(a.turn, 0, 9, dt) }
     if (this.talking && !this.seat && this.facePlayer && !this.moved) this.turnTo(Math.atan2(c.player.x - this.pos.x, c.player.z - this.pos.z), dt, 6); else if (this.faceTo !== null && !this.seat) this.turnTo(this.faceTo, dt, 6); a.speed = this.speed > 0.06 ? this.speed : 0
     if (this.seat) { const s = this.seat; this.sitK = clamp(this.sitK + (this.up ? -dt : dt) / 0.55, 0, 1); const k = smooth(0, 1, this.sitK); a.sit = k; this.pos.set(s.front.x + (s.p.x - s.front.x) * k, s.p.y, s.front.z + (s.p.z - s.front.z) * k); this.turnTo(s.yaw, dt, 8); if (this.up && this.sitK <= 0) { a.sit = 0; if (s.by === this) s.by = null; this.seat = null } }

@@ -55,9 +55,11 @@ export class Game {
   /** make a district the one we are in */
   enter(to: Place) {
     this.dir.cancel(); this.fx.clear(); for (const n of to.npcs) if (n.perf) this.acts(n.perf)
-    if (this.place) { this.place.g.removeFromParent(); this.ui.clearBarks() } this.place = to; this.scene.add(to.g); to.town.activate(); this.player.col = this.rig.col = to.town.col; this.near = null; for (const l of this.loose) l.o.removeFromParent(); this.loose = []; if (!to.told) { to.told = true; to.story() }
+    if (this.place) { this.place.g.removeFromParent(); this.ui.clearBarks(); if (this.place !== to) this.unload(this.place) } this.place = to; this.scene.add(to.g); to.town.activate(); this.player.col = this.rig.col = to.town.col; this.near = null; for (const l of this.loose) l.o.removeFromParent(); this.loose = []; if (!to.told) { to.told = true; to.story() }
   }
   /** go somewhere else, by tube or (quick) by magic */
+  /** a place nobody's in needn't stay on the graphics card; it goes back up by itself on the way in */
+  private unload(p: Place) { p.g.traverse(o => { const m = o as THREE.Mesh; m.geometry?.dispose() }) }
   async travel(id: PlaceId, quick = false) { if (!quick) return thoomp(this, id); const to = await reach(this, id); this.place.leave(); this.enter(to); to.arrive(); const s = to.start(); this.player.place(s.p, s.yaw); this.rig.snap(s.p, s.yaw + Math.PI) }
   private begin() {
     this.sound.start(); this.sound.pop(); this.mode = 'play'; this.ui.mode('play'); this.rig.shift = 0; this.input.clear(); this.input.lock(); this.player.a.hop(); const y0 = this.player.yaw, t0 = this.time; const turn = () => { const k = smooth(0, 0.7, this.time - t0); if (this.player.vel.length() < 0.4) this.player.yaw = y0 + (Math.PI - y0) * k; if (k < 1) requestAnimationFrame(turn) }; turn()
