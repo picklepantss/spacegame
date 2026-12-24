@@ -14,3 +14,4 @@
 @media (orientation: portrait) { .st-panel { top: auto; left: 0; width: auto; height: 46%; border-left: 0; border-top: 5px solid var(--ink); padding: 12px calc(14px + var(--sar)) calc(10px + var(--sab)) calc(14px + var(--sal)); gap: 8px } .st-bar .st-b { flex: 1 1 14%; font-size: 14px; padding-inline: 2px } .st-bar { padding-top: 8px } .st-read { font-size: 11px } }
 @media (max-height: 460px) { .st-panel { gap: 6px; padding-top: calc(8px + var(--sat)) } .st-bar { padding-top: 7px } .st-bar .st-b { flex: 1 1 14%; font-size: 13px; padding-inline: 2px } .st-who { padding: 5px 4px 2px } .studio button { min-height: 36px } }
 .studio.bare .st-panel { display: none }
+.rehearsing :is(.stars, .pausebtn, .stick, .zone, .tb, .bark, .prompt, .place) { display: none !important }
