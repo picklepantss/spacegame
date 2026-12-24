@@ -81,7 +81,7 @@ export class Meridian extends Place {
     // --- the lift, and anybody on its threshold
     const inside = !P.sliding && L.inside(P.pos); if (inside !== this.inLift) { this.inLift = inside; if (inside) L.riders.add(me); else L.leave(me) }
     const sill = (p: THREE.Vector3) => { const dx = p.x - L.c.x, dz = p.z - L.c.z, a = dx * L.f.x + dz * L.f.z, b = Math.abs(dx * L.f.z - dz * L.f.x); return Math.abs(p.y - L.y) < 0.8 && a > 0.95 && a < 2.5 && b < 0.85 }; P.box = inside && L.state === 'moving' ? { x: L.c.x, z: L.c.z, r: 1.12, y: L.y } : null; L.update(dt, sill(P.pos) || this.house.folk.some(r => !r.away && r.riding && sill(r.pos)))
-    if (P.box) P.box.y = L.y; const out = inside && L.state === 'moving' && !G.rig.scope; if (out !== !!G.rig.orbit) { if (out) G.rig.attach(this.eye, Math.atan2(L.f.x, L.f.z) - Math.PI * 0.40, 4.7); else { G.rig.orbit = null; const y = Math.atan2(L.f.x, L.f.z); P.yaw = y; G.rig.snap(P.pos, y + Math.PI + 0.42) } } this.eye.set(L.c.x, L.y, L.c.z)
+    if (P.box) P.box.y = L.y; const out = inside && L.state === 'moving' && !G.rig.scope; const low = L.y < (this.low ? 7.2 : 6.6); this.eye.set(L.c.x, L.y, L.c.z); if (out !== !!G.rig.orbit || (out && low !== this.low)) { this.low = low; if (out && low) G.rig.watch(this.eye, V(-7.5, 1.3, -10.0)); else if (out) G.rig.attach(this.eye, Math.atan2(L.f.x, L.f.z) - Math.PI * 0.40, 4.7); else { G.rig.orbit = null; const y = Math.atan2(L.f.x, L.f.z); P.yaw = y; G.rig.snap(P.pos, y + Math.PI + 0.42) } }
     const l = L.going ? (L.going > 0 ? '\u25B2' : '\u25BC') : '', s = l + L.label(); if (s !== this.said) { this.said = s; const g = this.sign.getContext('2d')!; g.fillStyle = '#17262b'; g.fillRect(0, 0, 128, 56); g.fillStyle = '#ffb648'; g.textBaseline = 'middle'; g.textAlign = 'center'; g.font = '700 40px "Lilita One", "Arial Black", sans-serif'; g.fillText(L.label(), 72, 30); if (l) { g.beginPath(); const u = L.going > 0 ? 1 : -1; g.moveTo(26, 28 - 12 * u); g.lineTo(38, 28 + 9 * u); g.lineTo(14, 28 + 9 * u); g.fill() } this.signT.needsUpdate = true }
     // --- doors. Zib and Obb's is always open, once you've been asked in. The others are other people's
     for (const s of T.col.solids) if (s.t === 'gate802') s.off = T.autos.get('front802')!.open > 0.55; T.autos.get('front802')!.locked = this.q.step < 2 && P.pos.z < 1.1
@@ -99,7 +99,7 @@ export class Meridian extends Place {
   /** lie down, face up, and that's the end of the day */
   sleep(r: Resident) { const b = this.town.at('zibbed'); r.day.cancel(); if (r.seat) { r.seat.by = null; r.seat = null } r.rest(b.clone().add(V(0, 0.03, -0.16)), Math.PI); r.perf!.free = false; r.perf!.feel('relaxed', 0.3); r.perf!.look(null) }
   bun() { const g = new THREE.Group(), o = this.item('toy'); o.scale.set(0.62, 0.42, 0.62); g.add(o); return g }
-  /** where the lift is, for watching it from outside */ private eye = V()
+  /** where the lift is, for watching it from outside */ private low = true; private eye = V()
   /** machine four has finished */ done4 = false
   private you = { pos: V(), hoist: (dy: number) => { this.game.player.hoist(dy); this.game.rig.hoist(dy) } }
 }

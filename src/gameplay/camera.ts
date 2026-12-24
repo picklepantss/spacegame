@@ -11,8 +11,10 @@ export class Rig {
   focus: { p: THREE.Vector3; w: number; yaw?: number; dist?: number; pitch?: number; h?: number } | null = null; private fw = 0; private fp = new THREE.Vector3()
   scope: { yaw: number; pitch: number } | null = null; private scopeW = 0
   /** seen from outside something that's carrying him: stay this far off it, on this side */
-  orbit: { p: THREE.Vector3; yaw: number; r: number; h: number; sway: number } | null = null; private oy = 0; private op = 0
+  orbit: { p: THREE.Vector3; yaw: number; r: number; h: number; sway: number; /** or stand here and just watch */ from?: THREE.Vector3 } | null = null; private oy = 0; private op = 0
   /** cut to it */
+  /** stay put, and turn to follow something */
+  watch(p: THREE.Vector3, from: THREE.Vector3, h = 1.1) { this.orbit = { p, yaw: Math.atan2(from.x - p.x, from.z - p.z), r: Math.hypot(from.x - p.x, from.z - p.z), h, sway: 0.3, from }; this.oy = this.op = 0 }
   attach(p: THREE.Vector3, yaw: number, r: number, h = 1.2, sway = 0.6) { this.orbit = { p, yaw, r, h, sway }; this.oy = this.op = 0 }
   col!: Collide
   /** in a small room: come closer, see wider, and find somewhere to stand */
@@ -25,6 +27,7 @@ export class Rig {
   update(dt: number, target: THREE.Vector3, look: { x: number; y: number }, heading: number, speed: number, eyeH = 1.30) {
     if (this.orbit) { // a cut, then a slow drift, with a little say in it
       const o = this.orbit; this.oy = clamp(this.oy - look.x * 0.6, -o.sway, o.sway); this.op = clamp(this.op + look.y * 0.6, -0.35, 0.5); const y = o.yaw + this.oy, t = 0.17 + this.op, r = o.r * (this.portrait ? 1.22 : 1); this.yaw = wrap(y); this.pitch = rad(5); this.px.copy(target); this.free = 1; this.pull = r
+      if (o.from) { const f = o.from, d = Math.hypot(f.x - o.p.x, f.z - o.p.z); this.cam.position.copy(f); this.cam.rotation.set(Math.atan2(o.p.y + o.h - f.y, d) - this.op * 0.5, y, 0, 'YXZ'); this.cam.fov = this.fov + (this.portrait ? 12 : 8); this.cam.updateProjectionMatrix(); this.cam.updateMatrixWorld(); return }
       this.cam.position.set(o.p.x + Math.sin(y) * Math.cos(t) * r, o.p.y + o.h + Math.sin(t) * r, o.p.z + Math.cos(y) * Math.cos(t) * r); this.cam.rotation.set(-t, y, 0, 'YXZ'); this.cam.fov = this.fov + 4; this.cam.updateProjectionMatrix(); this.cam.updateMatrixWorld(); return
     }
     if (this.scope) { const s = this.scope; s.yaw -= look.x * 0.16; s.pitch = clamp(s.pitch - look.y * 0.16, rad(-14), rad(62)) }
