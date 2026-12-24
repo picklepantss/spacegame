@@ -50,6 +50,13 @@ PAL = dict(
     shell='#c6b6cc', shell2='#d8b9a6', shell3='#b9b3d2', shelldk='#9a8bab', shellin='#e6c79c', lily='#5d9a62', lilylt='#8cba70', lilydk='#457a52', pond='#3b4f7a', water='#2c5a7c',
     glassdoor='#8fb4bb', mwall='#918a95', mwalllt='#a8a0aa', mwalldk='#736c79', mrib='#4d4857', mriblt='#676173', mribdk='#38343f', mfloor='#847d8d', mfloor2='#978f9c', mfloordk='#716a7a', mteal='#366672', mtealdk='#274a54', carpet='#2f5863', carpetdk='#254750', carpetlt='#44707a', mceil='#77707e', aptwall='#a29598', aptwalldk='#85787c', aptceil='#8e7565', aptfloor='#8d8286', aptfloor2='#9a8478', rust='#c8603f', rustdk='#a14a33', rugcor='#d3705a', rugsun='#e8a55e', cream3='#efdcae', lattice='#666a88', latticedk='#4e5068', brass='#d9a441', cityg='#4a5a4a', cityp='#6d6684', citytr='#4f7352', citytr2='#5f8a5c', citytrdk='#3d5b47', tow1='#a19a9e', tow1lt='#b5adb0', tow1dk='#7d767b', tow2='#a59a98', tow2lt='#b9aeaa', tow2dk='#807573', tow3='#8f90a4', tow3lt='#a3a5b6', tow3dk='#6d6e86', soap='#bfe3e0', towel='#f1d6c8', milk='#f2ead9',
     rail='#e7dcc8', raildk='#b9a99a', sun='#f6bd23', sundk='#d2901a', cloudlt='#e4e2f2', cloudc='#b9b8d8', clouddk='#8f90bb', quill='#7f9be0', quilldk='#5f78c0', cardi='#d9a23a', lento='#d99a72', lentodk='#b97a58', bix='#9a78d0', bixdk='#7a5ab0', bern='#6a8f86', bernlt='#8db3a0', berndk='#4f7270',
+    # Meridian residents
+    zib='#d3d64a', zibdk='#aeb338', bobble='#f08a4a', pyjama='#b7a2dc', pyjamadk='#8d78bd', slipper='#e07a68',
+    frill='#c07fd0', frilldk='#9558ab', frilltip='#f0a0c4', frill2='#a985dc', frill2dk='#7a5cb4', frill3='#d98ac0', frill3dk='#b0609a', maroon='#8c3b4c', maroondk='#6d2c3c', khaki='#c2a476', khakidk='#a0855c',
+    fern2='#4fa596', fern2dk='#357d74', frond='#2f7a6a', frondlt='#8cd0a4', cargo='#6d7a48', cargodk='#566138', fern3='#7f8fd8', fern3dk='#5c6ab4', frond3='#c9a0e0', plumcoat='#6b4470', plumcoatdk='#533358',
+    obb='#5f93b8', obbdk='#457595', obbbelly='#8fbcd2', navyshirt='#38406e', navyshirtdk='#2b3158',
+    colonel='#a9cbb0', coloneldk='#7fa58c', whisker='#b9583a', towelc='#efe4d4', towelstripe='#3f5f9a', ribbon1='#4b6aa8', ribbon2='#c23b3c',
+    fig='#efb63c', figdk='#c9902a', barista='#4f827d', baristadk='#396460',
 )
 NAMES = list(PAL)
 IDX = {n: i for i, n in enumerate(NAMES)}
