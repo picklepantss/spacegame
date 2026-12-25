@@ -139,6 +139,9 @@ export class Party {
   laugh(g: Guest, k = 1) { g.perf.feel('delighted', k, rnd(1.8, 3)); g.perf.do(Math.random() < 0.55 ? 'laugh' : 'stifle', { size: 0.8 + k * 0.3 }); this.ears.hum(g, 0.9) }
   /** towards somebody's ear. + is their own left */
   side(g: Guest, o: Guest) { const y = g.e.root.rotation.y; return (o.face.x - g.face.x) * Math.cos(y) - (o.face.z - g.face.z) * Math.sin(y) > 0 ? 1 : -1 }
+  /** whatever they were in the middle of, it can wait this long */
+  still(secs: number) { this.dir.cancel('on'); for (const g of this.all) { g.perf.hush(); g.lean = 0; g.cheers = 0; g.e.talking = 0 } void this.dir.run('on', this.rest(secs)) }
+  private *rest(secs: number): Script { yield secs; yield* this.go() }
   private *go(): Script { yield rnd(0.2, 3); for (;;) { if (this.up.length) yield BITS[this.pick()](this); else yield 1; for (const g of this.all) { g.perf.hush(); g.lean = 0; g.cheers = 0 } yield rnd(...(this.o.gap ?? [1.2, 4])) } }
   private pick(): Bit {
     const n = this.up.length, kids = this.up.some(g => g.kid), can = (b: Bit) => (b === 'talk' ? !!this.talk && this.ears.near > 0.3 : b === 'quiet' ? true : b === 'outside' ? !!this.o.view : b === 'show' || b === 'giggle' ? kids && n > 1 : b === 'whisper' ? n > 2 : b === 'tell' || b === 'row' || b === 'toast' ? n > 1 : true)

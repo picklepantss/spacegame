@@ -7,12 +7,13 @@ import { Upstairs } from '../world/upstairs'
 import type { Ctx } from '../characters/npc'
 import { Dinner } from './dinner'
 import { Evening, type Hour } from './evening'
+import { Goings } from './goings'
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
 
 export class Saturnino {
-  up: Upstairs; eve: Evening; dinner: Dinner; hour: Hour = 'full'; private coming = false
-  constructor(private G: Game, private L: Perigee) { this.up = new Upstairs(L.town); this.eve = new Evening(G, L, this.up); this.dinner = new Dinner(G, this) }
+  up: Upstairs; eve: Evening; dinner: Dinner; goings: Goings; hour: Hour = 'full'; private coming = false
+  constructor(private G: Game, private L: Perigee) { this.up = new Upstairs(L.town); this.eve = new Evening(G, L, this.up); this.dinner = new Dinner(G, this); this.goings = new Goings(G, this) }
   get T() { return this.L.town } get you() { return this.G.player } /** is he up there? */ get in() { return this.up.in }
   async load() { await this.up.load(); this.up.onTurn = d => { const P = this.you; if (this.up.in && this.up.moves(P.pos)) { P.turn(this.up.c, d); this.G.rig.turn(this.up.c, d) } }; await this.eve.load(); this.eve.set('full') }
 
@@ -23,7 +24,7 @@ export class Saturnino {
       if (!this.eve.ready) { await G.ui.say({ id: 'lift', name: 'The lift', colour: '#d6493c', voice: 190 }, 'It\u2019s thinking about it. Give it a moment.', { choices: ['Give it a moment'] }); return }
       const k = await G.ui.say({ id: 'lift', name: 'The lift', colour: '#d6493c', voice: 190 }, 'Going up. When would you like to get there?', { choices: ['At seven, with everybody', 'Late, when it\u2019s quiet', 'Not hungry'] }); G.ui.endTalk(); if (k < 2) await this.ride(true, k ? 'late' : 'full') } })
     G.spot({ id: 'sattop', kind: 'use', verb: 'Down to the street', r: 1.5, at: () => this.up.at('sattop').add(V(0, 1.5, 0.35)), on: () => this.up.in, act: () => this.ride(false) })
-    this.dinner.story()
+    this.dinner.story(); this.goings.story()
   }
   /** somebody else decides where he walks */
   private async walk(to: THREE.Vector3[], v = 1.9) {
@@ -48,7 +49,7 @@ export class Saturnino {
     } finally { P.held = false; P.stride = 0; rig.orbit = null; const y = P.yaw; P.place(P.pos.clone(), y); this.coming = false }
   }
   /** what time it is, up there */
-  set(hour: Hour) { this.hour = hour; const U = this.up; U.spin(0.14 - U.a); this.eve.set(hour); this.dinner.reset(); this.dinner.label() }
+  set(hour: Hour) { this.hour = hour; const U = this.up; U.spin(0.14 - U.a); this.eve.set(hour); this.dinner.reset(); this.dinner.label(); this.goings.reset() }
 
-  update(dt: number, x: Ctx) { const G = this.G, far = G.input.touch || G.settings.quality === 'Low' ? 0 : Math.min(this.T.reach.value, 36); this.up.update(dt, G.rig.cam.position, far); this.L.robots.g.visible = !(this.up.in && G.input.touch); this.eve.update(dt, x); this.dinner.update(dt) }
+  update(dt: number, x: Ctx) { const G = this.G, far = G.input.touch || G.settings.quality === 'Low' ? 0 : Math.min(this.T.reach.value, 36); this.up.update(dt, G.rig.cam.position, far); this.L.robots.g.visible = !(this.up.in && G.input.touch); this.eve.update(dt, x); this.dinner.update(dt); this.goings.update(dt) }
 }

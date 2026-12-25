@@ -20,6 +20,7 @@ export class Things {
   private lot(what: string) {
     let l = this.lots.get(what); if (l) return l; const m = this.all?.get(what) as THREE.Mesh | undefined; if (!m) return null; const h = m.children.find(c => c.name === 'hull') as THREE.Mesh | undefined
     const mk = (s: THREE.Mesh) => { const q = new THREE.InstancedMesh(s.geometry, s.material, ROOM); q.frustumCulled = false; q.count = 0; q.instanceMatrix.setUsage(THREE.DynamicDrawUsage); q.name = s.name; this.g.add(q); return q }
+    if (what === 'flames' && !m.userData.lit) { m.userData.lit = true; const f = m.geometry.getAttribute('_fx') as THREE.BufferAttribute, g = new THREE.BufferAttribute(new Float32Array(f.count * 4), 4); for (let i = 0; i < f.count; i++) g.setXYZW(i, f.getX(i), f.getY(i), f.getZ(i) > 0.5 ? 2 : 0, f.getW(i)); m.geometry.setAttribute('_fx', g) /* nobody turns a candle down */ }
     l = { body: mk(m), ink: h ? mk(h) : null, n: 0 }; l.body.layers.enable(CAST); if (l.ink) { l.ink.instanceMatrix = l.body.instanceMatrix; l.ink.renderOrder = 1 } this.lots.set(what, l); return l
   }
   /** one of these to keep, not to share */

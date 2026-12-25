@@ -72,9 +72,10 @@ export class Evening {
   talk(who: object, at: () => THREE.Vector3, s: string, secs: number, hz: number, wave?: OscillatorType) { const G = this.G; G.ui.bark(who, at, s, secs, this.dining); if (G.mode !== 'title') G.sound.blip(hz, wave, at()) }
   /** how well he can hear that from there */
   near(p: THREE.Vector3, r = 8) { return this.U.in && this.open ? clamp(1.3 - this.you.pos.distanceTo(p) / r, 0, 1) : 0 }
+  /** something's on that nobody would dream of talking over, for this many seconds */ hushed = 0
   /** somebody who works here says something. Returns how long it takes, or 0 if there was no point */
   say(g: Guest, s: string, e: Emotion = 'neutral', act?: Gesture, r = 8) {
-    const secs = 0.45 + s.length * 0.052, k = this.heard && !this.heard.has(g) ? 0 : this.near(g.face, r); if (k <= 0.02 || (k < 0.75 && this.G.ui.voices > 2)) return 0; g.perf.say(s, e, 1); if (act) g.perf.brief(act, { pri: 3 }); g.e.talking = secs; g.perf.after(secs, () => g.perf.hush()); this.bubble(g, s, secs + 1.0); return secs
+    const secs = 0.45 + s.length * 0.052, k = this.hushed > 0 || (this.heard && !this.heard.has(g)) ? 0 : this.near(g.face, r); if (k <= 0.02 || (k < 0.75 && this.G.ui.voices > 2)) return 0; g.perf.say(s, e, 1); if (act) g.perf.brief(act, { pri: 3 }); g.e.talking = secs; g.perf.after(secs, () => g.perf.hush()); this.bubble(g, s, secs + 1.0); return secs
   }
 
   /** whoever's in at this hour, wherever they'd got to */
@@ -89,7 +90,7 @@ export class Evening {
     S.hands = []; if (hour === 'full') { S.pace = 1; for (const [id, x, z, y] of [['lumley', -1.7, 1.0, 2.6], ['dibs', -0.3, 1.45, 3.1], ['mabel', 1.1, 1.4, 3.4]] as const) S.hands.push(on(id, x, z, y)) } else { S.pace = 2; H.lumley.off = H.mabel.off = true; on('dibs', -2.0, 5.55, 0.3, 'off') }
     on('ledger', -3.28, 3.42, 1.01, 'off'); on('basil', KITCHEN[0] - 0.4, KITCHEN[1] - 2.25, Math.PI, 'off'); H.basil.idle = polishes(); H.ledger.idle = writes(); H.lumley.idle = droops(); H.dibs.idle = bobs(); H.mabel.idle = folds()
     const n = this.nino; n.away = hour === 'late'; n.put(this.U.c.x + 0.17, this.U.y + 0.10, this.U.c.z - 0.36, 0); n.home = 0; n.a.root.visible = !n.away; this.disc.visible = !n.away; const v = this.verbatim; v.away = false; v.at(this.mid(-4.6, 0.9), 0.6); v.tray = 'drinks'; v.mood = 'plain'; U.riders.add(v.root)
-    this.busy = 6; this.began = 0; for (const g of [...this.by.values()]) if (g.e.shown) g.e.tick(0.05); U.light(hour === 'full' ? {} : EVENING)
+    this.busy = 6; this.began = 0; for (const g of [...this.by.values()]) if (g.e.shown) g.e.tick(0.05); this.lamps(1)
   } seven!: Sit; began = 0
   /** a table, and everybody at it */
   private table(id: string, b: Booth) {
@@ -117,7 +118,7 @@ export class Evening {
     }
   } shelf: THREE.Vector3[] | null = null
   /** Nino, to the room */
-  shout(s: string, e: Emotion = 'neutral', act?: Gesture) { const n = this.nino, G = this.G; if (n.away || this.dining || this.near(n.pos, 10) <= 0 || G.ui.voices > 2) return; n.perf?.say(s, e, 1.1); if (act) n.perf?.brief(act, { pri: 3 }); G.bark(n, s, 0.9 + s.length * 0.05); n.perf?.after(0.8 + s.length * 0.05, () => { n.perf?.hush(); n.perf?.settle() }) }
+  shout(s: string, e: Emotion = 'neutral', act?: Gesture) { const n = this.nino, G = this.G; if (n.away || this.dining || this.hushed > 0 || this.near(n.pos, 10) <= 0 || G.ui.voices > 2) return; n.perf?.say(s, e, 1.1); if (act) n.perf?.brief(act, { pri: 3 }); G.bark(n, s, 0.9 + s.length * 0.05); n.perf?.after(0.8 + s.length * 0.05, () => { n.perf?.hush(); n.perf?.settle() }) }
 
   /** out by the organ or out by the crayons, then keep to the edge of the carpet, then in */
   way = (from: THREE.Vector3, to: () => THREE.Vector3) => {
@@ -130,7 +131,7 @@ export class Evening {
 
   // ---------------------------------------------------------------- and so on until closing
   update(dt: number, x: Ctx) {
-    if (!this.ready || !this.hour) return; const U = this.U, on = U.shown, G = this.G, me = this.you, inn = U.in; this.quiet -= dt; this.busy -= dt; this.began += dt
+    if (!this.ready || !this.hour) return; const U = this.U, on = U.shown, G = this.G, me = this.you, inn = U.in; this.quiet -= dt; this.busy -= dt; this.hushed -= dt; this.began += dt; this.candles()
     // from the street you can only make out the ones by the window
     if (inn !== this.wasIn) { this.wasIn = inn; for (const h of Object.values(this.hands)) if (!h.off) h.g.e.shown = inn; for (const s of this.sits) if (!s.ring) for (const g of s.who) g.e.shown = inn; this.nino.a.root.visible = inn && !this.nino.away; this.disc.visible = inn && !this.nino.away; this.top.on = this.hatch.on = this.loose.on = inn; for (const g of this.seven.who) g.e.shown = inn; /* who are also, at this moment, down there */ this.seven.party.on = inn; for (const s of this.solids) s.off = !inn } if (on !== this.wasOn) { this.wasOn = on; for (const s of this.sits) if (s.ring && s !== this.seven) { for (const g of s.who) g.e.shown = on; s.party.on = on } } if (!on) return
     for (const s of this.sits) { if (s.ring) U.out(s.mid, s.at); s.d = inn ? s.at.distanceTo(me.pos) : 99 }
@@ -139,11 +140,18 @@ export class Evening {
     this.top.update(dt); this.hatch.update(dt); this.loose.update(dt); const Vb = this.verbatim, feet = this.who; feet.length = 0; feet.push({ p: me.pos }); if (!Vb.away) feet.push({ p: Vb.p }); this.service.update(dt, feet); for (const h of Object.values(this.hands)) { if (h.off) continue; if (!this.service.hands.includes(h)) { h.mind(feet, dt); h.update(dt) } if (!h.lifted) { const p = h.p, f = this.floor(p); p.y = damp(p.y, f, 14, dt) } }
     if (!Vb.away) { if (!Vb.lifted) Vb.p.y = damp(Vb.p.y, this.floor(Vb.p), 14, dt); Vb.update(dt) } if (!this.nino.away) { this.nino.update(x) } this.bodiesInTheWay(); if ((this.hum -= dt) < 0) { this.hum = rnd(0.12, 0.5) * (this.hour === 'full' ? 1 : 5); this.clatter() }
   } private wasIn: boolean | null = null; private wasOn: boolean | null = null
+  /** and anything else there's a light on */ glows: (() => THREE.Vector3)[] = []
+  /** what's burning, and whose chins it's lighting */
+  private candles() { const U = this.U, dark = this.hour === 'late' ? 0.75 : 1 - this.lit, L: THREE.Vector3[] = []; if (U.in && dark > 0.02) for (const d of this.top.all) if (d.what === 'candle' || d.what === 'flames') L.push(U.out(d.p).add(V(0, d.what === 'flames' ? 0.50 : 0.26, 0))); for (const f of this.glows) L.push(f()); U.flames(L, this.hour === 'late' ? 0.95 : dark * 2.5, this.began, this.G.rig.cam.position) }
   private floor(p: THREE.Vector3) { return this.U.floor(V(p.x, p.y + 0.02, p.z), 0.30, 0.05) }
+  /** how much of the light's on: 1 is all of it. The oven has its own ideas */ lit = 1
+  lamps(v: number, tables = this.tables) { this.lit = v; this.tables = v < 0.999 && tables; const f = (n: number) => Math.max(0, 1 - (1 - v) * n), late = this.hour === 'late', m: Record<string, [number, number, number]> = late ? { ...EVENING } : {}; this.U.shade = (late ? 0.80 : 1) * (0.10 + 0.90 * f(tables ? 0.74 : 1)); if (v < 0.999) for (const [n, w] of [['satbooth', tables ? 0.74 : 1.1], ['satceil', 1], ['sathall', tables ? 1 : 0.9], ['satsign', 0.9], ['satoven', 0.6]] as const) { const b = m[n] ?? [1, 1, 1]; m[n] = [b[0] * f(w), b[1] * f(w), b[2] * f(w * 0.9)] } this.U.light(m) }
+  /** just the ones over the tables? */ private tables = false;
+  *dim(to: number, secs: number, tables = this.tables): Script { const a = this.lit; let t = 0, w = 0; yield dt => { t += dt; w += dt; const q = Math.min(1, t / secs); if (w > 0.05 || q >= 1) { w = 0; this.lamps(a + (to - a) * q, tables) } return q >= 1 } }
   /** nobody walks through a waiter. It's been tried */
   private bodiesInTheWay() { const L = [...Object.values(this.hands).filter(h => !h.off).map(h => h.p), ...(this.verbatim.away ? [] : [this.verbatim.p])]; while (this.solids.length < L.length) { const s: Solid = { c: [0, 0, 0.24], x: 0, z: 0, r: 0.24, y0: 0, y1: 1.4, t: 'who' }; this.solids.push(s); this.L.town.col.solids.push(s) } this.solids.forEach((s, i) => { const p = L[i]; s.off = !p; if (p) { s.x = p.x; s.z = p.z; s.y0 = p.y; s.y1 = p.y + 1.4 } }) }
   /** a room full of cutlery */
-  private clatter() { const G = this.G; if (G.mode === 'pause') return; const a = rnd(TAU), r = rnd(6, 10), p = this.mid(Math.cos(a) * r, Math.sin(a) * r, 1); if (Math.random() < 0.6) G.sound.chat(rnd(110, 380), choose(['triangle', 'sawtooth', 'sine'] as OscillatorType[]), p); else G.sound.act('clink', p) }
+  private clatter() { const G = this.G; if (G.mode === 'pause' || this.hushed > 0) return; const a = rnd(TAU), r = rnd(6, 10), p = this.mid(Math.cos(a) * r, Math.sin(a) * r, 1); if (Math.random() < 0.6) G.sound.chat(rnd(110, 380), choose(['triangle', 'sawtooth', 'sine'] as OscillatorType[]), p); else G.sound.act('clink', p) }
   leave() { for (const s of this.sits) s.party.dir.cancel('hi') }
 
   // ---------------------------------------------------------------- Verbatim, and the rest of the room

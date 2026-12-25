@@ -41,7 +41,7 @@ const BODY_F = /* glsl */`
   vec3 lit(vec3 base, vec3 N, float ao) {
     if (uStyle > 0.5) return bodyLit(base, N, vW, ao);
     float v = dot(N, uKey) * 0.5 + 0.5; v = mix(v, v * (0.55 + 0.45 * ao), 0.8); vec3 c = cel(base, v); c *= mix(vec3(0.52, 0.47, 0.66), vec3(1.0), smoothstep(0.0, 1.0, ao));
-    c = warmed(c, base * mix(vec3(0.80, 0.74, 0.86), vec3(1.0), ao) * mix(0.90, 1.0, band(0.36, v, 0.02)), groundTex(vW + N * 0.25).r * 0.85 * smoothstep(3.4, 1.2, vW.y) * (0.55 + 0.45 * smoothstep(-0.2, 0.6, N.y + 0.3)) + row(${FACE + 21}).y); return c * mix(0.80, 1.0, uPower); }
+    c = warmed(c, base * mix(vec3(0.80, 0.74, 0.86), vec3(1.0), ao) * mix(0.90, 1.0, band(0.36, v, 0.02)), groundTex(vW + N * 0.25).r * 0.85 * smoothstep(3.4, 1.2, vW.y) * (0.55 + 0.45 * smoothstep(-0.2, 0.6, N.y + 0.3)) + row(${FACE + 21}).y); return c * mix(0.80, 1.0, uPower) * mix(0.30, 1.0, night(vW)); }
   float lid(vec3 l, vec3 p) { float c = cos(l.y), s = sin(l.y); vec3 q = vec3(c * p.x + s * p.y, c * p.y - s * p.x, p.z); float th = l.x + l.z * (0.45 - abs(q.x)); return cos(th) * q.y + sin(th) * q.z; }
   float seg(vec2 p, vec2 a, vec2 b) { vec2 e = b - a, w = p - a; return length(w - e * clamp(dot(w, e) / max(dot(e, e), 1e-7), 0.0, 1.0)); }
   bool over(vec2 p, vec2 a, vec2 b) { return (a.y > p.y) != (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / ((b.y - a.y) == 0.0 ? 1e-6 : b.y - a.y) + a.x; }

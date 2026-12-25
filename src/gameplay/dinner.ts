@@ -14,7 +14,7 @@ import type { Dish } from '../life/service'
 import type { Thing, Things } from '../render/things'
 import { carte, Course, DishId } from '../ui/carte'
 import { DISHES, Say, TOPICS, TOPICS_LATE, Topic, Voice } from './dinner-words'
-import { EVENING, Friend, TOPS } from './evening'
+import { Friend, TOPS } from './evening'
 import type { Saturnino } from './saturnino'
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S1 = V(), UP = V(0, 1, 0), DN = V()
@@ -36,7 +36,7 @@ const VIEWS: Record<string, [View, View]> = {
 
 export class Dinner {
   private spot!: Spot; private called = 0; private on = false; private dir = new Director(); /** what's in front of him */ private food: { d: Dish; c: Course; n: number; extra: Dish[] } | null = null; private coming = false; private had = 0; /** something that can't wait */ private due: (() => Promise<unknown>) | null = null; private free = false
-  /** the big one, for everybody */ private pie: { d: Dish; t: number; n: number } | null = null; private clock = 0; private done = new Set<string>(); private quiet: (() => Topic) | null = null; private loud: (() => Topic) | null = null; private left = 0; /** a bit of cheese that won't let go */ private string: { a: () => THREE.Vector3; b: () => THREE.Vector3; pluck: number; k: number } | null = null; private lit = 1; private stuck: Dish | null = null
+  /** the big one, for everybody */ private pie: { d: Dish; t: number; n: number } | null = null; private clock = 0; private done = new Set<string>(); private quiet: (() => Topic) | null = null; private loud: (() => Topic) | null = null; private left = 0; /** a bit of cheese that won't let go */ private string: { a: () => THREE.Vector3; b: () => THREE.Vector3; pluck: number; k: number } | null = null; private stuck: Dish | null = null
   constructor(private G: Game, private S: Saturnino) {}
   private get E() { return this.S.eve } private get U() { return this.S.up } private get P() { return this.G.player } private get D() { return this.G.diary } private get late() { return this.E.hour === 'late' } private get Vb() { return this.E.verbatim }
   /** somewhere round table seven, by now */
@@ -48,7 +48,7 @@ export class Dinner {
     this.G.place.crowd.laid.add(this.draw)
   }
   /** it's a new evening */
-  reset() { this.called = 0; this.pie = null; this.food = null; this.string = null; this.stuck = null; this.done.clear(); this.clock = 0; this.lit = 1; if (this.D.get('slice', false) && !this.late) this.stick() }
+  reset() { this.called = 0; this.pie = null; this.food = null; this.string = null; this.stuck = null; this.done.clear(); this.clock = 0; if (this.D.get('slice', false) && !this.late) this.stick() }
 
   // ---------------------------------------------------------------- the camera's got a chair of its own
   private view = ''; /** straight there, no travelling */ private cut = false
@@ -253,7 +253,7 @@ export class Dinner {
   // ---------------------------------------------------------------- odds and ends
   /** everything on the table fancies a closer look at what's in front of him */
   private pull(d: number, secs: number) { const to = this.food!.d.p, L = this.cups().map(c => { const v = V(to.x - c.p.x, 0, to.z - c.p.z), l = v.length(); return { c, a: c.p.clone(), v: v.multiplyScalar(Math.min(d, Math.max(0, l - 0.26)) / Math.max(l, 0.01)) } }); this.G.sound.act('scrape', this.q(0, 0, 1)); return this.G.during(secs, k => { const e = smooth(0, 1, k); for (const q of L) q.c.p.copy(q.a).addScaledVector(q.v, e) }) }
-  private async lamps(k: number, secs = 0) { const a = this.lit, set = (v: number) => { this.lit = v; const f = (n: number) => Math.max(0, 1 - (1 - v) * n), m: Record<string, [number, number, number]> = this.late ? { ...EVENING } : {}; if (v < 0.999) for (const [n, w] of [['satbooth', 1.1], ['satceil', 1], ['sathall', 0.85], ['satsign', 0.6], ['satoven', 0.5]] as const) { const b = m[n] ?? [1, 1, 1]; m[n] = [b[0] * f(w), b[1] * f(w), b[2] * f(w * 0.9)] } this.U.light(m) }; if (a === k && !secs) return; if (!secs) return set(k); let t = 0; await this.G.during(secs, (q, dt) => { t += dt; if (t > 0.05 || q >= 1) { t = 0; set(a + (k - a) * q) } }) }
+  private async lamps(k: number, secs = 0) { const E = this.E, a = E.lit; if (a === k && !secs) return; if (!secs) return E.lamps(k); let t = 0; await this.G.during(secs, (q, dt) => { t += dt; if (t > 0.05 || q >= 1) { t = 0; E.lamps(a + (k - a) * q) } }) }
   private sparks(p: THREE.Vector3, n: number, col: string) { const w = this.U.out(p.clone()); for (let i = 0; i < n; i++) { const a = (i / n) * 6.28 + rnd(0.5); this.G.fx.add('star', w, { v: V(Math.cos(a) * rnd(0.6, 1.5), rnd(0.8, 2.2), Math.sin(a) * rnd(0.6, 1.5)), g: 3.2, drag: 1, life: rnd(0.6, 1.1), size: rnd(0.03, 0.06), spin: 4, col }) } }
   /** a strand of cheese, as many pieces of it as it takes */
   private draw = (T: Things) => {
@@ -267,7 +267,7 @@ export class Dinner {
       if (this.free) { this.clock += dt; if (!this.late && !this.done.has('keith') && this.clock > 26) { this.done.add('keith'); this.next.push(() => this.dontLook()) } if (this.owed && this.clock > this.owed) { this.owed = 0; this.next.push(() => this.returned()) } if (this.next.length && !this.due && G.ui.offering && this.clock > this.rest) { this.rest = this.clock + 7; this.interrupt(this.next.shift()!) } } return
     }
     // from across the room
-    const d = P.pos.distanceTo(this.q(-0.6, 0)); if (G.mode === 'play' && !P.seat && this.called === 0 && d < 7.2 && E.busy < 5.2) { this.called = 1; void this.dir.run('call', this.call()) }
+    const d = P.pos.distanceTo(this.q(-0.6, 0)); if (G.mode === 'play' && !P.seat && this.called === 0 && d < 7.2 && E.busy < 5.2 && !this.S.goings.now) { this.called = 1; void this.dir.run('call', this.call()) }
   } private next: (() => Promise<unknown>)[] = []; private rest = 5
   /** a lap later, it wants you to have this */
   private async returned() { const { G, E, U } = this, p = U.place(7, -0.20, -0.44, TOPS.booth + 0.01); G.sound.thoomp(this.q(0, 0, 1)); const s = E.top.put('spoon2', p.clone().add(V(0, 0.10, 0)), { from: p.clone().add(V(0, 0.9, 0)), slide: 0.4, tip: 1.45 }); this.shot('dish', 0.4); this.all(g => g.look(() => this.q(-0.2, -0.44, 0.9), 4)); await this.beat(1.0); if (this.late) await this.lines([['early', 'It gave your spoon BACK!', 'delighted'], ['early', '\u2026That isn\u2019t your spoon.', 'confused']]); else await this.lines([['plunk', 'It gave your spoon back.', 'amazement'], ['iris', 'That\u2019s not his spoon.', 'suspicious'], ['pip', 'Then whose spoon IS it?', 'frightened']]); void G.wait(20).then(() => E.top.take(s)) }

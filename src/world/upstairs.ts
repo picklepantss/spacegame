@@ -12,6 +12,7 @@ import { Above, Collide } from './collide'
 import { halos, type Town } from './town'
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
+const M = new THREE.Matrix4(), NONE = new THREE.Matrix4().makeScale(0, 0, 0)
 /** somewhere to sit, on the part that goes round. p is from the middle of the floor */
 export interface Chair { p: number[]; yaw: number; slot: number; k: number; fit?: string }
 export interface Slot { a: number; kind: 'booth' | 'two' | 'long' | 'odd'; num: number }
@@ -23,17 +24,19 @@ const RATE = 0.0121
 export class Upstairs implements Above {
   g = new THREE.Group(); ring = new THREE.Group(); hall = new THREE.Group(); lid: THREE.Object3D | null = null; data!: any; ready = false; air: Air | null = null; nodes = new Map<string, THREE.Object3D>()
   /** the middle of the floor */ readonly c = V(); /** how far round it's gone */ a = 0; rate = RATE; private now = RATE; /** is he up here? */ in = false; private hallC!: Collide; private ringC!: Collide; riders = new Set<Rider>(); /** and anybody who has to be told */ onTurn: (d: number) => void = () => {}
-  /** which lamps, how bright */ mood: Record<string, Tint> = {}; cabin: THREE.Object3D; private panes: number[] = []; private open: boolean | null = null; r = [7.8, 11.72]
+  /** and how much there is to see by without them */ shade = 1; private glow = { value: 1 }; /** which lamps, how bright */ mood: Record<string, Tint> = {}; cabin: THREE.Object3D; private panes: number[] = []; private open: boolean | null = null; r = [7.8, 11.72]
   constructor(private T: Town) { this.cabin = T.nodes.get('satlift')!; this.g.name = 'upstairs'; this.panes = Array.from({ length: T.data.clear[1] - T.data.clear[0] }, (_, i) => T.data.clear[0] + i); for (const i of this.panes) { T.held.add(i); T.setPane(i, 1) } }
   async load() {
     const [d, s, air] = await Promise.all([bytes('saturnino.json').then(b => JSON.parse(new TextDecoder().decode(b))), loadGLB('saturnino.glb'), Air.load('saturnino').catch(() => null)]); this.data = d; this.c.fromArray(d.ring.c); this.r = d.ring.r; this.air = air
     const N = (this.nodes = dress(s, 'world', { ground: n => n.startsWith('ground'), hull: n => !n.startsWith('ground') && !/glass|windows|bubbles/.test(n) }))
     for (const [k, o] of N) { if (o.userData.yaw !== undefined) o.rotation.y = o.userData.yaw; if (/^(dome|windows)/.test(k)) { o.removeFromParent(); continue } if (/^(town|ground|bubbles|room)/.test(k)) { o.updateMatrixWorld(); o.matrixAutoUpdate = false; o.traverse(c => { c.matrixAutoUpdate = false }) } if (o.parent === s && k !== 'ring' && k !== 'room_1') this.hall.add(o) }
-    const b = N.get('bubbles') as THREE.Mesh | undefined; if (b) { b.renderOrder = 2; b.material = this.T.clear } const r = N.get('ring')!; r.position.set(0, 0, 0); this.ring.position.copy(this.c); this.ring.add(r, halos(d.ring.glow)); this.hall.add(halos(d.glow)); this.lid = N.get('room_1') ?? null; if (this.lid) this.g.add(this.lid); this.g.add(this.hall, this.ring)
+    const b = N.get('bubbles') as THREE.Mesh | undefined; if (b) { b.renderOrder = 2; b.material = this.T.clear } const r = N.get('ring')!; r.position.set(0, 0, 0); this.ring.position.copy(this.c); this.ring.add(r, halos(d.ring.glow, this.glow)); this.hall.add(halos(d.glow, this.glow)); this.lid = N.get('room_1') ?? null; if (this.lid) this.g.add(this.lid); this.g.add(this.hall, this.ring)
     this.hallC = new Collide(d.cols, d.rect, []); this.ringC = new Collide(d.ring.cols, [-13, -13, 26, 26], []); this.T.g.add(this.g); this.T.col.above = this; relit.add(() => this.light()); this.light(); this.air?.up(); this.spin(0); this.ready = true; return this
   }
   /** how the lamps are tonight */
   light(mood = this.mood) { this.mood = mood; const L = look.lamps as Record<string, Tint> | undefined, k = (n: string) => [0, 1, 2].map(i => (mood[n]?.[i] ?? 1) * (L?.[n]?.[i] ?? 1)) as Tint; this.air?.mix(Object.fromEntries(this.air.names.map(n => [n, k(n)]))) }
+  /** little flames: where they are, and how much anybody would notice. The nearest four count */
+  flames(at: THREE.Vector3[], k: number, t: number, eye: THREE.Vector3) { if (!this.wicks) this.g.add((this.wicks = halos(Array.from({ length: 4 }, () => ({ p: [0, -99, 0], s: 1, k: '', c: '#ffb765' })), { value: 1 }))); const L = k > 0.02 ? [...at].sort((a, b) => a.distanceToSquared(eye) - b.distanceToSquared(eye)) : []; for (let i = 0; i < 4; i++) { const p = L[i], s = U.uSpark.value[i], c = U.uSparkC.value[i]; if (!p) { s.set(0, -99, 0, 1); c.set(0, 0, 0); this.wicks.setMatrixAt(i, NONE); continue } const f = k * (1 + Math.sin(t * 9 + i * 2) * 0.07 + Math.sin(t * 23 + i * 5) * 0.05); s.set(p.x, p.y, p.z, 2.9); c.set(1.0 * f, 0.60 * f, 0.26 * f); const w = 0.30 + 0.16 * f; this.wicks.setMatrixAt(i, M.makeScale(w, w, w).setPosition(p.x, p.y, p.z)) } this.wicks.instanceMatrix.needsUpdate = true; this.wicks.visible = L.length > 0 } private wicks: THREE.InstancedMesh | null = null
   at(n: string) { const a = this.data.anchors[n]; if (!a) throw new Error('nothing upstairs called ' + n); return V(...(a.p as [number, number, number])) }
   yaw(n: string): number { return this.data.anchors[n].yaw }
   get y() { return this.c.y }
@@ -76,7 +79,7 @@ export class Upstairs implements Above {
   /** see: how far off anybody can make out who's having what, through the glass. 0: they can't */
   update(dt: number, eye: THREE.Vector3, see: number) {
     const T = this.T, sign = T.nodes.get('satsign'); if (sign) sign.rotation.y -= dt * 0.035; if (!this.ready) return
-    this.now = damp(this.now, this.rate, 0.7, dt); this.spin(this.now * dt); U.uUpP.value = U.uPower.value
+    this.now = damp(this.now, this.rate, 0.7, dt); this.spin(this.now * dt); U.uUpP.value.set(U.uPower.value, this.shade); this.glow.value = U.uPower.value * (0.15 + 0.85 * this.shade)
     const d = Math.hypot(eye.x - this.c.x, eye.z - this.c.z), clear = this.in || d < see; if (clear !== this.open) { this.open = clear; for (const i of this.panes) T.setPane(i, clear ? 0 : 1) } this.hall.visible = this.in; this.ring.visible = this.in || d < see + 4; if (this.lid) this.lid.visible = this.ring.visible
   }
   /** is there any point in anybody up here moving? */ get shown() { return this.ready && this.ring.visible }

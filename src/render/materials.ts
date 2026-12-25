@@ -55,7 +55,7 @@ const FRAG = /* glsl */`
       } else base *= 1.0 + (texture(uPaint, q * 0.21).r - 0.5) * 0.14 + (texture(uPaint, q.yx * 0.057).r - 0.5) * 0.11;
     #endif
     if (uStyle > 0.5) {
-      if (vFx.z > 0.5) { gl_FragColor = vec4(base, 1.0); return; }
+      if (vFx.z > 0.5) { gl_FragColor = vec4(base * (vFx.z > 1.5 ? 1.0 : mix(0.22, 1.0, night(vW))), 1.0); return; }
       #ifdef ACTOR
         gl_FragColor = vec4(bodyLit(base, N, vW, vAO), 1.0);
       #else
@@ -96,8 +96,8 @@ const FRAG = /* glsl */`
     #else
       float d = distance(cameraPosition, vW); c = mix(c, vec3(0.155, 0.150, 0.235), 0.30 * smoothstep(16.0, 74.0, d));
     #endif
-    c *= mix(0.80, 1.0, uPower);
-    gl_FragColor = vec4(mix(c, base, step(0.5, vFx.z)), 1.0);
+    c *= mix(0.80, 1.0, uPower); float dark = mix(0.30, 1.0, night(vW));
+    gl_FragColor = vec4(mix(c, base, step(0.5, vFx.z)) * dark, 1.0);
   }`
 const pick = (extra: Record<string, THREE.IUniform> = {}) => ({ ...U, uTint: { value: new THREE.Color(1, 1, 1) }, uWarm: { value: 0 }, ...extra })
 const cache = new Map<string, THREE.ShaderMaterial>()
