@@ -79,6 +79,10 @@ PAL = dict(
     ivo='#e3d3b8', ivolt='#f1e5cf', ivodk='#bca98f', mid='#31457a', midlt='#4d64a0', middk='#202e56', clip='#4f7a3c', cliplt='#7fa654', lawnp='#587f3c', lawnp2='#6f984a', pool='#3b86a8', poollt='#7cc0d4',
     # Aurora Gardens: the inside of a shell, and everything that will grow in one
     aur='#cfaca6', aurlt='#e4c8bd', aurdk='#a5847f', aurin='#f0cd8a', lawng='#5d8b4b', pond2='#3c7f93',
+    # big soft shapes (loaf.py): one colour to a house, one colour of frame for everybody, and a floor that stays out of the way
+    hwcream='#e6d0b1', hwcreamlt='#f3e2c8', hwcreamdk='#c5ab8f', hwbutter='#eccb7e', hwbutterlt='#f8dd9c', hwbutterdk='#c9a660', hwpeach='#e9ad8b', hwpeachlt='#f6c6a8', hwpeachdk='#c58a6d', hwrose='#dd98ad', hwroselt='#efb4c4', hwrosedk='#b9778e',
+    hwlilac='#b4a5da', hwlilaclt='#ccc0ea', hwlilacdk='#9182ba', hwsky='#98bcdf', hwskylt='#b6d2ee', hwskydk='#7699be', hwmint='#9fcdb6', hwmintlt='#bfe0cd', hwmintdk='#7ca994', hwpista='#c3cc84', hwpistalt='#d9dfa4', hwpistadk='#9fa866',
+    frm='#f4ead6', frmdk='#a48fae', bump='#54478a', bumpdk='#40366c', garage='#7a5f86', tunnel='#d9a985', pave='#a79ccb', pavedk='#8a7fb1', street='#7e76b3', streetdk='#6b639e', kerb='#c3b8df', felt='#6fa05f', feltdk='#56814b', leafy='#3f9079', leafylt='#67b592', leafydk='#2f7161', spar='#8f86b8', spardk='#6f669a',
 )
 NAMES = list(PAL)
 IDX = {n: i for i, n in enumerate(NAMES)}
