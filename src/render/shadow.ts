@@ -23,11 +23,14 @@ export class Shadow {
         gl_Position = projectionMatrix * M * vec4(transformed, 1.0); }`,
     fragmentShader: `void main() { gl_FragColor = vec4(1.0); }`, side: THREE.DoubleSide,
   })
-  constructor(size: number, private span = 15) {
+  private full: number
+  constructor(size: number, private span = 15) { this.full = size;
     this.cam = new THREE.OrthographicCamera(-span, span, span, -span, 1, 60); this.cam.layers.set(CAST)
     this.rt = new THREE.WebGLRenderTarget(size, size, { depthTexture: new THREE.DepthTexture(size, size, THREE.UnsignedIntType) })
     const t = this.rt.depthTexture!; t.minFilter = t.magFilter = THREE.NearestFilter; U.uShadow.value = t; U.uShadowOn.value = 1
   }
+  /** a soft shadow is a small one, looked at closely */
+  soft(k: number) { const n = Math.round(this.full * (k > 0.7 ? 0.32 : k > 0.2 ? 0.55 : 1)); if (n !== this.rt.width) this.rt.setSize(n, n) }
   render(r: THREE.WebGLRenderer, scene: THREE.Scene, c: THREE.Vector3) {
     const k = U.uCast.value, texel = (this.span * 2) / this.rt.width, f = c.clone()
     f.x = Math.round(f.x / texel) * texel; f.z = Math.round(f.z / texel) * texel; f.y = c.y > 3.6 ? c.y : 0

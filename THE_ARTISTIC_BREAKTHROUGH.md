@@ -1040,6 +1040,78 @@ Let’s see how far we can take it. ❤️
 
 ---
 
+## And straight after it: the technique is negotiable
+
+I’m really glad you said that, because I think we may have been treating black outlines as essential to achieving the cartoon feeling when they’re only one possible technique.
+
+What we actually want is the emotional experience of a cartoon. There are several ways to achieve that in 3D.
+
+### Five artistic directions worth exploring
+
+| Style | What it could give our game |
+| --- | --- |
+| Graphic cel shading | The traditional animated television feeling we’ve been pursuing. |
+| Lineless stylized 3D | Beautiful, clean shapes, softer characters and a more tangible world. |
+| Hand-painted 3D | A charming, illustrated atmosphere with carefully designed colors and textures. |
+| Soft-shaded cartoon 3D | The warmth, dimensionality and emotional expressiveness of early animated feature films. |
+| Hybrid cartoon rendering | Selective outlines, illustrated environments, soft shadows and expressive characters. |
+
+### My strongest alternative recommendation
+
+I’d particularly love us to experiment with soft-shaded, highly stylized 3D with selective outlines.
+
+Imagine:
+
+* Smooth, exaggerated character shapes.
+* Beautifully colored surfaces.
+* Soft, deliberately simplified shading.
+* Subtle contact shadows.
+* Minimal environmental outlines.
+* Expressive faces with carefully defined eyes and mouths.
+* Slightly hand-painted architectural details.
+* Deep black space contrasting with colorful, tangible surroundings.
+* That nostalgic early-2000s 3D animation quality.
+
+Something that feels like a forgotten, exceptionally beautiful animated film from the early 2000s that you can actually play.
+
+We could even discover that characters benefit from outlines while architecture looks considerably better without them.
+
+### One particularly important creative clarification
+
+I want you to feel completely free to question our fundamental rendering style, including our use of cartoon outlines and cel shading.
+
+Although I’ve frequently described my desire for a cartoon experience, I’m interested in achieving the emotional, imaginative and expressive qualities of cartoons through whichever artistic approach serves our game best.
+
+Please don’t assume that black outlines, traditional cel shading or our existing rendering techniques are essential to our identity.
+
+I’d love you to seriously explore alternative approaches, including:
+
+* Beautifully stylized lineless 3D.
+* Soft-shaded cartoon rendering.
+* Hand-painted and illustrated 3D environments.
+* Early-2000s animated feature film aesthetics.
+* Selectively outlined characters with softer environments.
+* Experimental combinations of different rendering techniques.
+* Any other artistic direction your own research suggests.
+
+Consider whether the emotional qualities of our world could become even stronger through an entirely different visual language.
+
+Please preserve our original character identities, imaginative architecture, nostalgic atmosphere, dark space sky, graphic clarity and expressive personality throughout these experiments.
+
+I’d especially appreciate seeing at least one ambitious alternative that completely abandons conventional cartoon outlines and explores what we could achieve through shape, color, lighting and material design alone.
+
+Evaluate each approach through actual playable implementations and equivalent screenshots.
+
+I am open to discovering that the most beautiful version of Cul-de-Space looks quite different from what we’ve previously imagined.
+
+The feeling is sacred. The technique is negotiable.
+
+Honestly, I wouldn’t be surprised if our eventual style ends up somewhere between an early-2000s television cartoon, a nostalgic PS2 adventure and a beautifully art-directed animated feature.
+
+I would love for us to discover a visual style so distinctive that we eventually stop needing to describe our game through other people’s work. ❤️
+
+---
+
 ## The message that came just before it
 
 The same concern, put into words a few hours earlier. It started the investigation.

@@ -8,10 +8,10 @@ import type { Collide, Solid } from '../world/collide'
 import { CUTS, CUT_F, OUTS, U } from './shared'
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
-const all = new Set<THREE.Material>(), NEEDS = ['uCut', 'uCutK', 'uCutY', 'uCutX', 'uCutZ', 'uCutB', 'uCutD', 'uCutN', 'uCutH', 'uCutO', 'uCutR', 'uCutW'] as const; let cutting = false
+const all = new Set<THREE.Material>(), NEEDS = ['uCut', 'uCutK', 'uCutY', 'uCutX', 'uCutZ', 'uCutB', 'uCutD', 'uCutN', 'uCutH', 'uCutO', 'uCutR', 'uCutW', 'uCutI'] as const; let cutting = false
 const soft = new WeakSet<THREE.Material>()
 /* the real main() is still in there. It only gets asked about dots that are left */
-const wired = (f: string, line: boolean, smooth: boolean) => `#ifdef CUT\n${CUT_F}\n#define main cutMain\n#endif\n${f}\n#ifdef CUT\n#undef main\nvoid main() { float ink = cutaway(); if (ink < 0.0) discard; else { cutMain(); ${line ? 'gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.055, 0.045, 0.080), ink);' : ''} ${smooth ? 'gl_FragColor.a = cutA;' : ''} } }\n#endif\n`
+const wired = (f: string, line: boolean, smooth: boolean) => `#ifdef CUT\n${CUT_F}\n#define main cutMain\n#endif\n${f}\n#ifdef CUT\n#undef main\nvoid main() { float ink = cutaway(); if (ink < 0.0) discard; else { cutMain(); ${line ? 'gl_FragColor.rgb = mix(gl_FragColor.rgb, uCutI.x < 0.01 ? gl_FragColor.rgb * vec3(0.80, 0.72, 0.80) : vec3(0.055, 0.045, 0.080), ink);' : ''} ${smooth ? 'gl_FragColor.a = cutA;' : ''} } }\n#endif\n`
 /** scenery that can be cut through. It costs a phone something to be able to, so only while it's wanted. line: draw the edge of the cut */
 export function cuttable<T extends THREE.ShaderMaterial>(m: T, line = true): T {
   for (const k of NEEDS) m.uniforms[k] = U[k]; if (!m.transparent) soft.add(m); m.fragmentShader = wired(m.fragmentShader, line, soft.has(m)); return enrol(m)

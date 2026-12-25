@@ -64,7 +64,11 @@ const FRAG = /* glsl */`
         #ifdef GROUND
           vec4 t = groundTex(vW); float u = step(0.8, N.y); k *= mix(1.0, t.g, u); o = mix(o, t.b, u);
         #endif
-        vec3 c = placeLit(base, N, vW, o, k, sh, wet);
+        vec3 c; if (uStyle > 1.5) { float occ = sh;
+        #ifdef GROUND
+          occ *= mix(1.0, t.g, u);
+        #endif
+        c = placeWay(base, N, vW, o, occ, sh, wet); } else c = placeLit(base, N, vW, o, k, sh, wet);
         #ifdef PROP
           if (uCel > 0.5) c = bodyLit(base, N, vW, vAO);
         #endif
@@ -117,10 +121,11 @@ export const hullMat = new THREE.ShaderMaterial({
   vertexShader: /* glsl */`
     attribute vec4 _fx; attribute vec3 _sn; uniform float uHull;
     ${PARS_V}
+    attribute vec4 color; varying vec3 vInk;
     #ifdef ACTOR
       ${FACE_V}
     #else
-      attribute vec4 color; uniform float uMine, uCel;
+      uniform float uMine, uCel;
       ${LINE_V}
     #endif
     #include <common>
@@ -142,17 +147,24 @@ export const hullMat = new THREE.ShaderMaterial({
       vec4 w = M * vec4(transformed, 1.0); w.xyz = swayed(w.xyz, _fx.y);
       vec4 mv = viewMatrix * w; float d = max(-mv.z, 0.1);
       vec3 n = normalize(mat3(viewMatrix) * (mat3(M) * objectNormal));
-      float t = inkPx(d) * d * uInk.z * _fx.w * 2.0 * uHull;
+      #ifdef ACTOR
+        vec4 P = uPenP;
+      #else
+        vec4 P = uPenW;
+      #endif
+      float t = inkPx(d) * d * uInk.z * _fx.w * 2.0 * uHull * pen(P, n, d);
       mv.xyz += n * t; mv.z -= t * 0.4;
       #ifndef ACTOR
         vInk = uMine * uCel > 0.5 ? vec3(0.050, 0.040, 0.070) : lineIn(w.xyz, color.rgb, d);
+      #else
+        vInk = inked(uPenP, color.rgb);
       #endif
-      gl_Position = _fx.w < 0.01 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * mv;
+      gl_Position = _fx.w < 0.01 || t < 1e-6 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * mv;
     }`,
   fragmentShader: `
     #ifdef ACTOR
       ${THIN_F}
-      void main() { thin(); gl_FragColor = vec4(0.043, 0.035, 0.063, 1.0); }
+      varying vec3 vInk; void main() { thin(); gl_FragColor = vec4(vInk, 1.0); }
     #else
       varying vec3 vInk; void main() { gl_FragColor = vec4(vInk, 1.0); }
     #endif`,
@@ -168,14 +180,14 @@ export const ribbonMat = new THREE.ShaderMaterial({
   name: 'ribbon', side: THREE.DoubleSide, uniforms: { ...U, uMine: { value: 0 } },
   vertexShader: /* glsl */`
     attribute vec3 ia; attribute vec3 ib; attribute vec2 iw;
-    uniform vec2 uRes; uniform float uMine, uCel; ${PARS_V}
+    uniform vec2 uRes; uniform float uMine, uCel, uPenI; varying vec3 vInk; ${PARS_V}
     ${LINE_V}
     void main() {
       vec4 wa = modelMatrix * vec4(ia, 1.0), wb = modelMatrix * vec4(ib, 1.0); wa.xyz = swayed(wa.xyz, iw.y); wb.xyz = swayed(wb.xyz, iw.y);
       vec4 a = viewMatrix * wa, b = viewMatrix * wb; float nz = -0.12;
       if (a.z > nz && b.z > nz) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
       if (a.z > nz) a = mix(b, a, (nz - b.z) / (a.z - b.z)); else if (b.z > nz) b = mix(a, b, (nz - a.z) / (b.z - a.z));
-      vec4 p = position.y < 0.5 ? a : b; float d = -p.z, px = max(inkPx(d) * uInk.w * iw.x * 2.0 * uRes.y / 1080.0, 0.8);
+      vec4 p = position.y < 0.5 ? a : b; float d = -p.z, fade = 1.0 - smoothstep(uPenW.w * 0.30, uPenW.w * 0.62, d), q = uPenI * fade; if (q < 0.02) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; } float px = inkPx(d) * uInk.w * iw.x * 2.0 * uRes.y / 1080.0 * q; px = uStyle > 1.5 ? max(px, 0.8 * min(q * 2.0, 1.0)) : max(px, 0.8);
       p.xyz *= 1.0 - min(0.0018 + 0.012 / max(d, 0.5), 0.02);
       vec4 ca = projectionMatrix * a, cb = projectionMatrix * b, c = projectionMatrix * p;
       vec2 dir = (cb.xy / cb.w - ca.xy / ca.w) * uRes; float l = length(dir); dir = l > 1e-4 ? dir / l : vec2(1.0, 0.0);

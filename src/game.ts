@@ -22,7 +22,7 @@ import { Cutaway, setCut, whole } from './render/cutaway'
 import { Pace } from './render/pace'
 import { Thrift } from './render/thrift'
 import { Shadow } from './render/shadow'
-import { forget, LOOKS, setLook } from './render/look'
+import { relit, forget, LOOKS, setLook } from './render/look'
 import { U } from './render/shared'
 import type { Studio } from './studio/studio'
 import type { Shelf } from './gameplay/shelf'
@@ -47,7 +47,7 @@ export class Game {
     { const max = Math.min(devicePixelRatio || 1, touch ? 1.75 : 2); this.size = new Pace(this.settings.quality === 'Low' ? Math.min(1, max) : Math.min(max, 1.5), max) }
     this.apply()
     const bits = track(loadGLB('bits.glb')), home = (this.places.perigee = new Perigee(this)); this.player = new Player(); this.rig = new Rig(); await Promise.all([this.space.load(), this.player.load(), bits.then(b => { this.bits = dress(b, 'world') })]); await home.build(); whole(this.player.a.root); this.scene.add(this.space.g, this.player.a.root, this.fx.mesh); this.acts(this.player.perf)
-    this.shadow = new Shadow(touch ? 1024 : 2048, 13)
+    this.shadow = new Shadow(touch ? 1024 : 2048, 13); relit.add(l => this.shadow.soft(l.way?.blur ?? 0))
     this.enter(home); this.yoo = new Yoo(this); this.yoo.meet(home); this.wire(); this.resize(); addEventListener('resize', () => this.resize()); await home.home.ready(); this.recall(); if (this.diary.fresh) await home.home.abed(); home.titleShot(); addEventListener('resize', () => { if (this.mode === 'title') home.titleShot() })
     for (let i = 0; i < 40; i++) this.step(0.033); this.r.compile(this.scene, this.rig.cam); setCut(true); this.r.compile(this.scene, this.rig.cam); /* and draw one of each while nobody's looking, or the first time through the front door would stutter */ this.render(); setCut(false); this.render(); this.ui.loading(1); this.ui.mode('title'); this.front(); { const q = new URLSearchParams(location.search).get('models'); if (q !== null) await this.shelve(q) } void home.home.later().then(() => home.sat?.load()).catch(e => console.error(e)); await this.ui.dark(false); let last = performance.now()
     const loop = (t: number) => { requestAnimationFrame(loop); if (this.manual) return; const ms = t - last; last = t; if (document.hidden) return; if (this.rehearsing) { this.studio?.frame(clamp(ms / 1000, 0.001, 0.05)); return } if (this.shelving) { this.shelf?.frame(clamp(ms / 1000, 0.001, 0.05)); return } this.pace(ms); this.step(clamp(ms / 1000, 0.001, 0.05)); this.render() }; requestAnimationFrame(loop)

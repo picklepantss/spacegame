@@ -51,8 +51,8 @@ const BODY_F = /* glsl */`
     if (part == 2) {
       int o = ${EYES} + vT.y * 4; vec4 a = row(o), b = row(o + 1), g = row(o + 2); vec3 p = normalize(vU.xyw), L = vec3(sin(g.x) * cos(g.y), sin(g.y), cos(g.x) * cos(g.y)); float an = acos(clamp(dot(p, L), -1.0, 1.0)), f = fwidth(an) + 0.004; vec3 white = vec3(0.984, 0.957, 0.925);
       c = mix(INK, uStyle > 0.5 ? mix(lit(white, N, 1.0), white * 0.96, 0.45) : lit(white, N, 1.0), smoothstep(a.w - f, a.w + f, an)); if (b.w > 0.02) { vec3 h = normalize(L + vec3(-0.42, 0.46, 0.0) * a.w); float q = acos(clamp(dot(p, h), -1.0, 1.0)); c = mix(c, white, smoothstep(a.w * 0.30 * b.w + f, a.w * 0.30 * b.w - f, q)); }
-      float m = max(lid(a.xyz, p), lid(b.xyz, p)), w = fwidth(m) + 0.002; c = mix(c, lit(row(${PAINT}).rgb * 0.96, N, 1.0), smoothstep(-w, w, m)); c = mix(c, INK, smoothstep(0.05 + w, 0.05 - w, abs(m)) * step(0.15, p.z));
-      float rf = fwidth(vU.z) + 0.0004; c = mix(INK, c, smoothstep(0.0065 - rf, 0.0065 + rf, vU.z)); gl_FragColor = vec4(c, 1.0); return;
+      float m = max(lid(a.xyz, p), lid(b.xyz, p)), w = fwidth(m) + 0.002; c = mix(c, lit(row(${PAINT}).rgb * 0.96, N, 1.0), smoothstep(-w, w, m)); c = mix(c, edgeOf(c), smoothstep(0.05 + w, 0.05 - w, abs(m)) * step(0.15, p.z));
+      float rf = fwidth(vU.z) + 0.0004; c = mix(edgeOf(c), c, smoothstep(0.0065 - rf, 0.0065 + rf, vU.z)); gl_FragColor = vec4(c, 1.0); return;
     }
     vec3 base = vC; if (vT.w > 0) { // what the cloth is printed with
       vec3 q = vRest, two = row(${PAINT + 3}).rgb; float u, k = 0.0; if (vT.w == 1) { u = q.y * 11.0; k = abs(fract(u) - 0.5) - 0.25; k = smoothstep(-fwidth(u), fwidth(u), k); } else if (vT.w == 2) { u = atan(q.x, q.z) * 4.2; k = abs(fract(u) - 0.5) - 0.32; k = smoothstep(-fwidth(u), fwidth(u), k); }
@@ -67,9 +67,9 @@ const BODY_F = /* glsl */`
       c = mix(c, INK, ink); } }
     gl_FragColor = vec4(c, 1.0);
   }`
-const INK_V = `varying float vR; ${LOOK_V}
-  void main() { vec3 W, N; vR = 1.0; if (tag.w < 0.5 || !stand(_sn.xyz, W, N)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; } vec4 mv = viewMatrix * vec4(W, 1.0); float d = max(-mv.z, 0.1), k = tag.w / 127.5; if (int(tag.x + 0.5) == 2) { vR = uw.z; k *= smoothstep(0.009, 0.016, uw.z); } vec3 n = normalize(mat3(viewMatrix) * N); float t = inkPx(d) * d * uInk.z * k; mv.xyz += n * t; mv.z -= t * 0.4; gl_Position = projectionMatrix * mv; }`
-const INK_F = `varying float vR; ${THIN_F} void main() { thin(); if (vR < 0.010) discard; gl_FragColor = vec4(0.043, 0.035, 0.063, 1.0); }`
+const INK_V = `varying float vR; varying vec3 vInk; ${LOOK_V}
+  void main() { vec3 W, N; vR = 1.0; if (tag.w < 0.5 || !stand(_sn.xyz, W, N)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; } vec4 mv = viewMatrix * vec4(W, 1.0); float d = max(-mv.z, 0.1), k = tag.w / 127.5; if (int(tag.x + 0.5) == 2) { vR = uw.z; k *= smoothstep(0.009, 0.016, uw.z); } vec3 n = normalize(mat3(viewMatrix) * N); float t = inkPx(d) * d * uInk.z * k * pen(uPenP, n, d); int sl = int(tag.y + 0.5); vInk = inked(uPenP, sl > 0 ? row(${PAINT} + sl - 1).rgb : color.rgb); if (t < 1e-6) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; } mv.xyz += n * t; mv.z -= t * 0.4; gl_Position = projectionMatrix * mv; }`
+const INK_F = `varying float vR; varying vec3 vInk; ${THIN_F} void main() { thin(); if (vR < 0.010) discard; gl_FragColor = vec4(vInk, 1.0); }`
 const CAST_V = `${LOOK_V} void main() { vec3 W, N; if (tag.x > 1.5 && tag.x < 3.5 || row(${FACE + 21}).w > 0.5 || !stand(normal, W, N)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; } gl_Position = projectionMatrix * viewMatrix * vec4(W, 1.0); }`
 
 /** the colours they came in, and what they put on this morning */

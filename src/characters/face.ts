@@ -42,12 +42,12 @@ const eyeMat = (white: THREE.Color, pupil: number) => new THREE.ShaderMaterial({
       float v = min(dot(N, uKey) * 0.5 + 0.5, 1.0); vec3 c = uWhite * mix(vec3(0.82, 0.80, 0.90), vec3(1.0), band(0.34, v, 0.02));
       if (uStyle > 0.5) c = mix(bodyLit(uWhite, N, vW, 1.0), uWhite, 0.45); else c = warmed(c, c, groundTex(vW).r * 0.4 + uWarm * 0.6); float rr = vR + uGrow, rf = fwidth(rr) + 0.0004; float dark = smoothstep(uPupil - f, uPupil + f, a);
       if (uGlint > 0.02) { vec3 g = normalize(L + vec3(-0.42, 0.46, 0.0) * uPupil); float b = acos(clamp(dot(p, g), -1.0, 1.0)); dark = max(dark, smoothstep(uPupil * 0.30 * uGlint + f, uPupil * 0.30 * uGlint - f, b)); }
-      c = mix(vec3(0.045, 0.035, 0.07), c, dark * smoothstep(uRim - rf, uRim + rf, rr)); gl_FragColor = vec4(c * mix(0.8, 1.0, uPower), 1.0); }`,
+      c = mix(vec3(0.045, 0.035, 0.07), c, dark); if (uStyle > 1.5 && uStyle < 2.5) { float h = dot(N, normalize(normalize(cameraPosition - vW) + vec3(-0.30, 0.72, 0.0))); c = mix(c, vec3(1.0), 0.92 * smoothstep(0.9885, 0.9925, h)); } c = mix(edgeOf(c), c, smoothstep(uRim - rf, uRim + rf, rr)); gl_FragColor = vec4(c * mix(0.8, 1.0, uPower), 1.0); }`,
 })
 const lidMat = (c: THREE.Color, warm: { value: number }) => new THREE.ShaderMaterial({
   uniforms: { ...U, uC: { value: c }, uWarm: warm, uLid: { value: new THREE.Vector4() } }, vertexShader: LID_VS, side: THREE.DoubleSide,
   fragmentShader: `varying vec3 vN; varying vec3 vW; varying float vK; uniform vec3 uC; uniform float uWarm; ${LIGHT_F} ${THIN_F}
-    void main() { thin(); vec3 N = normalize(vN); vec3 c; if (uStyle > 0.5) c = bodyLit(uC, N, vW, 1.0); else { c = cel(uC, dot(N, uKey) * 0.5 + 0.5); c = warmed(c, uC, groundTex(vW).r * 0.8 + uWarm); } gl_FragColor = vec4(mix(c, vec3(0.045, 0.035, 0.07), step(0.5, vK)) * mix(0.8, 1.0, uPower), 1.0); }`,
+    void main() { thin(); vec3 N = normalize(vN); vec3 c; if (uStyle > 0.5) c = bodyLit(uC, N, vW, 1.0); else { c = cel(uC, dot(N, uKey) * 0.5 + 0.5); c = warmed(c, uC, groundTex(vW).r * 0.8 + uWarm); } gl_FragColor = vec4(mix(c, edgeOf(c), step(0.5, vK)) * mix(0.8, 1.0, uPower), 1.0); }`,
 })
 /** uBrow: height angle, tilt, arch, thickness; uSize: eye radii and half width of the brow in radians */
 const browMat = (c: THREE.Color, r: number[], warm: { value: number }) => new THREE.ShaderMaterial({
@@ -56,13 +56,13 @@ const browMat = (c: THREE.Color, r: number[], warm: { value: number }) => new TH
     vec3 line(float s) { float az = s * uSize.w, el = uBrow.x + uBrow.y * s + uBrow.z * (0.5 - s * s), e = min(el, 1.18), over = max(el - 1.18, 0.0); vec3 q = vec3(sin(az) * cos(e * 0.72), sin(e), cos(az) * cos(e * 0.80)) * uSize.xyz * 1.05; q.y += over * uSize.y * 0.40; q.z -= over * uSize.z * 0.25; return q; }
     void main() { float s = position.x, th = uBrow.w * (0.30 + 0.70 * pow(max(1.0 - s * s, 0.0), 0.42)); vec3 a = line(s), t = normalize(line(s + 0.04) - line(s - 0.04)), o = normalize(vec3(a.xy * 0.35, a.z)), u = normalize(cross(o, t)); o = cross(t, u);
       vec3 n = u * position.y + o * position.z, p = a + (u * position.y * 1.05 + o * position.z * 0.85) * th + t * s * th * 0.4 * step(0.99, abs(s)); vK = aInk; vN = normalize(mat3(modelMatrix) * n); vec4 w = modelMatrix * vec4(p, 1.0); vW = w.xyz; vec4 mv = viewMatrix * w;
-      if (aInk > 0.5) { float d = max(-mv.z, 0.1); mv.xyz += normalize(mat3(viewMatrix) * vN + mat3(modelViewMatrix) * t * s * step(0.99, abs(s))) * inkPx(d) * d * uInk.z * 1.05; } gl_Position = projectionMatrix * mv; }`,
+      if (aInk > 0.5) { float d = max(-mv.z, 0.1); mv.xyz += normalize(mat3(viewMatrix) * vN + mat3(modelViewMatrix) * t * s * step(0.99, abs(s))) * inkPx(d) * d * uInk.z * 1.05 * uPenP.x; } gl_Position = projectionMatrix * mv; }`,
   fragmentShader: `varying vec3 vN; varying vec3 vW; varying float vK; uniform vec3 uC; uniform float uWarm; ${LIGHT_F} ${THIN_F}
     void main() { thin(); vec3 N = normalize(vN); vec3 c; if (uStyle > 0.5) c = bodyLit(uC, N, vW, 1.0); else { c = cel(uC, dot(N, uKey) * 0.5 + 0.5); c = warmed(c, uC, groundTex(vW).r * 0.8 + uWarm); } gl_FragColor = vec4(mix(c, vec3(0.043, 0.035, 0.063), step(0.5, vK)) * mix(0.8, 1.0, uPower), 1.0); }`,
 })
 /** outline of the ball itself: only where it stands clear of the head, so it never pokes through the skin */
 const inkBall = new THREE.ShaderMaterial({ side: THREE.BackSide, uniforms: U as any,
-  vertexShader: `attribute float aRim; varying float vR; uniform vec4 uInk; void main() { vR = aRim; vec4 mv = modelViewMatrix * vec4(position, 1.0); float d = max(-mv.z, 0.1); mv.xyz += normalize(mat3(modelViewMatrix) * position) * mix(uInk.x, uInk.y, smoothstep(3.0, 48.0, d)) * d * uInk.z * 1.1 * smoothstep(0.009, 0.016, aRim); gl_Position = projectionMatrix * mv; }`,
+  vertexShader: `attribute float aRim; varying float vR; uniform vec4 uInk, uPenP; void main() { vR = aRim; vec4 mv = modelViewMatrix * vec4(position, 1.0); float d = max(-mv.z, 0.1); mv.xyz += normalize(mat3(modelViewMatrix) * position) * mix(uInk.x, uInk.y, smoothstep(3.0, 48.0, d)) * d * uInk.z * 1.1 * uPenP.x * smoothstep(0.009, 0.016, aRim); gl_Position = projectionMatrix * mv; }`,
   fragmentShader: `varying float vR; ${THIN_F} void main() { thin(); if (vR < 0.010) discard; gl_FragColor = vec4(0.043, 0.035, 0.063, 1.0); }` })
 const col = (s: string) => new THREE.Color().setStyle(s, THREE.NoColorSpace as any)
 

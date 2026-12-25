@@ -10,8 +10,10 @@ export interface Look {
   id: string; name: string; say: string
   paint: Partial<Record<Name, string>>; /** pull the purple out of whatever isn't listed: 0 not at all, 1 to grey */ grey: number
   /** the station's own light: under open sky, left over indoors, and the big lamp in the ribs */ amb: Tint; dim: Tint; key: Tint
-  lamps: Record<string, Tint>; shade: Tint; tones: [number, number, number, number]; face: [number, number, number, number]; ink: number; far: [number, number, number, number]; halo: number; /** see uMood and uGrit in shared.ts */ mood: [number, number, number, number]; grit: [number, number]; /** see uWash */ wash?: [number, number]; /** things that move are drawn as cels */ cel?: boolean
+  lamps: Record<string, Tint>; shade: Tint; tones: [number, number, number, number]; face: [number, number, number, number]; ink: number; far: [number, number, number, number]; halo: number; /** see uMood and uGrit in shared.ts */ mood: [number, number, number, number]; grit: [number, number]; /** see uWash */ wash?: [number, number]; /** things that move are drawn as cels */ cel?: boolean; /** one of the newer ways of drawing altogether: see ways.ts, and the notes beside each of these in shared.ts */ way?: Way
 }
+type V4 = [number, number, number, number]
+export interface Way { style: 2 | 3 | 4; dome: Tint; floor: Tint; hollow: Tint; form: V4; formW: V4; film?: V4; coat?: V4; penP: V4; penW: V4; penI: number; blur: number; /** stars, planets: see uSky */ sky?: [number, number, number] }
 const t = (k: number, r = 1, g = 1, b = 1): Tint => [k * r, k * g, k * b]
 
 /** what the station is made of, without the violet varnish */
@@ -24,7 +26,38 @@ const STATION: Look['paint'] = {
   mwall: '#8f9391', mwalllt: '#a9aca8', mwalldk: '#707675', mrib: '#465055', mriblt: '#606b70', mribdk: '#323a3f', mfloor: '#7f8484', mfloor2: '#949896', mfloordk: '#6b7171', mceil: '#747a7a', mteal: '#2b6c72', mtealdk: '#1f4f55', aptwall: '#a3a59f', aptwalldk: '#858984', lattice: '#5f6b72', latticedk: '#475157', cityp: '#66707a', tow1: '#9ea19d', tow1lt: '#b4b6b1', tow1dk: '#7a7f7c', tow3: '#8995a0', tow3lt: '#a0abb4', tow3dk: '#68747f',
   farhull: '#454d55', farhull2: '#555e66', plum: '#6f7f63', plumlt: '#94a37f', stalk: '#7d8a70',
 }
+/** cool stone, periwinkle ground, blue-green leaves, and every door the colour its family chose. Warm colours are kept for windows, lamps, food and people */
+const EVENING: Look['paint'] = {
+  road: '#787fb0', road2: '#7077a8', walk: '#999dc2', curb: '#b3b6d2', plaza: '#9094bd', hatch: '#6a7098', deck: '#7f84a8', lawn: '#4f8f72', lawn2: '#599a7b', lawndk: '#3f7762', soil: '#4c4766',
+  hull: '#b3b9c9', hulllt: '#cacfdc', hulldk: '#8b93a9', hullin: '#e0dbd6', stonecap: '#969db3', stoneblue: '#a6b0cb', cream: '#d9c9ba', cream2: '#cebcab', creamdk: '#a99a92', creamwarm: '#e2c9ae', plaster: '#dccbb9',
+  hullw: '#c6c1c0', hullwlt: '#d9d5d2', hullwdk: '#9c979f', hullb: '#a4b1c9', hullblt: '#bbc6d9', hullbdk: '#7f8ca8', hullg: '#aebbb9', hullglt: '#c4cfcb', hullgdk: '#889797', hullr: '#c3b3ba', hullrlt: '#d6c8cc', hullrdk: '#9b8b98',
+  rib: '#5a6286', riblt: '#6d759a', ribdk: '#414867', shutter: '#9fa6ba', steel: '#8f98b0', pipe: '#6c7599', metal: '#a9b0c4', metaldk: '#6b7391', grey: '#959cb0', greydk: '#626a85', chrome: '#c3c9d8', chromedk: '#7f88a1', chromelt: '#e4e8f0', offwhite: '#dedde4', white: '#f0eef0', awnwhite: '#ece4e0', bone: '#eee2d0', bonedk: '#c2b5ab',
+  teal: '#3a86a2', tealdk: '#2b6a86', frame: '#4a5b82', framedk: '#364463', gasket: '#3a7f98', gasketdk: '#2b6078', glassblue: '#6d93bb', lamp: '#5f6bab', lampdk: '#4a5488', trash: '#51679a', trashdk: '#3e4f78', bench: '#c9604a', benchleg: '#4b5678', aquadk: '#2f7f82', aqua: '#46a6a3', aqualt: '#83cdc3',
+  beam: '#4b5579', beamdk: '#363e5c', bulk: '#3c4566', bulk2: '#4a5376', bulk3: '#2c334d', farhull: '#434c70', farhull2: '#525c82',
+  coral: '#e06a54', corallt: '#f3987c', coraldk: '#bd4f42', red: '#cc4540', reddk: '#a03338', awnred: '#cb4540', fascia: '#b83b3f', lampglow: '#fff0a4', window: '#fdd253',
+  wallin: '#ecd08a', wallcream: '#f0e0b6', ceilin: '#f3e0b0', floorin: '#b98a63', livwall: '#ecd08b', livceil: '#f3e0b1', livfloor: '#b98a64', hallwall: '#ecd08c', hallfloor: '#b98a65', kitwall: '#f0e0b7', kitfloor: '#a87a56', bedwall: '#a9c6bd', bedceil: '#efe2bd', bedfloor: '#a87a57',
+  bush: '#3e8a78', bushdk: '#2f6d64', bushlt: '#63ab86', bushlo: '#285a57', moss: '#4a8a6d', mosslt: '#74b184', leaf: '#4f9a72', leafblue: '#3f7fa0', fern: '#3f8f88', fernlt: '#8fd0b2', ferndk: '#2f6c6c', lime: '#a8cf6a', limedk: '#7fa855',
+}
+/** the light that goes with it. Cool and even from the sky, and every lamp only as big as the thing it's for */
+const DUSK = { amb: [0.115, 0.135, 0.225] as Tint, dim: [0.24, 0.22, 0.25] as Tint, key: [0.26, 0.30, 0.44] as Tint, lamps: { lobby: [1.5, 1.35, 1.1], court: [1.8, 1.6, 1.3], hall: [1.5, 1.35, 1.1], flat: [1.4, 1.25, 1.0], bridge: [1.5, 1.35, 1.1], wash: t(1), street: [1.6, 1.28, 0.85], low: [2.1, 1.52, 0.9], signs: t(1.05), shop: [1.6, 1.36, 0.95], homes: [1.6, 1.44, 1.12], housebig: [0.8, 0.75, 0.66], houselamp: [2.7, 2.45, 2.0], bedbig: [0.7, 0.68, 0.64], bedlamp: [3.4, 3.0, 2.4] } as Record<string, Tint>,
+  shade: [0.40, 0.42, 0.62] as Tint, tones: [1, 0.5, 0, 0] as V4, face: [0.72, 1.25, 0.45, 0.3] as V4, ink: 0, far: [0.022, 0.028, 0.055, 0.30] as V4, halo: 1.0, mood: [0.50, 1.05, 0.5, 0.55] as V4, grit: [0.05, 0.02] as [number, number] }
 export const LOOKS: Look[] = [
+  { id: 'film', name: 'The film', say: 'no outlines anywhere: soft light, soft shade, and shapes that hold themselves up', grey: 0, paint: { ...EVENING }, ...DUSK,
+    way: { style: 2, dome: [0.94, 1.0, 1.14], floor: [0.56, 0.54, 0.64], hollow: [0.23, 0.24, 0.36], form: [0.35, 0.62, 0.16, 0.5], formW: [0.10, 0.55, 0.10, 0.30], film: [1.05, 0.35, 1.14, 0.2], penP: [0, 0, 0, 1e5], penW: [0, 0, 0, 1e5], penI: 0, blur: 1, sky: [1.9, 1, 1] } },
+  { id: 'both', name: 'Two departments', say: 'the place is painted with light and has no lines; the people are drawn, each in a darker version of their own colours', grey: 0, paint: { ...EVENING }, ...DUSK,
+    way: { style: 2, dome: [0.94, 1.0, 1.14], floor: [0.56, 0.54, 0.64], hollow: [0.23, 0.24, 0.36], form: [0.35, 0.62, 0.12, 0.35], formW: [0.10, 0.55, 0.10, 0.30], film: [1.05, 0.35, 1.14, 0.2], penP: [1.05, 0.45, 0.8, 40], penW: [0, 0, 0, 1e5], penI: 0, blur: 1, sky: [1.9, 1, 1] } },
+  { id: 'cel', name: 'Saturday morning', say: 'paint out of a pot: one colour in the light, one in the shade, people in thick ink', grey: 0, paint: { ...EVENING },
+    amb: [0.3, 0.32, 0.42], dim: [0.42, 0.40, 0.44], key: [0.5, 0.5, 0.6], lamps: { street: [2.4, 2.0, 1.4], low: [2.6, 2.0, 1.3], signs: t(1.4), shop: [2.2, 2.0, 1.5], homes: [1.6, 1.4, 1.0], housebig: [0.9, 0.85, 0.75], houselamp: [2.8, 2.6, 2.1], bedbig: [0.8, 0.8, 0.75], bedlamp: [3.6, 3.2, 2.6], hall: [1.4, 1.3, 1.1], lobby: [1.4, 1.3, 1.1], court: [1.7, 1.5, 1.3], flat: [1.3, 1.2, 1.0], bridge: [1.4, 1.3, 1.1] },
+    shade: [0.62, 0.60, 0.80], tones: [1, 0, 0, 0], face: [0.95, 1.3, 0.3, 0], ink: 0, far: [0.035, 0.040, 0.075, 0.30], halo: 1, mood: [0.2, 1, 0.5, 0.45], grit: [0, 0],
+    way: { style: 3, dome: [1.0, 1.0, 1.0], floor: [0.80, 0.80, 0.90], hollow: [0.55, 0.55, 0.74], form: [0.46, 0, 0, 0], formW: [0, 0.6, 0, 0], coat: [0.075, 0.22, 0.62, 0], penP: [1.5, 0.35, 0, 1e5], penW: [0.62, 0.2, 0.75, 34], penI: 0.6, blur: 0, sky: [1.7, 0, 0] } },
+  { id: 'cut', name: 'Cut paper', say: 'the same two pots of paint and no pen at all. A shape has to be a good shape', grey: 0, paint: { ...EVENING },
+    amb: [0.3, 0.32, 0.42], dim: [0.42, 0.40, 0.44], key: [0.5, 0.5, 0.6], lamps: { street: [2.4, 2.0, 1.4], low: [2.6, 2.0, 1.3], signs: t(1.4), shop: [2.2, 2.0, 1.5], homes: [1.6, 1.4, 1.0], housebig: [0.9, 0.85, 0.75], houselamp: [2.8, 2.6, 2.1], bedbig: [0.8, 0.8, 0.75], bedlamp: [3.6, 3.2, 2.6], hall: [1.4, 1.3, 1.1], lobby: [1.4, 1.3, 1.1], court: [1.7, 1.5, 1.3], flat: [1.3, 1.2, 1.0], bridge: [1.4, 1.3, 1.1] },
+    shade: [0.62, 0.60, 0.80], tones: [1, 0, 0, 0], face: [0.95, 1.3, 0.3, 0], ink: 0, far: [0.035, 0.040, 0.075, 0.30], halo: 1, mood: [0.2, 1, 0.5, 0.45], grit: [0, 0],
+    way: { style: 3, dome: [1.0, 1.0, 1.0], floor: [0.80, 0.80, 0.90], hollow: [0.55, 0.55, 0.74], form: [0.46, 0, 0, 0], formW: [0, 0.6, 0, 0], coat: [0.075, 0.22, 0.62, 0], penP: [0, 0, 0, 1e5], penW: [0, 0, 0, 1e5], penI: 0, blur: 0, sky: [1.7, 0, 0] } },
+  { id: 'gouache', name: 'On black paper', say: 'painted by hand on black. Where no light falls nobody has painted anything, and space is only where the paper shows', grey: 0, paint: { ...EVENING },
+    amb: [0.034, 0.042, 0.066], dim: [0.075, 0.068, 0.078], key: [0.12, 0.14, 0.21], lamps: { street: [1.9, 1.55, 1.05], low: [2.3, 1.75, 1.1], signs: t(1.3), shop: [1.9, 1.65, 1.2], homes: [2.0, 1.75, 1.25], housebig: [0.7, 0.62, 0.5], houselamp: [3.2, 2.85, 2.2], bedbig: [0.5, 0.48, 0.45], bedlamp: [4.0, 3.5, 2.7], hall: [1.6, 1.4, 1.1], lobby: [1.6, 1.4, 1.1], court: [2.0, 1.7, 1.3], flat: [1.6, 1.4, 1.1], bridge: [1.6, 1.4, 1.1] },
+    shade: [0.24, 0.26, 0.40], tones: [1, 0, 0, 0], face: [0.8, 1.2, 0.5, 0], ink: 0, far: [0.020, 0.024, 0.036, 0.30], halo: 0.9, mood: [0.35, 1.05, 0.5, 0.6], grit: [0.16, 0.10],
+    way: { style: 4, dome: [1.12, 1.07, 0.98], floor: [0.80, 0.80, 0.90], hollow: [0.30, 0.33, 0.50], form: [0.06, 0, 0, 0.55], formW: [0.05, 0.35, 0, 0], coat: [-3.35, -1.95, -0.55, 2.6], penP: [0, 0, 0, 1e5], penW: [0, 0, 0, 1e5], penI: 0, blur: 0.4, sky: [2.1, 0, 0] } },
   { id: 'classic', name: 'As it was', say: 'the game before this experiment', paint: {}, grey: 0, amb: t(0), dim: t(0), key: t(0), lamps: {}, shade: t(1), tones: [1, 1, 0, 0], face: [1, 1, 1, 0], ink: 0, far: [0, 0, 0, 0], halo: 1, mood: [0, 1, 0.7, 0], grit: [0.14, 0] },
   { id: 'mix', name: 'Saturday', say: 'the old paint box, with lamps that light things', grey: 0, paint: {
       livwall: '#a9dcb4', livceil: '#e9efd8', livfloor: '#c4855a', hallwall: '#c3b0e0', hallceil: '#e4daf0', hallfloor: '#bd8157', kitwall: '#f4e48c', kitceil: '#fbf6dc', kitfloor: '#5fa39a', bedwall: '#76a8d8', bedceil: '#a9cbe6', bedfloor: '#a8744f', parwall: '#f0d79a', parceil: '#f5e8c8', parfloor: '#a87450', shopwall: '#f4e2bc', shopdado: '#d2503f' },
@@ -87,6 +120,7 @@ export function stockUp(g: THREE.BufferGeometry) { const a = g.getAttribute('col
 /** anybody else who wants to know when everything's been repainted */
 export const relit = new Set<(l: Look) => void>()
 export function setLook(id: string, air: Air | null) {
-  look = LOOKS.find(l => l.id === id) ?? LOOKS[0]; const L = look; for (const [a, was] of stock) coat(a, was); U.uStyle.value = L.id === 'classic' ? 0 : 1
+  look = LOOKS.find(l => l.id === id) ?? LOOKS[0]; const L = look; for (const [a, was] of stock) coat(a, was); const w = L.way; U.uStyle.value = w ? w.style : L.id === 'classic' ? 0 : 1
+  U.uPenP.value.fromArray(w?.penP ?? [1, 0, 0, 1e5]); U.uPenW.value.fromArray(w?.penW ?? [1, 0, 0, 1e5]); U.uPenI.value = w?.penI ?? 1; U.uCutI.value.x = w ? w.penW[0] : 1; U.uBlur.value = w?.blur ?? 0; U.uSky.value.fromArray(w?.sky ?? [1, 0, 0]); if (w) { U.uDome.value.fromArray(w.dome); U.uFloor.value.fromArray(w.floor); U.uHollow.value.fromArray(w.hollow); U.uForm.value.fromArray(w.form); U.uFormW.value.fromArray(w.formW); U.uFilm.value.fromArray(w.film ?? [1, 0, 1, 0]); U.uCoat.value.fromArray(w.coat ?? [0, 0, 0, 0]) }
   U.uAmb.value.fromArray(L.amb); U.uDim.value.fromArray(L.dim); U.uKeyC.value.fromArray(L.key); U.uShade.value.fromArray(L.shade); U.uTones.value.fromArray(L.tones); U.uFace.value.fromArray(L.face); U.uInkLit.value = L.ink; U.uFar.value.fromArray(L.far); U.uHalo.value = L.halo; U.uMood.value.fromArray(L.mood); U.uGrit.value.fromArray(L.grit); U.uCel.value = L.cel ? 1 : 0; U.uWash.value.fromArray(L.wash ?? [0, 0]); air?.mix(L.lamps); for (const f of relit) f(L)
 }

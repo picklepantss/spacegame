@@ -1,5 +1,6 @@
 /** Uniforms and GLSL shared by every material. Colours are authored in display space, as on a 2005 console, so there is no tone mapping. */
 import * as THREE from 'three'
+import { PEN_V, WAYS_F } from './ways'
 
 export const U = {
   uTime: { value: 0 },
@@ -41,7 +42,7 @@ export const U = {
   /** people: x darkest and y brightest they're allowed to get, z how much coloured light they take, w edge light */
   uFace: { value: new THREE.Vector4(0.5, 1.2, 0.5, 0.5) },
   /** lines on scenery: how far from black (0) towards the colour of the light they sit in */
-  uInkLit: { value: 0 }, uHalo: { value: 1 },
+  uInkLit: { value: 0 }, uHalo: { value: 1 }, /** what's outside. x how big the stars are, y how softly day turns to night on a planet, z a thin glow round its edge */ uSky: { value: new THREE.Vector3(1, 0, 0) },
   /** somebody nearer the lens than this many metres goes thin, so you can see past them */
   uThin: { value: 0 },
   /** and somebody standing right in front of Ham goes thin just there: where he is on the picture (x, y), how big he is (z), and how near is in front (w) */
@@ -49,9 +50,13 @@ export const U = {
   /** indoors: flat cuts through the scenery, how far gone each one is, and the floor (which stays). They only go as far as the walls of this house (uCutB, measured along uCutX and uCutZ), or as far as Ham (uCutD). Nobody behind uCutP is cut, unless they're in the house */
   uCut: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) }, uCutK: { value: new Array<number>(6).fill(0) }, /** and how much of that was only for the coats on the wall. People don't go with the coats */ uCutU: { value: new Array<number>(6).fill(0) }, uCutY: { value: new THREE.Vector4() }, uCutX: { value: new THREE.Vector4() }, uCutZ: { value: new THREE.Vector4() }, uCutB: { value: new THREE.Vector4() }, uCutD: { value: 0 }, uCutP: { value: 0 }, /** is anything cut at all? */ uCutN: { value: 0 }, /** a house with one side off: downstairs (under x) stays this much further forward (y) */ uCutH: { value: new THREE.Vector2() },
   /** and tall furniture that's been wheeled out of shot: middle and half its size (a negative one: it's round), which way it's turned and how far gone, and the wall behind it and the ceiling over it, which stay */
-  uCutO: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) }, uCutR: { value: Array.from({ length: 4 }, () => new THREE.Vector3()) }, uCutW: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) },
+  uCutO: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) }, uCutR: { value: Array.from({ length: 4 }, () => new THREE.Vector3()) }, uCutW: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) }, /** x: how much ink the cut is drawn in; none, and it's just an edge */ uCutI: { value: new THREE.Vector2(1, 0) },
   /** what distance does: colour, and how much of it by 80 metres */
   uFar: { value: new THREE.Vector4(0.03, 0.035, 0.04, 0.4) },
+  /** the newer ways of drawing (uStyle 2 and up, see ways.ts): light from above, light back up off the floor, and what the insides of corners tend to; how form turns, on people and on places; light into picture; the coats of paint */
+  uDome: { value: new THREE.Vector3(1, 1, 1) }, uFloor: { value: new THREE.Vector3(1, 1, 1) }, uHollow: { value: new THREE.Vector3(0.4, 0.4, 0.4) }, uForm: { value: new THREE.Vector4(0.3, 0.6, 0.1, 0.2) }, uFormW: { value: new THREE.Vector4(0.2, 0.5, 0.1, 0.1) }, uFilm: { value: new THREE.Vector4(1, 0, 1, 0) }, uCoat: { value: new THREE.Vector4(0, 0, 0, 0) },
+  /** the pen, for people and for places */
+  uPenP: { value: new THREE.Vector4(1, 0, 0, 1e5) }, uPenW: { value: new THREE.Vector4(1, 0, 0, 1e5) }, /** and for the lines inside a shape */ uPenI: { value: 1 }, /** how blurred a shadow is: 0 cut out, 1 soft */ uBlur: { value: 0 },
   uSoft: { value: 0 }, // 0: orange street lamps, 1: the calmer light indoors
 }
 
@@ -62,7 +67,7 @@ const CUT_U = /* glsl */`uniform vec4 uCut[6], uCutY, uCutX, uCutZ, uCutB; unifo
   vec2 cutPlan(vec3 s) { return vec2(uCutX.x + dot(uCutX.yzw, s), uCutZ.x + dot(uCutZ.yzw, s)); }
   bool cutHere(vec3 s, vec2 g, float near) { return s.x < near || (all(greaterThan(g, uCutB.xy)) && all(lessThan(g, uCutB.zw))); }`
 /** the missing fourth wall: scenery on our side of it isn't there. Along the very edge it's drawn in ink: how much ink (less than none: it's gone), and (cutA) how much of this dot is left. Everything's measured in dots, so the edge is as smooth as any other */
-export const CUT_F = /* glsl */`${CUT_U} uniform float uCutD, uCutN; uniform vec2 uCutH; uniform vec4 uCutO[4], uCutW[4]; uniform vec3 uCutR[4]; float cutA = 1.0; vec3 cutSx, cutSy;
+export const CUT_F = /* glsl */`${CUT_U} uniform float uCutD, uCutN; uniform vec2 uCutH, uCutI; uniform vec4 uCutO[4], uCutW[4]; uniform vec3 uCutR[4]; float cutA = 1.0; vec3 cutSx, cutSy;
   float cutDots(float v, vec3 k) { float f = abs(dot(k, cutSx)) + abs(dot(k, cutSy)); return f < 0.5 ? v / max(f, 1e-5) : v * 1e5; }
   float cutaway() {
     vec3 s = vec3(1.0, gl_FragCoord.xy) / gl_FragCoord.w; cutSx = dFdx(s); cutSy = dFdy(s);
@@ -90,6 +95,7 @@ export const PARS_V = /* glsl */`
     return p;
   }
   float inkPx(float d) { return mix(uInk.x, uInk.y, smoothstep(3.0, 48.0, d)); }
+  ${PEN_V}
 `
 
 const UP = /* glsl */`uniform highp sampler3D uUpA; uniform vec3 uUpO; uniform vec3 uUpS; uniform vec2 uUpP; uniform vec4 uTurn; uniform vec4 uRing;
@@ -97,16 +103,16 @@ const UP = /* glsl */`uniform highp sampler3D uUpA; uniform vec3 uUpO; uniform v
   bool upstairs(vec3 p, out vec3 q, out float on) { on = 0.0; if (uUpS.x <= 0.0 || p.y < uUpO.y) return false; vec2 d = p.xz - uTurn.xy; float r = length(d); if (r > uRing.x && r < uRing.y && p.y > uRing.z && p.y < uRing.w) { on = 1.0; p.xz = uTurn.xy + vec2(d.x * uTurn.z - d.y * uTurn.w, d.x * uTurn.w + d.y * uTurn.z); } q = ((p - uUpO) * uUpS).zyx; vec3 e = abs(q - 0.5); return max(e.x, max(e.y, e.z)) < 0.5; }
   /** how much there is to see by, when the lamps are off */ float night(vec3 p) { vec3 q; float on; return upstairs(p, q, on) ? uUpP.y : 1.0; }
 `
-export const LINE_V = /* glsl */`${UP}uniform highp sampler3D uAirA; uniform vec3 uAirO; uniform vec3 uAirS; uniform vec2 uAirG; uniform float uInkLit; uniform float uPower; uniform vec3 uAmb; uniform vec3 uDim; uniform vec3 uKeyC; uniform vec4 uFar; varying vec3 vInk;
+export const LINE_V = /* glsl */`${UP}uniform highp sampler3D uAirA; uniform vec3 uAirO; uniform vec3 uAirS; uniform vec2 uAirG; uniform float uInkLit; uniform float uPower; uniform vec3 uAmb; uniform vec3 uDim; uniform vec3 uKeyC; uniform vec4 uFar;
   /** a painter's line isn't black: it's a dark version of whatever it goes round, in the light it sits in */
   vec3 lineIn(vec3 w, vec3 of, float d) {
-    vec3 ink = vec3(0.050, 0.040, 0.070); if (uInkLit < 0.01) return ink; vec4 a; float sky, on, pw = uPower, k = 1.0; vec3 q; if (upstairs(w, q, on)) { a = textureLod(uUpA, q, 0.0); sky = a.a; pw = uUpP.x; k = uUpP.y; } else { float hi = step(uAirG.y, w.y), no = step(uAirG.x, w.y) * (1.0 - hi); w.y -= hi * (uAirG.y - uAirG.x); q = ((w - uAirO) * uAirS).zyx; vec3 e = abs(q - 0.5); float i = step(max(e.x, max(e.y, e.z)), 0.5) * (1.0 - no); a = textureLod(uAirA, q, 0.0) * i; sky = mix(1.0, a.a, i); }
+    vec3 ink = vec3(0.050, 0.040, 0.070); if (uStyle > 1.5) return mix(inked(uPenW, of), uFar.rgb, uFar.a * smoothstep(14.0, 80.0, d)); if (uInkLit < 0.01) return ink; vec4 a; float sky, on, pw = uPower, k = 1.0; vec3 q; if (upstairs(w, q, on)) { a = textureLod(uUpA, q, 0.0); sky = a.a; pw = uUpP.x; k = uUpP.y; } else { float hi = step(uAirG.y, w.y), no = step(uAirG.x, w.y) * (1.0 - hi); w.y -= hi * (uAirG.y - uAirG.x); q = ((w - uAirO) * uAirS).zyx; vec3 e = abs(q - 0.5); float i = step(max(e.x, max(e.y, e.z)), 0.5) * (1.0 - no); a = textureLod(uAirA, q, 0.0) * i; sky = mix(1.0, a.a, i); }
     vec3 s = (mix(uDim, uAmb, sky) + uKeyC * sky * 0.5) * k + a.rgb * a.rgb * 4.0 * pw * 0.6; vec3 c = min(pow(pow(of, vec3(2.0)) * s, vec3(0.4545)) * 0.50, vec3(0.42)); c = mix(c, uFar.rgb, uFar.a * smoothstep(14.0, 80.0, d)); return mix(ink, c, uInkLit);
   }
 `
 
 export const LIGHT_F = /* glsl */`
-  uniform vec3 uKey; uniform sampler2D uShadow; uniform mat4 uShadowM; uniform float uShadowOn; uniform float uPower; uniform float uSoft;
+  uniform vec3 uKey; uniform sampler2D uShadow; uniform mat4 uShadowM; uniform float uShadowOn; uniform float uPower; uniform float uSoft; uniform float uBlur;
   uniform sampler2D uGround; uniform vec4 uGroundRect; uniform sampler2D uPaint;
   float castShadow(vec3 w, float nl) {
     if (uShadowOn < 0.5) return 1.0;
@@ -116,7 +122,7 @@ export const LIGHT_F = /* glsl */`
     for (int i = 0; i < 4; i++) { vec2 o = vec2(float(i & 1) - 0.5, float(i >> 1) - 0.5) * 1.3; vec2 uv = s.xy + o * px; vec2 f = fract(uv / px - 0.5); vec2 q = (floor(uv / px - 0.5) + 0.5) * px;
       float c0 = step(s.z - b, texture(uShadow, q).r), c1 = step(s.z - b, texture(uShadow, q + vec2(px.x, 0.0)).r), c2 = step(s.z - b, texture(uShadow, q + vec2(0.0, px.y)).r), c3 = step(s.z - b, texture(uShadow, q + px).r);
       a += mix(mix(c0, c1, f.x), mix(c2, c3, f.x), f.y); }
-    return smoothstep(0.35, 0.65, a * 0.25);
+    return smoothstep(0.35 * (1.0 - uBlur), 1.0 - 0.35 * (1.0 - uBlur), a * 0.25);
   }
   vec4 groundTex(vec3 w) { return texture(uGround, (w.xz - uGroundRect.xy) / uGroundRect.zw); }
   uniform highp sampler3D uAirA; uniform highp sampler3D uAirB; uniform vec3 uAirO; uniform vec3 uAirS; uniform vec2 uAirG; uniform float uStyle; uniform vec3 uAmb; uniform vec3 uDim; uniform vec3 uKeyC; uniform vec3 uShade; uniform vec4 uTones; uniform vec4 uMood; uniform vec2 uWash; uniform vec4 uFace; uniform vec4 uFar; uniform vec4 uSpark[4]; uniform vec3 uSparkC[4];
@@ -126,6 +132,8 @@ export const LIGHT_F = /* glsl */`
     for (int k = 0; k < 4; k++) { vec3 e_ = uSpark[k].xyz - p; float s = dot(e_, e_) / (uSpark[k].w * uSpark[k].w); if (s < 1.0) { vec3 c = uSparkC[k] * (1.0 - s) * (1.0 - s) / (1.0 + s * 9.0); float a1 = dot(r.l, vec3(0.3, 0.59, 0.11)), a2 = dot(c, vec3(0.3, 0.59, 0.11)); r.d = (r.d * a1 + normalize(e_) * a2) / max(a1 + a2, 1e-4); r.l += c; } } return r; }
   float lum(vec3 c) { return dot(c, vec3(0.30, 0.59, 0.11)); }
   /** light adds up the way light does; this puts it on a screen. Bright things keep their colour instead of going white */
+  float band(float a, float v, float w); 
+  ${WAYS_F}
   vec3 show(vec3 c) { float m = max(c.r, max(c.g, c.b)); if (m > 0.55) c *= (0.55 + 0.45 * (1.0 - exp((0.55 - m) / 0.45))) / m; return pow(max(c, vec3(0.0)), vec3(0.4545)); }
   /** scenery: light laid on in a few flat tones, the way a background painter does it. key: is the big lamp on it, cast: is somebody in the way, brush: -1..1 */
   vec3 placeLit(vec3 base, vec3 N, vec3 W, float ao, float key, float shut, float brush) {
@@ -135,6 +143,7 @@ export const LIGHT_F = /* glsl */`
   float band(float a, float v, float w);
   /** people: two flat tones, the light side facing whatever lamp they are actually standing near */
   vec3 bodyLit(vec3 base, vec3 N, vec3 W, float ao) {
+    if (uStyle > 1.5) return bodyWay(base, N, W, ao);
     Air a = air(W + N * 0.22); float o = smoothstep(0.03, 0.45, a.sky), ll = lum(a.l); vec3 V = normalize(cameraPosition - W), d = normalize(a.d * ll * 1.5 + uKey * (lum(uKeyC) * o + 0.05) + vec3(0.0, 0.04, 0.0)); vec3 f = (mix(uDim, uAmb, a.sky) + uKeyC * o) * a.k + a.l * 1.05; float e = lum(f); f = mix(vec3(e), f, uFace.z) * (clamp(e, uFace.x * mix(0.22, 1.0, a.k), uFace.y) / max(e, 0.001));
     float n = (dot(N, d) * 0.5 + 0.5) * mix(0.62, 1.0, ao); vec3 c = pow(base, vec3(2.2)) * f * mix(uShade, vec3(1.0), band(0.43, n, 0.025)); float r = 1.0 - max(dot(N, V), 0.0); c += pow(base, vec3(1.6)) * f * uFace.w * band(0.70, r, 0.03) * smoothstep(0.45, 0.62, n); return show(c * mix(0.75, 1.0, uPower));
   }
