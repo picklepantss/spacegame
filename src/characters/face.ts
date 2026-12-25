@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { LIGHT_F, PARS_V, U } from '../render/shared'
+import { LIGHT_F, PARS_V, U, THIN_F } from '../render/shared'
 export type { Mouth } from '../acting/mouth'
 
 /**
@@ -37,8 +37,8 @@ const LID_VS = `attribute float aInk; uniform vec4 uLid; varying vec3 vN; varyin
     c = cos(uLid.y); s = sin(uLid.y); p.xy = vec2(c * p.x - s * p.y, s * p.x + c * p.y); n.xy = vec2(c * n.x - s * n.y, s * n.x + c * n.y); vK = aInk; vN = normalize(mat3(modelMatrix) * n); vec4 w = modelMatrix * vec4(p, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`
 const eyeMat = (white: THREE.Color, pupil: number) => new THREE.ShaderMaterial({
   uniforms: { ...U, uWhite: { value: white }, uLook: { value: new THREE.Vector3(0, 0, 1) }, uPupil: { value: pupil }, uGlint: { value: 0 }, uGrow: { value: 0 }, uRim: { value: 0.008 }, uWarm: { value: 0 } }, vertexShader: VS,
-  fragmentShader: `varying float vR; varying vec3 vP; varying vec3 vN; varying vec3 vW; uniform vec3 uWhite; uniform vec3 uLook; uniform float uPupil; uniform float uGlint; uniform float uGrow; uniform float uWarm; uniform float uRim; ${LIGHT_F}
-    void main() { vec3 p = normalize(vP), N = normalize(vN), L = normalize(uLook); float a = acos(clamp(dot(p, L), -1.0, 1.0)), f = fwidth(a) + 0.004;
+  fragmentShader: `varying float vR; varying vec3 vP; varying vec3 vN; varying vec3 vW; uniform vec3 uWhite; uniform vec3 uLook; uniform float uPupil; uniform float uGlint; uniform float uGrow; uniform float uWarm; uniform float uRim; ${LIGHT_F} ${THIN_F}
+    void main() { thin(); vec3 p = normalize(vP), N = normalize(vN), L = normalize(uLook); float a = acos(clamp(dot(p, L), -1.0, 1.0)), f = fwidth(a) + 0.004;
       float v = min(dot(N, uKey) * 0.5 + 0.5, 1.0); vec3 c = uWhite * mix(vec3(0.82, 0.80, 0.90), vec3(1.0), band(0.34, v, 0.02));
       if (uStyle > 0.5) c = mix(bodyLit(uWhite, N, vW, 1.0), uWhite, 0.45); else c = warmed(c, c, groundTex(vW).r * 0.4 + uWarm * 0.6); float rr = vR + uGrow, rf = fwidth(rr) + 0.0004; float dark = smoothstep(uPupil - f, uPupil + f, a);
       if (uGlint > 0.02) { vec3 g = normalize(L + vec3(-0.42, 0.46, 0.0) * uPupil); float b = acos(clamp(dot(p, g), -1.0, 1.0)); dark = max(dark, smoothstep(uPupil * 0.30 * uGlint + f, uPupil * 0.30 * uGlint - f, b)); }
@@ -46,8 +46,8 @@ const eyeMat = (white: THREE.Color, pupil: number) => new THREE.ShaderMaterial({
 })
 const lidMat = (c: THREE.Color, warm: { value: number }) => new THREE.ShaderMaterial({
   uniforms: { ...U, uC: { value: c }, uWarm: warm, uLid: { value: new THREE.Vector4() } }, vertexShader: LID_VS, side: THREE.DoubleSide,
-  fragmentShader: `varying vec3 vN; varying vec3 vW; varying float vK; uniform vec3 uC; uniform float uWarm; ${LIGHT_F}
-    void main() { vec3 N = normalize(vN); vec3 c; if (uStyle > 0.5) c = bodyLit(uC, N, vW, 1.0); else { c = cel(uC, dot(N, uKey) * 0.5 + 0.5); c = warmed(c, uC, groundTex(vW).r * 0.8 + uWarm); } gl_FragColor = vec4(mix(c, vec3(0.045, 0.035, 0.07), step(0.5, vK)) * mix(0.8, 1.0, uPower), 1.0); }`,
+  fragmentShader: `varying vec3 vN; varying vec3 vW; varying float vK; uniform vec3 uC; uniform float uWarm; ${LIGHT_F} ${THIN_F}
+    void main() { thin(); vec3 N = normalize(vN); vec3 c; if (uStyle > 0.5) c = bodyLit(uC, N, vW, 1.0); else { c = cel(uC, dot(N, uKey) * 0.5 + 0.5); c = warmed(c, uC, groundTex(vW).r * 0.8 + uWarm); } gl_FragColor = vec4(mix(c, vec3(0.045, 0.035, 0.07), step(0.5, vK)) * mix(0.8, 1.0, uPower), 1.0); }`,
 })
 /** uBrow: height angle, tilt, arch, thickness; uSize: eye radii and half width of the brow in radians */
 const browMat = (c: THREE.Color, r: number[], warm: { value: number }) => new THREE.ShaderMaterial({
@@ -57,13 +57,13 @@ const browMat = (c: THREE.Color, r: number[], warm: { value: number }) => new TH
     void main() { float s = position.x, th = uBrow.w * (0.30 + 0.70 * pow(max(1.0 - s * s, 0.0), 0.42)); vec3 a = line(s), t = normalize(line(s + 0.04) - line(s - 0.04)), o = normalize(vec3(a.xy * 0.35, a.z)), u = normalize(cross(o, t)); o = cross(t, u);
       vec3 n = u * position.y + o * position.z, p = a + (u * position.y * 1.05 + o * position.z * 0.85) * th + t * s * th * 0.4 * step(0.99, abs(s)); vK = aInk; vN = normalize(mat3(modelMatrix) * n); vec4 w = modelMatrix * vec4(p, 1.0); vW = w.xyz; vec4 mv = viewMatrix * w;
       if (aInk > 0.5) { float d = max(-mv.z, 0.1); mv.xyz += normalize(mat3(viewMatrix) * vN + mat3(modelViewMatrix) * t * s * step(0.99, abs(s))) * inkPx(d) * d * uInk.z * 1.05; } gl_Position = projectionMatrix * mv; }`,
-  fragmentShader: `varying vec3 vN; varying vec3 vW; varying float vK; uniform vec3 uC; uniform float uWarm; ${LIGHT_F}
-    void main() { vec3 N = normalize(vN); vec3 c; if (uStyle > 0.5) c = bodyLit(uC, N, vW, 1.0); else { c = cel(uC, dot(N, uKey) * 0.5 + 0.5); c = warmed(c, uC, groundTex(vW).r * 0.8 + uWarm); } gl_FragColor = vec4(mix(c, vec3(0.043, 0.035, 0.063), step(0.5, vK)) * mix(0.8, 1.0, uPower), 1.0); }`,
+  fragmentShader: `varying vec3 vN; varying vec3 vW; varying float vK; uniform vec3 uC; uniform float uWarm; ${LIGHT_F} ${THIN_F}
+    void main() { thin(); vec3 N = normalize(vN); vec3 c; if (uStyle > 0.5) c = bodyLit(uC, N, vW, 1.0); else { c = cel(uC, dot(N, uKey) * 0.5 + 0.5); c = warmed(c, uC, groundTex(vW).r * 0.8 + uWarm); } gl_FragColor = vec4(mix(c, vec3(0.043, 0.035, 0.063), step(0.5, vK)) * mix(0.8, 1.0, uPower), 1.0); }`,
 })
 /** outline of the ball itself: only where it stands clear of the head, so it never pokes through the skin */
 const inkBall = new THREE.ShaderMaterial({ side: THREE.BackSide, uniforms: U as any,
   vertexShader: `attribute float aRim; varying float vR; uniform vec4 uInk; void main() { vR = aRim; vec4 mv = modelViewMatrix * vec4(position, 1.0); float d = max(-mv.z, 0.1); mv.xyz += normalize(mat3(modelViewMatrix) * position) * mix(uInk.x, uInk.y, smoothstep(3.0, 48.0, d)) * d * uInk.z * 1.1 * smoothstep(0.009, 0.016, aRim); gl_Position = projectionMatrix * mv; }`,
-  fragmentShader: `varying float vR; void main() { if (vR < 0.010) discard; gl_FragColor = vec4(0.043, 0.035, 0.063, 1.0); }` })
+  fragmentShader: `varying float vR; ${THIN_F} void main() { thin(); if (vR < 0.010) discard; gl_FragColor = vec4(0.043, 0.035, 0.063, 1.0); }` })
 const col = (s: string) => new THREE.Color().setStyle(s, THREE.NoColorSpace as any)
 
 export class Eye {

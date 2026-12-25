@@ -40,11 +40,16 @@ export const U = {
   uFace: { value: new THREE.Vector4(0.5, 1.2, 0.5, 0.5) },
   /** lines on scenery: how far from black (0) towards the colour of the light they sit in */
   uInkLit: { value: 0 }, uHalo: { value: 1 },
+  /** somebody nearer the lens than this many metres goes thin, so you can see past them */
+  uThin: { value: 0 },
   /** what distance does: colour, and how much of it by 80 metres */
   uFar: { value: new THREE.Vector4(0.03, 0.035, 0.04, 0.4) },
   uSoft: { value: 0 }, // 0: orange street lamps, 1: the calmer light indoors
 }
 
+/** first thing in every fragment shader that draws a person */
+export const THIN_F = /* glsl */`uniform float uThin; float weave(vec2 a) { a = floor(a); return fract(a.x * 0.5 + a.y * a.y * 0.75); }
+  void thin() { float q = 1.0 / gl_FragCoord.w; if (q < uThin && q < uThin * mix(0.60, 1.0, weave(gl_FragCoord.xy * 0.5) * 0.25 + weave(gl_FragCoord.xy))) discard; }`
 export const PARS_V = /* glsl */`
   uniform float uTime; uniform vec4 uInk; uniform vec4 uShy[2];
   vec3 swayed(vec3 p, float s) {

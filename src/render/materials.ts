@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { FACE_V, Moulds, moulds } from '../acting/mouth'
-import { LIGHT_F, LINE_V, PARS_V, U } from './shared'
+import { LIGHT_F, LINE_V, PARS_V, THIN_F, U } from './shared'
 
 /** world: stays put. prop: can be moved, opened or picked up. plant: grows */
 type Kind = 'world' | 'ground' | 'actor' | 'prop' | 'plant'
@@ -35,7 +35,13 @@ const FRAG = /* glsl */`
   varying vec3 vC; varying float vAO; varying vec3 vN; varying vec3 vW; varying vec4 vFx;
   uniform vec3 uTint; uniform float uWarm; uniform vec2 uGrit; uniform sampler2D uStroke; uniform float uCel;
   ${LIGHT_F}
+  #ifdef ACTOR
+    ${THIN_F}
+  #endif
   void main() {
+    #ifdef ACTOR
+      thin();
+    #endif
     vec3 N = normalize(vN); if (!gl_FrontFacing) N = -N;
     vec3 V = normalize(cameraPosition - vW); float nl = dot(N, uKey); vec3 base = vC * mix(uTint, vec3(1.0), step(0.5, vFx.z));
     #ifndef ACTOR
@@ -144,7 +150,8 @@ export const hullMat = new THREE.ShaderMaterial({
     }`,
   fragmentShader: `
     #ifdef ACTOR
-      void main() { gl_FragColor = vec4(0.043, 0.035, 0.063, 1.0); }
+      ${THIN_F}
+      void main() { thin(); gl_FragColor = vec4(0.043, 0.035, 0.063, 1.0); }
     #else
       varying vec3 vInk; void main() { gl_FragColor = vec4(vInk, 1.0); }
     #endif`,

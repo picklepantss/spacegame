@@ -69,7 +69,7 @@ export class Game {
   /** make a district the one we are in */
   enter(to: Place) {
     setLook(this.settings.look, to.town.air); this.dir.cancel(); this.fx.clear(); for (const n of to.npcs) if (n.perf) this.acts(n.perf)
-    if (this.place) { this.place.g.removeFromParent(); this.ui.clearBarks(); if (this.place !== to) this.unload(this.place) } this.place?.crowd.go(); this.place = to; to.g.add(to.crowd.g); to.crowd.arrive(); this.scene.add(to.g); to.town.activate(); this.player.col = this.rig.col = to.town.col; this.rig.shut = (a, b) => to.town.shut(a, b); this.near = null; for (const l of this.loose) l.o.removeFromParent(); this.loose = []; if (!to.told) { to.told = true; to.story() }
+    if (this.place) { this.place.g.removeFromParent(); this.ui.clearBarks(); if (this.place !== to) this.unload(this.place) } this.place?.crowd.go(); this.place = to; to.g.add(to.crowd.g); to.crowd.arrive(); this.scene.add(to.g); to.town.activate(); this.player.col = this.rig.col = to.town.col; this.rig.shut = (a, b) => to.town.shut(a, b); this.rig.glass = (a, b) => to.town.pressed(a, b); this.near = null; for (const l of this.loose) l.o.removeFromParent(); this.loose = []; if (!to.told) { to.told = true; to.story() }
   }
   /** go somewhere else, by tube or (quick) by magic */
   /** a place nobody's in needn't stay on the graphics card; it goes back up by itself on the way in */
@@ -169,7 +169,7 @@ export class Game {
     // the view
     const look = this.mode === 'play' || this.mode === 'scope' ? I.takeLook() : (I.takeLook(), { x: 0, y: 0 }); if (this.mode === 'title') { look.x = Math.cos(this.time * 0.22) * 0.0006; look.y = 0 }
     { if ((this.lookT -= dt) < 0 || this.mode !== 'play') this.heard = null; if (this.mode === 'play' && !P.seat && Math.hypot(P.vel.x, P.vel.z) < 0.9) { if (!this.heard) { let b = 7.5; for (const n of [...L.npcs, ...L.others()]) if (((n.a as { talking?: number }).talking ?? 0) > 0 && n.a.root.visible && !n.away && n.near < b && Math.abs(n.pos.y - P.pos.y) < 1.6) { b = n.near; this.heard = n; this.lookT = 2.2 } } this.rig.lean(this.heard && this.heard.pos, P.pos, this.heard && this.heard.headH < 1.1 ? 0.30 : 0.52) } else if (this.mode === 'play') this.rig.lean(null, P.pos) }
-    this.rig.tight = this.town.indoor(P.pos); this.rig.update(dt, P.pos, look, P.heading, P.seat || this.mode !== 'play' ? 0 : Math.hypot(P.vel.x, P.vel.z), P.seat ? 1.12 : 1.30); if (this.mode !== 'scope') P.a.root.visible = this.rig.gap > 0.72; this.clearShot(); this.place.crowd.step(dt, this.rig.cam)
+    this.rig.tight = this.town.indoor(P.pos); this.rig.update(dt, P.pos, look, P.heading, P.seat || this.mode !== 'play' ? 0 : Math.hypot(P.vel.x, P.vel.z), P.seat ? 1.12 : 1.30); U.uThin.value = this.rig.orbit || this.mode === 'scope' ? 0 : this.rig.shot ? 0.55 : 0.95; if (this.mode !== 'scope') P.a.root.visible = this.rig.gap > 0.86; this.clearShot(); this.place.crowd.step(dt, this.rig.cam)
     if (this.mode === 'scope') { const s = this.rig.scope!; const d = this.rig.cam.getWorldDirection(V()); void s; this.ui.scope(true, this.space.sight(d, this.rig.cam.position) || (this.time % 9 < 4 && !this.dragHint ? '' : '')) }
     this.space.update(dt, this.rig.cam.position); this.ui.update(dt, this.rig.cam, this.w, this.h, (this.mode === 'talk' && !this.airy) || this.mode === 'scope'); this.promptAt(); this.yoo?.update(dt)
     const right = V(Math.cos(this.rig.yaw), 0, -Math.sin(this.rig.yaw)); this.sound.update(this.rig.cam.position, right, this.place.mix(), dt)

@@ -3,7 +3,7 @@
  * so any expression can melt into any other and every line keeps the same weight. Units: 1 is half the width of the mouth's patch of skin.
  */
 import * as THREE from 'three'
-import { U } from '../render/shared'
+import { U, THIN_F } from '../render/shared'
 
 export interface MouthShape {
   /** half width */ w: number
@@ -58,9 +58,9 @@ export function mouthMaterial(aspect: number, scale: number, shared: Record<stri
         #include <skinning_vertex>
         vec4 mv = modelViewMatrix * vec4(transformed, 1.0); mv.xyz *= 1.0 - 0.012 / max(0.1, length(mv.xyz)); // a hair proud of the skin, so a raised cheek can't swallow it
         gl_Position = projectionMatrix * mv; }`,
-    fragmentShader: `varying vec2 vU; uniform vec2 uLoop[${LOOP}]; uniform vec4 uTeeth; uniform vec4 uTongue; uniform vec2 uTick[6]; uniform float uDim; uniform float uLine; uniform float uPower;
+    fragmentShader: `varying vec2 vU; uniform vec2 uLoop[${LOOP}]; uniform vec4 uTeeth; uniform vec4 uTongue; uniform vec2 uTick[6]; uniform float uDim; uniform float uLine; uniform float uPower; ${THIN_F}
       float seg(vec2 p, vec2 a, vec2 b) { vec2 e = b - a, w = p - a; return length(w - e * clamp(dot(w, e) / max(dot(e, e), 1e-7), 0.0, 1.0)); }
-      void main() {
+      void main() { thin();
         vec2 p = vU, up = p + vec2(0.0, uTeeth.x), dn = p - vec2(0.0, uTeeth.y); float d = 9.0; bool in0 = false, in1 = false, in2 = false;
         for (int i = 0, j = ${LOOP - 1}; i < ${LOOP}; j = i, i++) { vec2 a = uLoop[i], b = uLoop[j]; d = min(d, seg(p, a, b)); float k = (b.x - a.x) / ((b.y - a.y) == 0.0 ? 1e-6 : (b.y - a.y));
           if ((a.y > p.y) != (b.y > p.y) && p.x < k * (p.y - a.y) + a.x) in0 = !in0; if ((a.y > up.y) != (b.y > up.y) && up.x < k * (up.y - a.y) + a.x) in1 = !in1; if ((a.y > dn.y) != (b.y > dn.y) && dn.x < k * (dn.y - a.y) + a.x) in2 = !in2; }

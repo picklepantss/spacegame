@@ -127,6 +127,8 @@ export class Town {
     if (this.outs) return this.outs; const m = this.nodes.get('panes') as THREE.Mesh | undefined; if (!m) return (this.outs = []); const c = m.geometry.getAttribute('color'), q = m.geometry.getAttribute('position'), L = new Map<number, THREE.Box3>(), v = new THREE.Vector3(); m.updateWorldMatrix(true, false)
     for (let i = 0; i < q.count; i++) { const k = Math.round(c.getX(i) * 255); let b = L.get(k); if (!b) L.set(k, (b = new THREE.Box3())); b.expandByPoint(v.fromBufferAttribute(q, i).applyMatrix4(m.matrixWorld)) } const s = new THREE.Vector3(); return (this.outs = [...L].map(([i, b]) => ({ i, c: b.getCenter(new THREE.Vector3()), r: b.getSize(s).length() * 0.5, b: b.clone().expandByScalar(0.06) })))
   }
+  /** how far a camera can back away out of doors before it's in somebody's front room */
+  pressed(a: THREE.Vector3, b: THREE.Vector3) { const R = this.sight, q = new THREE.Vector3(), l = a.distanceTo(b); if (l < 0.01) return 1; let f = l; R.origin.copy(a); R.direction.subVectors(b, a).divideScalar(l); for (const o of this.outlooks) if (R.intersectBox(o.b, q)) f = Math.min(f, q.distanceTo(a) - 0.12); return Math.max(0, f / l) }
   /** can somebody out here see somebody in there? Only through a window, and only if it isn't fogged, or shut */
   through(eye: THREE.Vector3, p: THREE.Vector3, near = 7) {
     const R = this.sight, q = new THREE.Vector3(), l = eye.distanceTo(p); if (l < 0.5) return true; R.origin.copy(eye); R.direction.subVectors(p, eye).divideScalar(l); for (const o of this.outlooks) { if (o.b.distanceToPoint(p) > near || !R.intersectBox(o.b, q) || q.distanceTo(eye) > l) continue; const s = this.pane[o.i]; if (s.x < 0.5 && s.y > 0.4) return true } return false

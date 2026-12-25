@@ -19,7 +19,7 @@ export class Path {
 /** Someone who lives here. Subclasses give them something to be doing. */
 export class Npc<A extends Actor = Actor> {
   /** people with a personality of their own act through this; everybody else keeps to the simple version */ perf: Performer | null = null; solid: Solid; pos = new THREE.Vector3(); yaw = 0; talking = false; facePlayer = true; near = 0; protected look = 0; talkCount = 0; private barkT = rnd(4, 12); barks: string[] = []; barkRange = 6.5; lookRange = 4.6; headH = 1.3; /** how taken up they are with what they're doing, 0..1 */ absorbed = 0; /** stand still for a moment: somebody else's scene needs them */ hold = false; /** indoors, or otherwise elsewhere */ away = false; /** a scene's say in how they hold themselves, after they've had theirs */ lend: ((c: Ctx) => void) | null = null; private lx = 0; private ly = 0; visible = true
-  constructor(public card: Card, public a: A, public radius = 0.3, height = 1.5) { this.solid = { c: [0, 0, radius], x: 0, z: 0, r: radius, y0: 0, y1: height, t: 'low' } }
+  constructor(public card: Card, public a: A, public radius = 0.3, height = 1.5) { this.solid = { c: [0, 0, radius], x: 0, z: 0, r: radius, y0: 0, y1: height, t: 'who' } }
   async load() { await this.a.load(this.card.id); return this }
   put(x: number, y: number, z: number, yaw = 0) { this.pos.set(x, y, z); this.yaw = yaw; this.sync(); return this }
   sync() { this.a.root.position.copy(this.pos); this.a.root.rotation.y = this.yaw; const s = this.solid, h = s.y1 - s.y0; s.x = this.pos.x; s.z = this.pos.z; s.y0 = this.pos.y; s.y1 = this.pos.y + h }

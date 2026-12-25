@@ -9,7 +9,7 @@ import { Held, Things } from './things'
 import type { EyeDef, EyePose } from '../characters/face'
 import { LOOP, moulds, Moulds } from '../acting/mouth'
 import { CAST, casters } from './shadow'
-import { LIGHT_F, PARS_V, U } from './shared'
+import { LIGHT_F, PARS_V, U, THIN_F } from './shared'
 
 const BONES = 26, FACE = BONES * 3, EYES = FACE + 24, PAINT = EYES + 12, WIDE = 128, D = Math.PI / 180
 const LOOK_V = /* glsl */`
@@ -45,7 +45,8 @@ const BODY_F = /* glsl */`
   float lid(vec3 l, vec3 p) { float c = cos(l.y), s = sin(l.y); vec3 q = vec3(c * p.x + s * p.y, c * p.y - s * p.x, p.z); float th = l.x + l.z * (0.45 - abs(q.x)); return cos(th) * q.y + sin(th) * q.z; }
   float seg(vec2 p, vec2 a, vec2 b) { vec2 e = b - a, w = p - a; return length(w - e * clamp(dot(w, e) / max(dot(e, e), 1e-7), 0.0, 1.0)); }
   bool over(vec2 p, vec2 a, vec2 b) { return (a.y > p.y) != (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / ((b.y - a.y) == 0.0 ? 1e-6 : b.y - a.y) + a.x; }
-  void main() {
+  ${THIN_F}
+  void main() { thin();
     vec3 N = normalize(vN), c; if (!gl_FrontFacing) N = -N; int part = vT.x;
     if (part == 2) {
       int o = ${EYES} + vT.y * 4; vec4 a = row(o), b = row(o + 1), g = row(o + 2); vec3 p = normalize(vU.xyw), L = vec3(sin(g.x) * cos(g.y), sin(g.y), cos(g.x) * cos(g.y)); float an = acos(clamp(dot(p, L), -1.0, 1.0)), f = fwidth(an) + 0.004; vec3 white = vec3(0.984, 0.957, 0.925);
@@ -68,7 +69,7 @@ const BODY_F = /* glsl */`
   }`
 const INK_V = `varying float vR; ${LOOK_V}
   void main() { vec3 W, N; vR = 1.0; if (tag.w < 0.5 || !stand(_sn.xyz, W, N)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; } vec4 mv = viewMatrix * vec4(W, 1.0); float d = max(-mv.z, 0.1), k = tag.w / 127.5; if (int(tag.x + 0.5) == 2) { vR = uw.z; k *= smoothstep(0.009, 0.016, uw.z); } vec3 n = normalize(mat3(viewMatrix) * N); float t = inkPx(d) * d * uInk.z * k; mv.xyz += n * t; mv.z -= t * 0.4; gl_Position = projectionMatrix * mv; }`
-const INK_F = `varying float vR; void main() { if (vR < 0.010) discard; gl_FragColor = vec4(0.043, 0.035, 0.063, 1.0); }`
+const INK_F = `varying float vR; ${THIN_F} void main() { thin(); if (vR < 0.010) discard; gl_FragColor = vec4(0.043, 0.035, 0.063, 1.0); }`
 const CAST_V = `${LOOK_V} void main() { vec3 W, N; if (tag.x > 1.5 && tag.x < 3.5 || row(${FACE + 21}).w > 0.5 || !stand(normal, W, N)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; } gl_Position = projectionMatrix * viewMatrix * vec4(W, 1.0); }`
 
 /** the colours they came in, and what they put on this morning */
@@ -181,6 +182,7 @@ export class Extra extends Biped {
 const ball = new THREE.Sphere(), see = new THREE.Frustum()
 
 /** everybody in one place who isn't somebody */
+const NEAR = new THREE.Vector3()
 export class Crowd {
   g = new THREE.Group(); things = new Things(); all: Extra[] = []; private in = new Set<Kind>(); private c = new THREE.Vector3(); busy = 0
   constructor() { this.g.name = 'crowd'; this.g.add(this.things.g) }
@@ -196,7 +198,7 @@ export class Crowd {
   /** write down whoever can be seen, and hand the list over */
   draw(cam: THREE.PerspectiveCamera, shade = true) {
     this.look(cam); for (const k of this.in) k.n = 0; const list: Extra[] = []; for (const e of this.all) if (e.shown && this.seen(e, e.root.getWorldPosition(this.c).distanceTo(cam.position))) { list.push(e); e.kind.n++ }
-    for (const k of this.in) { k.fit(k.n); k.n = 0 } this.things.begin(); for (const e of list) { e.write(e.kind.data, e.kind.n++); for (const h of e.held) { const m = e.grip(h, M2); if (m) this.things.put(h.what, m) } } this.things.end()
+    for (const k of this.in) { k.fit(k.n); k.n = 0 } this.things.begin(); for (const e of list) { e.write(e.kind.data, e.kind.n++); for (const h of e.held) { const m = e.grip(h, M2); if (m && (U.uThin.value <= 0 || NEAR.setFromMatrixPosition(m).distanceToSquared(cam.position) > 0.6)) this.things.put(h.what, m) } } this.things.end()
     for (const k of this.in) { k.geo.instanceCount = k.n; k.mesh.visible = k.ink.visible = k.n > 0; if (k.n) k.row.needsUpdate = true; if (shade && k.n) casters.add(k.cast); else k.cast.removeFromParent() }
   }
 }
