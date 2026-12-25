@@ -17,7 +17,7 @@ def boards(W, F, poly, z=.0, c='floorin2', step=.42, along='x', w=.45):
 def rug(W, F, p2, c, c2, z=.02, k=.86): W.add(F, plate(Polygon(p2), z, z+.018, c, ink=60, hull=.5), plate(Polygon((p2-p2.mean(0))*k+p2.mean(0)), z+.018, z+.022, c2, ink=60, line=.6, hull=0))
 def ringlamp(W, F, x, y, z, R=1.0, k=1., drop=.35):
     """the big round light over the table; every home has one, nobody knows who fits them"""
-    W.add(F, lathe([(R-.22, -.10), (R, -.10), (R+.03, .0), (R-.04, .12), (R-.24, .12)], 'trimin', 28, caps=(False, False), smooth=30, ink=40).move(x, y, z), lathe([(.02, -.085), (R-.24, -.085)], 'lampglow', 28, caps=(True, False), glow=1).flip().move(x, y, z).set(line=0), lathe([(.02, .02), (R-.2, .10)], 'trimin', 28, caps=(False, False)).move(x, y, z).set(line=0), *[cyl(.018, drop, 'trimin', 5).move(x+R*.6*math.cos(a), y+R*.6*math.sin(a), z+.1) for a in (0, 2.1, 4.2)])
+    W.add(F, lathe([(R-.22, -.10), (R, -.10), (R+.03, .0), (R-.04, .12), (R-.24, .12)], 'trimin', 28, caps=(False, False), smooth=30, ink=40).move(x, y, z), lathe([(.02, -.085), (R-.24, -.085)], 'lampglow', 28, caps=(True, False), glow=1).move(x, y, z).set(line=0), lathe([(.02, .02), (R-.2, .10)], 'trimin', 28, caps=(False, False)).move(x, y, z).set(line=0), *[cyl(.018, drop, 'trimin', 5).move(x+R*.6*math.cos(a), y+R*.6*math.sin(a), z+.1) for a in (0, 2.1, 4.2)])
     W.lamp(F, (x, y, z-.3), 6.5, .85*k); W.glowat(F, (x, y, z-.2), 1.0)
 def spot(W, F, x, y, z, k=.7, r=4.6): W.add(F, cyl(.17, .03, 'lampglow', 12, glow=1).move(x, y, z-.03).set(line=0), cyl(.21, .04, 'trimin', 12).move(x, y, z-.02)); W.lamp(F, (x, y, z-.35), r, k)
 def arcsofa(W, F, R=1.55, a0=20, a1=160, c='cushion', ck='cushiondk', col=True):

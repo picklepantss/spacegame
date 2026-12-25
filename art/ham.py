@@ -13,12 +13,12 @@ ZU = 2.92          # where the upper shells start
 def ham_home(W, F, num=6, col='coral', dx=2.75):
     H1, H2, f = 3.2, 3.4, UP-ZU; W.static.grp = 0
     brow = [(0, -.42), (.42, -.04), (.70, 0), (2.42, 0), (2.56, .34), (2.82, .34), (3.02, -.10), (3.16, -.95)]
-    A = Shell(W, F, rect(-5.8, -5.0, 1.1, 1.4, (1.55, 1.35, .5, .9)), 0, 3.16, prof=brow, cl=.28)                                                          # living room
-    B = Shell(W, F, rect(.6, -2.3, 5.4, 6.9, (.4, .55, 1.1, .4)), 0, H1)                                                                                   # hall
-    C = Shell(W, F, rect(-5.2, .9, 1.1, 6.9, (.6, .4, .4, 1.3)), 0, H1, inside=('floorin2', 'wallcream', 'ceilin'))                                        # kitchen
-    D = Shell(W, F, rect(-3.3, -4.0, 1.35, 1.5, (1.15, 1.0, .4, .7)), ZU, H2-.1, fl=f, lean=.055, inside=('floorin2', 'wallmint', 'ceilin'))               # Ham
-    P = Shell(W, F, rect(.85, -4.5, 5.9, 1.5, (1.05, 1.35, .9, .4)), ZU, H2+.25, fl=f, lean=.055, inside=('floorin2', 'wallrose', 'ceilin'))               # parents
-    E = Shell(W, F, rect(-2.9, 1.0, 5.4, 6.9, (.6, .4, 1.3, 1.3)), ZU, H2-.1, fl=f)                                                                        # landing, bathroom
+    A = Shell(W, F, rect(-5.8, -5.0, 1.1, 1.4, (1.55, 1.35, .5, .9)), 0, 3.16, prof=brow, cl=.28, inside=('livfloor', 'livwall', 'livceil'))                                                          # living room
+    B = Shell(W, F, rect(.6, -2.3, 5.4, 6.9, (.4, .55, 1.1, .4)), 0, H1, inside=('hallfloor', 'hallwall', 'hallceil'))                                                                                   # hall
+    C = Shell(W, F, rect(-5.2, .9, 1.1, 6.9, (.6, .4, .4, 1.3)), 0, H1, inside=('kitfloor', 'kitwall', 'kitceil'))                                        # kitchen
+    D = Shell(W, F, rect(-3.3, -4.0, 1.35, 1.5, (1.15, 1.0, .4, .7)), ZU, H2-.1, fl=f, lean=.055, inside=('bedfloor', 'bedwall', 'bedceil'))               # Ham
+    P = Shell(W, F, rect(.85, -4.5, 5.9, 1.5, (1.05, 1.35, .9, .4)), ZU, H2+.25, fl=f, lean=.055, inside=('parfloor', 'parwall', 'parceil'))               # parents
+    E = Shell(W, F, rect(-2.9, 1.0, 5.4, 6.9, (.6, .4, 1.3, 1.3)), ZU, H2-.1, fl=f, inside=('hallfloor', 'hallwall', 'hallceil'))                                                                        # landing, bathroom
     T = Shell(W, F, rect(1.0, -2.3, 5.3, 3.5, (1.1, 1.1, 1.1, 1.1)), 6.34, 2.6, hollow=False, lean=.05)                                                    # observatory
     # ---------------------------------------------------------------- windows and doors
     A.window(A.on(7, -1.75)-A.Lt, A.on(2, -.72), .92, 2.36, .42)
@@ -32,7 +32,7 @@ def ham_home(W, F, num=6, col='coral', dx=2.75):
     # ---------------------------------------------------------------- ways through
     lb = Way(.85, -.75, 1.9, 2.42, .06, 90); lk = Way(-1.1, 1.15, 2.4, 2.42, .06); kb = Way(.85, 2.7, 1.3, 2.3, .06, 90); hd = Way(.15, 1.25, 1.15, 2.25, UP); pd = Way(2.45, 1.25, 1.15, 2.25, UP); bd = Way(1.95, 4.5, 1.1, 2.25, UP, 90)
     lb.through(A, B); lk.through(A, C); kb.through(B, C); hd.through(D, E); pd.through(P, E)
-    well = box(1.42, 3.95, .9, 'wallin').move(4.30, 3.475, 2.62); ca, cb, cc, cd, cp, ce = (q.cavity(.03) for q in (A, B, C, D, P, E)); L = lambda *w: [q.cutter() for q in w]
+    well = box(1.42, 3.95, .9, 'hallwall').move(4.30, 3.475, 2.62); ca, cb, cc, cd, cp, ce = (q.cavity(.03) for q in (A, B, C, D, P, E)); L = lambda *w: [q.cutter() for q in w]
     A.raise_(cb, cc, *L(lb, lk)); B.raise_(ca, cc, well, *L(lb, kb)); C.raise_(ca, cb, *L(lk, kb)); D.raise_(cp, ce, *L(hd)); P.raise_(cd, ce, *L(pd)); E.raise_(cd, cp, well, *L(hd, pd)); T.raise_()
     [w.line(W, F, .46) for w in (lb, lk, kb, hd, pd)]
     [q.walls() for q in (A, B, C)]; [q.walls(UP-.1) for q in (D, P, E)]; [q.roof() for q in (A, C, D, P, E)]; T.col()      # the hall's ceiling is the upstairs floor
@@ -54,7 +54,7 @@ def ham_home(W, F, num=6, col='coral', dx=2.75):
     bollard(W, F.sub(1.45, -6.6)); bollard(W, F.sub(4.05, -6.6))
     # ================================================================ rooms
     W.static.grp = num; inn = lambda q: Polygon(offs(q.p, -q.t+.01)); G = F.sub(0, 0, 0, .06); U = F.sub(0, 0, 0, UP)
-    boards(W, G, inn(A)); boards(W, G, inn(B), c='floorin', along='y'); boards(W, U, inn(D)); boards(W, U, inn(P)); boards(W, U, Polygon(offs(E.p, -.33)).difference(sbox(3.59, 1.50, 6, 5.45)), c='floorin')
+    boards(W, G, inn(A), c='livfloor'); boards(W, G, inn(B), c='hallfloor', along='y'); boards(W, U, inn(D), c='bedfloor'); boards(W, U, inn(P), c='parfloor'); boards(W, U, Polygon(offs(E.p, -.33)).difference(sbox(3.59, 1.50, 6, 5.45)), c='hallfloor')
     # living room
     S = G.sub(-2.35, -2.05); rug(W, S, circ(2.35, 26), 'rugblue', 'sheet'); arcsofa(W, S, 1.75, 5, 175); roundtable(W, S, 1.0, at=(58, 90, 121)); BK = S.sub(1.50*math.cos(math.radians(121)), 1.50*math.sin(math.radians(121)), 31, .445); W.add(BK, bevel(box(.40, .30, .055, 'coral'), .01), bevel(box(.36, .32, .05, 'bone'), .01).rot('z', 8).move(0, 0, .057), bevel(box(.38, .30, .06, 'teal'), .01).rot('z', -5).move(0, 0, .109)); ringlamp(W, S, 0, 0, 2.48, 1.15)
     shelves(W, G.sub(-4.0, .84), 1.9, 2.1, 4, 3); goggle(W, G.sub(-4.74, -3.88, 146)); picture(W, G.sub(-5.46, -1.0, 90, 1.12), 'photo3', 1.10, .78); pot(W, G.sub(.15, -3.55, 20), 'teal', leafy, .8); spot(W, G, -4.3, .1, 2.82); spot(W, G, -.3, -.2, 2.82)

@@ -4,18 +4,42 @@ import * as THREE from 'three'
 export const U = {
   uTime: { value: 0 },
   uKey: { value: new THREE.Vector3(0.50, 0.80, 0.22).normalize() },
+  /** where people's shadows fall from. Under one lamp it is that lamp, so they swing round as you walk past */
+  uCast: { value: new THREE.Vector3(0.50, 0.80, 0.22).normalize() },
   uShadow: { value: null as THREE.Texture | null },
   uShadowM: { value: new THREE.Matrix4() },
   uShadowOn: { value: 0 },
   uGround: { value: null as THREE.Texture | null },
   uGroundRect: { value: new THREE.Vector4(-50, -50, 100, 100) }, // x0,z0,w,h
   uPaint: { value: null as THREE.Texture | null },
+  /** the background painter's brush: r light and dark strokes, g drifts of warm and cool, b bristles */
+  uStroke: { value: null as THREE.Texture | null },
+  /** 1: things that move are inked and flat like a cel, and only what stays put is painted. You can always tell which drawer is going to open */
+  uCel: { value: 0 },
   /** x: near ink px, y: far ink px, z: world size of one pixel at distance 1, w: ribbon scale */
   uInk: { value: new THREE.Vector4(3.4, 1.0, 0.001, 0.62) },
   uRes: { value: new THREE.Vector2(1, 1) },
   uPower: { value: 1 }, // station lighting level
   /** things that make plants lean out of the way: x, z, how hard, how far. First is whoever is playing */
   uShy: { value: [new THREE.Vector4(0, 0, 0, 1), new THREE.Vector4(0, 0, 0, 1)] },
+  /** 0: the original look, everything below unused. 1: lit by the air */
+  uStyle: { value: 0 },
+  uAirA: { value: null as THREE.Data3DTexture | null }, uAirB: { value: null as THREE.Data3DTexture | null }, uAirO: { value: new THREE.Vector3() }, uAirS: { value: new THREE.Vector3(1, 1, 1) }, /** a height nobody goes to, left out of the file */ uAirG: { value: new THREE.Vector2(1e4, 1e4) },
+  /** the habitat's own glow under open sky, and what is left of it indoors with the lamps off; the big lamp in the ribs; what shade does to a person */
+  uSpark: { value: Array.from({ length: 4 }, () => new THREE.Vector4(0, -99, 0, 1)) }, uSparkC: { value: Array.from({ length: 4 }, () => new THREE.Vector3()) }, // a few that move or flicker: where and how far, then what colour
+  uAmb: { value: new THREE.Vector3(0.3, 0.3, 0.3) }, uDim: { value: new THREE.Vector3(0.1, 0.1, 0.1) }, uKeyC: { value: new THREE.Vector3(0.3, 0.3, 0.3) }, uShade: { value: new THREE.Vector3(0.6, 0.64, 0.7) },
+  /** lamplight: x how fast it falls away into the corners, y how much of its own colour it keeps, z the brightness that doesn't change, w how dark a shadow it throws */
+  uMood: { value: new THREE.Vector4(0, 1, 0.7, 0.5) },
+  /** paint: x how much of the brush you can see, y how far its colour wanders */
+  uGrit: { value: new THREE.Vector2(0.14, 0) },
+  /** x: tones to a doubling of light, y: how soft their edges are, z: how much the brush wanders, w: how far to go */
+  uTones: { value: new THREE.Vector4(1.6, 0.2, 1, 0.6) },
+  /** people: x darkest and y brightest they're allowed to get, z how much coloured light they take, w edge light */
+  uFace: { value: new THREE.Vector4(0.5, 1.2, 0.5, 0.5) },
+  /** lines on scenery: how far from black (0) towards the colour of the light they sit in */
+  uInkLit: { value: 0 }, uHalo: { value: 1 },
+  /** what distance does: colour, and how much of it by 80 metres */
+  uFar: { value: new THREE.Vector4(0.03, 0.035, 0.04, 0.4) },
   uSoft: { value: 0 }, // 0: orange street lamps, 1: the calmer light indoors
 }
 
@@ -34,6 +58,14 @@ export const PARS_V = /* glsl */`
   float inkPx(float d) { return mix(uInk.x, uInk.y, smoothstep(3.0, 48.0, d)); }
 `
 
+export const LINE_V = /* glsl */`uniform highp sampler3D uAirA; uniform vec3 uAirO; uniform vec3 uAirS; uniform vec2 uAirG; uniform float uInkLit; uniform float uPower; uniform vec3 uAmb; uniform vec3 uDim; uniform vec3 uKeyC; uniform vec4 uFar; varying vec3 vInk;
+  /** a painter's line isn't black: it's a dark version of whatever it goes round, in the light it sits in */
+  vec3 lineIn(vec3 w, vec3 of, float d) {
+    vec3 ink = vec3(0.050, 0.040, 0.070); if (uInkLit < 0.01) return ink; float hi = step(uAirG.y, w.y), no = step(uAirG.x, w.y) * (1.0 - hi); w.y -= hi * (uAirG.y - uAirG.x); vec3 q = ((w - uAirO) * uAirS).zyx, e = abs(q - 0.5); float i = step(max(e.x, max(e.y, e.z)), 0.5) * (1.0 - no); vec4 a = textureLod(uAirA, q, 0.0) * i; float sky = mix(1.0, a.a, i);
+    vec3 s = mix(uDim, uAmb, sky) + uKeyC * sky * 0.5 + a.rgb * a.rgb * 4.0 * uPower * 0.6; vec3 c = min(pow(pow(of, vec3(2.0)) * s, vec3(0.4545)) * 0.50, vec3(0.42)); c = mix(c, uFar.rgb, uFar.a * smoothstep(14.0, 80.0, d)); return mix(ink, c, uInkLit);
+  }
+`
+
 export const LIGHT_F = /* glsl */`
   uniform vec3 uKey; uniform sampler2D uShadow; uniform mat4 uShadowM; uniform float uShadowOn; uniform float uPower; uniform float uSoft;
   uniform sampler2D uGround; uniform vec4 uGroundRect; uniform sampler2D uPaint;
@@ -48,6 +80,24 @@ export const LIGHT_F = /* glsl */`
     return smoothstep(0.35, 0.65, a * 0.25);
   }
   vec4 groundTex(vec3 w) { return texture(uGround, (w.xz - uGroundRect.xy) / uGroundRect.zw); }
+  uniform highp sampler3D uAirA; uniform highp sampler3D uAirB; uniform vec3 uAirO; uniform vec3 uAirS; uniform vec2 uAirG; uniform float uStyle; uniform vec3 uAmb; uniform vec3 uDim; uniform vec3 uKeyC; uniform vec3 uShade; uniform vec4 uTones; uniform vec4 uMood; uniform vec4 uFace; uniform vec4 uFar; uniform vec4 uSpark[4]; uniform vec3 uSparkC[4];
+  struct Air { vec3 l; vec3 d; float sky; };
+  Air air(vec3 p) { float hi = step(uAirG.y, p.y), no = step(uAirG.x, p.y) * (1.0 - hi); vec3 q = ((p - vec3(0.0, hi * (uAirG.y - uAirG.x), 0.0) - uAirO) * uAirS).zyx, e = abs(q - 0.5); float i = (1.0 - smoothstep(0.47, 0.5, max(e.x, max(e.y, e.z)))) * (1.0 - no); vec4 a = texture(uAirA, q), b = texture(uAirB, q); Air r; r.l = a.rgb * a.rgb * 4.0 * i * uPower; r.sky = mix(1.0, a.a, i); r.d = (b.xyz * 2.0 - 1.0) * i;
+    for (int k = 0; k < 4; k++) { vec3 e_ = uSpark[k].xyz - p; float s = dot(e_, e_) / (uSpark[k].w * uSpark[k].w); if (s < 1.0) { vec3 c = uSparkC[k] * (1.0 - s) * (1.0 - s) / (1.0 + s * 9.0); float a1 = dot(r.l, vec3(0.3, 0.59, 0.11)), a2 = dot(c, vec3(0.3, 0.59, 0.11)); r.d = (r.d * a1 + normalize(e_) * a2) / max(a1 + a2, 1e-4); r.l += c; } } return r; }
+  float lum(vec3 c) { return dot(c, vec3(0.30, 0.59, 0.11)); }
+  /** light adds up the way light does; this puts it on a screen. Bright things keep their colour instead of going white */
+  vec3 show(vec3 c) { float m = max(c.r, max(c.g, c.b)); if (m > 0.55) c *= (0.55 + 0.45 * (1.0 - exp((0.55 - m) / 0.45))) / m; return pow(max(c, vec3(0.0)), vec3(0.4545)); }
+  /** scenery: light laid on in a few flat tones, the way a background painter does it. key: is the big lamp on it, cast: is somebody in the way, brush: -1..1 */
+  vec3 placeLit(vec3 base, vec3 N, vec3 W, float ao, float key, float shut, float brush) {
+    Air a = air(W + N * 0.34); float L0 = lum(a.l); a.l = max(mix(vec3(L0), a.l, uMood.y), vec3(0.0)) * pow(clamp(L0 / uMood.z, 0.004, 1.0), uMood.x) * mix(1.0 - uMood.w, 1.0, shut); vec3 s = mix(uDim, uAmb, a.sky) * (0.84 + 0.16 * N.y) * mix(0.40, 1.0, ao) + uKeyC * key * smoothstep(0.03, 0.45, a.sky) + a.l * max(0.10, 0.66 + 0.80 * dot(N, a.d)) * mix(0.55, 1.0, ao);
+    float v = log2(lum(s) + 0.004) * uTones.x, z = v + brush * uTones.z, i = floor(z), q = i + smoothstep(0.5 - uTones.y, 0.5 + uTones.y, z - i) - 0.0; s *= exp2((q - v) / uTones.x * uTones.w); return show(pow(base, vec3(2.2)) * s);
+  }
+  float band(float a, float v, float w);
+  /** people: two flat tones, the light side facing whatever lamp they are actually standing near */
+  vec3 bodyLit(vec3 base, vec3 N, vec3 W, float ao) {
+    Air a = air(W + N * 0.22); float o = smoothstep(0.03, 0.45, a.sky), ll = lum(a.l); vec3 V = normalize(cameraPosition - W), d = normalize(a.d * ll * 1.5 + uKey * (lum(uKeyC) * o + 0.05) + vec3(0.0, 0.04, 0.0)); vec3 f = mix(uDim, uAmb, a.sky) + uKeyC * o + a.l * 1.05; float e = lum(f); f = mix(vec3(e), f, uFace.z) * (clamp(e, uFace.x, uFace.y) / max(e, 0.001));
+    float n = (dot(N, d) * 0.5 + 0.5) * mix(0.62, 1.0, ao); vec3 c = pow(base, vec3(2.2)) * f * mix(uShade, vec3(1.0), band(0.43, n, 0.025)); float r = 1.0 - max(dot(N, V), 0.0); c += pow(base, vec3(1.6)) * f * uFace.w * band(0.70, r, 0.03) * smoothstep(0.45, 0.62, n); return show(c * mix(0.75, 1.0, uPower));
+  }
   float band(float a, float v, float w) { float f = max(fwidth(v), 0.0008) + w; return smoothstep(a - f, a + f, v); }
   /** three cel bands: cool shadow, half tone, full colour */
   vec3 cel(vec3 base, float v) {
@@ -69,6 +119,15 @@ export const LIGHT_F = /* glsl */`
     return mix(c, min(hot, vec3(1.0)), 0.78 * mix(w, s, 0.62) * uPower);
   }
 `
+
+export function strokeTexture(): THREE.Texture {
+  const n = 512, c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d')!; let s = 11; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647)
+  g.fillStyle = 'rgb(128,128,128)'; g.fillRect(0, 0, n, n); g.lineCap = 'round'
+  const dab = (x: number, y: number, l: number, w: number, a: number, col: (k: number) => string) => { const m = Math.max(3, Math.round(w / 3)); for (const ox of x < l ? [0, n] : x > n - l ? [0, -n] : [0]) for (const oy of y < l ? [0, n] : y > n - l ? [0, -n] : [0]) { g.save(); g.translate(x + ox, y + oy); g.rotate(a); for (let i = 0; i < m; i++) { const k = (i + 0.5) / m, q = ((i * 7919 + Math.floor(x)) % 17) / 17, h = l * (0.72 + 0.28 * q) * Math.sqrt(1 - (k * 2 - 1) ** 2 * 0.7); g.strokeStyle = col(q); g.lineWidth = (w / m) * 1.7; g.beginPath(); g.moveTo(-h, (k - 0.5) * w); g.quadraticCurveTo(0, (k - 0.5) * w + w * 0.12, h * (0.86 + 0.14 * q), (k - 0.5) * w); g.stroke() } g.restore() } }
+  for (let i = 0; i < 90; i++) { const v = r() > 0.5 ? 190 : 66; dab(r() * n, r() * n, 90 + r() * 120, 34 + r() * 44, (r() - 0.5) * 0.5, q => `rgba(128,${v},128,${0.05 + 0.05 * q})`) }
+  for (let i = 0; i < 300; i++) { const v = r() > 0.5 ? 214 : 42; dab(r() * n, r() * n, 36 + r() * 86, 12 + r() * 26, (r() - 0.5) * 0.55 + (r() < 0.16 ? 1.2 : 0), q => `rgba(${v},128,${q > 0.5 ? 200 : 56},${0.05 + 0.09 * q})`) }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.NoColorSpace; t.anisotropy = 4; return t
+}
 
 export function paintTexture(): THREE.Texture {
   // Tileable dabs of a wide dry brush. Kept very low contrast in the shader.

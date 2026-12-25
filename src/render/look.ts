@@ -1,0 +1,61 @@
+/** Looks: how the same world is painted and lit. Nothing here moves a wall; a look is a list of paints, a set of lamp strengths and a few decisions
+ * about lines and shade, and it can be changed while you stand there. 'classic' is the game as it was, left exactly alone. */
+import * as THREE from 'three'
+import type { Air, Tint } from './air'
+import PAL from './palette.json'
+import { U } from './shared'
+
+type Name = keyof typeof PAL
+export interface Look {
+  id: string; name: string; say: string
+  paint: Partial<Record<Name, string>>; /** pull the purple out of whatever isn't listed: 0 not at all, 1 to grey */ grey: number
+  /** the station's own light: under open sky, left over indoors, and the big lamp in the ribs */ amb: Tint; dim: Tint; key: Tint
+  lamps: Record<string, Tint>; shade: Tint; tones: [number, number, number, number]; face: [number, number, number, number]; ink: number; far: [number, number, number, number]; halo: number; /** see uMood and uGrit in shared.ts */ mood: [number, number, number, number]; grit: [number, number]; /** things that move are drawn as cels */ cel?: boolean
+}
+const t = (k: number, r = 1, g = 1, b = 1): Tint => [k * r, k * g, k * b]
+
+/** what the station is made of, without the violet varnish */
+const STATION: Look['paint'] = {
+  road: '#667680', road2: '#5e6e79', walk: '#99958c', curb: '#86837c', plaza: '#a0958a', hatch: '#5a5f65', deck: '#77706a', lawn: '#5f7a4c', lawn2: '#6d8a55', lawndk: '#4a6340', soil: '#5a4a42',
+  beam: '#444b52', beamdk: '#30363c', bulk: '#353c43', bulk2: '#414950', bulk3: '#272d33', pipe: '#6a7279', pipe2: '#7d5d52', steel: '#8d9499', stoneblue: '#a3a8ab', lav: '#87908f', lavdk: '#667073',
+  lamp: '#3c6169', lampdk: '#2b4850', trash: '#46626a', trashdk: '#33494f', benchleg: '#47535a', bench: '#a2604a', frame: '#3a4a50', framedk: '#2a363b', grey: '#8e9191', greydk: '#5b6164', metal: '#a7abac', metaldk: '#6c7274', chrome: '#bcc0c0', chromedk: '#7d8586', chromelt: '#dfe2e0', offwhite: '#dcd9d2', white: '#ece9e2', awnwhite: '#e3ddd2',
+  hull: '#a4a59f', hulllt: '#bdbcb4', hulldk: '#82857f', hullin: '#cdcac1', rib: '#4a5258', riblt: '#616a6f', ribdk: '#353c41', stonecap: '#8a8e8d', shutter: '#8b9192', gasket: '#2f7579', gasketdk: '#22585d',
+  hullw: '#ada699', hullwlt: '#c5bdae', hullwdk: '#8c8577', hullb: '#929ea6', hullblt: '#acb7bd', hullbdk: '#737f87', hullr: '#b19f95', hullrlt: '#c8b7ab', hullrdk: '#907f76',
+  mwall: '#8f9391', mwalllt: '#a9aca8', mwalldk: '#707675', mrib: '#465055', mriblt: '#606b70', mribdk: '#323a3f', mfloor: '#7f8484', mfloor2: '#949896', mfloordk: '#6b7171', mceil: '#747a7a', mteal: '#2b6c72', mtealdk: '#1f4f55', aptwall: '#a3a59f', aptwalldk: '#858984', lattice: '#5f6b72', latticedk: '#475157', cityp: '#66707a', tow1: '#9ea19d', tow1lt: '#b4b6b1', tow1dk: '#7a7f7c', tow3: '#8995a0', tow3lt: '#a0abb4', tow3dk: '#68747f',
+  farhull: '#454d55', farhull2: '#555e66', plum: '#6f7f63', plumlt: '#94a37f', stalk: '#7d8a70',
+}
+export const LOOKS: Look[] = [
+  { id: 'classic', name: 'As it was', say: 'the game before this experiment', paint: {}, grey: 0, amb: t(0), dim: t(0), key: t(0), lamps: {}, shade: t(1), tones: [1, 1, 0, 0], face: [1, 1, 1, 0], ink: 0, far: [0, 0, 0, 0], halo: 1, mood: [0, 1, 0.7, 0], grit: [0.14, 0] },
+  { id: 'tidy', name: 'Tidy', say: 'the same game with the purple and the mustard cleaned off', grey: 0.8, paint: { ...STATION,
+      livwall: '#c9c0ac', livceil: '#d3d1c6', sheet: '#5c6c88', livfloor: '#9c7558', hallwall: '#c7c0ac', hallceil: '#d6d2c4', hallfloor: '#94705a', kitwall: '#c4ccb4', kitceil: '#dad8c8', kitfloor: '#8f7a68', bedwall: '#9db4b8', bedceil: '#cfd4ce', bedfloor: '#8a6f5d', parwall: '#cda596', parceil: '#d8d0c4', parfloor: '#8d6f5f', shopwall: '#d9c9a8', shopdado: '#b9583f', wallin: '#cbb994', wallin2: '#ad8a68', ceilin: '#d6d0bf', floorin: '#99735a', floorin2: '#8c6b56', trimin: '#6f5142', wallcream: '#d6ceb8', wallmint: '#a3b9ae', wallrose: '#cda898' },
+    amb: t(0.50, 0.95, 1, 1.06), dim: t(0.34, 0.97, 1, 1.05), key: t(0.52, 1.02, 1, 0.95), lamps: { lobby: t(0.7), court: t(1.0), hall: t(0.7), flat: t(0.8), bridge: t(0.8), wash: t(0.75), street: t(1.1), signs: t(0.9), shop: t(0.62), homes: t(0.8), housebig: t(0.62), houselamp: t(0.8), bedbig: t(0.62), bedlamp: t(0.8) }, shade: [0.58, 0.63, 0.70], tones: [1.0, 0.10, 0.10, 0.45], face: [0.95, 1.3, 0.35, 0.35], ink: 0, far: [0.030, 0.036, 0.042, 0.35], halo: 0.7, mood: [0.15, 0.9, 0.6, 0.45], grit: [0.14, 0] },
+  { id: 'dark', name: 'After dark', say: 'the lamps do all the work', grey: 0.85, paint: { ...STATION,
+      livwall: '#adadab', livceil: '#b6b7b3', rugblue: '#35505f', sheet: '#4c5f74', livfloor: '#7d6654', hallwall: '#a9afa9', hallceil: '#babdb6', hallfloor: '#766358', kitwall: '#aebba0', kitceil: '#c0c4b6', kitfloor: '#6f7a78', bedwall: '#7f9cad', bedceil: '#9fb1b8', bedfloor: '#6c6664', parwall: '#b98f82', parceil: '#c4bcb0', parfloor: '#7b6051', shopwall: '#c6b596', shopdado: '#a54c37', wallin: '#b8a88a', wallin2: '#94755a', ceilin: '#c2bcad', floorin: '#87644d', floorin2: '#7a5c49', trimin: '#5f4538', wallcream: '#c2bba7', wallmint: '#8fa59b', wallrose: '#b99487' },
+    amb: t(0.115, 0.65, 1, 1.35), dim: t(0.10, 0.65, 1, 1.40), key: t(0.085, 0.82, 1, 1.22), lamps: { lobby: [1.7, 1.55, 1.6], court: [2.3, 2.1, 2.1], hall: [1.5, 1.4, 1.5], flat: [2.0, 1.8, 1.9], bridge: [1.7, 1.55, 1.6], wash: [1.4, 1.5, 1.7], street: t(2.3), signs: t(1.9), shop: t(0.85), homes: t(1.5), housebig: t(0.10), houselamp: [2.2, 2.0, 2.1], bedbig: t(0.05), bedlamp: [3.4, 3.0, 3.0] }, shade: [0.42, 0.50, 0.62], tones: [1.1, 0.30, 0.22, 0.45], face: [0.55, 1.2, 0.5, 0.7], ink: 0, far: [0.012, 0.016, 0.022, 0.55], halo: 1, mood: [1.1, 1.1, 0.5, 0.7], grit: [0.12, 0.05] },
+  { id: 'paint', name: 'Ink and paint', say: 'people in ink, places in paint', grey: 0.9, paint: { ...STATION,
+      livwall: '#a9b1ae', livceil: '#b9bfbb', livfloor: '#6d5f56', sheet: '#46697a', rugblue: '#3c6a72', hallwall: '#a3aaa6', hallceil: '#b4b8b3', hallfloor: '#66605a', kitwall: '#a9bb9d', kitceil: '#bcc0b2', kitfloor: '#5f6f70', bedwall: '#7899b0', bedceil: '#8fa9b9', bedfloor: '#5f5f63', parwall: '#b69188', parceil: '#bdb1a8', parfloor: '#6b5b55', shopwall: '#a7aba8', shopdado: '#b5402f', wallin: '#adaa9c', wallin2: '#8b7a68', ceilin: '#b8b6aa', floorin: '#6f6056', floorin2: '#675a52', trimin: '#5a463c', wallcream: '#b9b6a6', wallmint: '#94aca4', wallrose: '#b99a8f' },
+    amb: [0.20, 0.285, 0.34], dim: [0.12, 0.18, 0.23], key: t(0.26, 0.98, 1, 1.0), lamps: { lobby: [1.6, 1.5, 1.6], court: [2.0, 1.9, 2.0], hall: [1.5, 1.42, 1.55], flat: [1.9, 1.75, 1.9], bridge: [1.6, 1.5, 1.6], wash: [1.4, 1.5, 1.7], street: t(1.9), signs: t(1.7), shop: t(0.85), homes: t(1.3), housebig: t(0.4), houselamp: [2.1, 1.95, 2.1], bedbig: t(0.4), bedlamp: [3.0, 2.7, 2.8] }, shade: [0.50, 0.57, 0.67], tones: [0.8, 0.16, 0.12, 0.5], face: [0.78, 1.25, 0.42, 0.5], ink: 1, far: [0.030, 0.050, 0.060, 0.6], halo: 0.9, mood: [0.9, 1.1, 0.5, 0.6], grit: [0.13, 0.07], cel: true },
+]
+
+// --- mixing paint
+const lin = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4), srgb = (v: number) => (v <= 0.0031308 ? v * 12.92 : 1.055 * Math.max(v, 0) ** (1 / 2.4) - 0.055), hex = (h: string) => parseInt(h.slice(1), 16)
+/** the same colour with the violet taken out. Teals, reds and yellows are left as they are */
+function plain(h: string, k: number): string {
+  const n = hex(h), [r, g, b] = [n >> 16, (n >> 8) & 255, n & 255].map(v => lin(v / 255)), L = Math.cbrt(0.4122 * r + 0.5363 * g + 0.0815 * b), M = Math.cbrt(0.2119 * r + 0.6807 * g + 0.1074 * b), S = Math.cbrt(0.0883 * r + 0.2817 * g + 0.63 * b)
+  let l = 0.2105 * L + 0.7936 * M - 0.0041 * S, a = 1.978 * L - 2.4286 * M + 0.4506 * S, c = 0.0259 * L + 0.7828 * M - 0.8087 * S; const C = Math.hypot(a, c), H = (Math.atan2(c, a) * 180) / Math.PI, violet = H < -32 && H > -79 ? 1 : H >= -32 && H < 5 && C < 0.05 ? 0.8 : 0, q = 1 - k * violet * (C < 0.09 ? 1 : 0.35); a = a * q - 0.004 * k * violet; c *= q
+  const l_ = (l + 0.3963 * a + 0.2158 * c) ** 3, m_ = (l - 0.1056 * a - 0.0639 * c) ** 3, s_ = (l - 0.0895 * a - 1.2915 * c) ** 3; const o = [4.0767 * l_ - 3.3077 * m_ + 0.231 * s_, -1.2685 * l_ + 2.6098 * m_ - 0.3413 * s_, -0.0042 * l_ - 0.7034 * m_ + 1.7076 * s_].map(v => Math.round(Math.min(1, Math.max(0, srgb(v))) * 255)); return '#' + ((o[0] << 16) | (o[1] << 8) | o[2]).toString(16).padStart(6, '0')
+}
+const tables = new Map<string, Map<number, number>>()
+function table(L: Look) { let m = tables.get(L.id); if (!m) { m = new Map(); for (const [k, v] of Object.entries(PAL)) { const to = L.paint[k as Name] ?? plain(v, L.grey); if (!m.has(hex(v)) || L.paint[k as Name]) m.set(hex(v), hex(to)) } tables.set(L.id, m) } return m }
+
+/** the paint list has changed: mix it again (for trying things out) */
+export const forget = () => tables.clear()
+/** everything that has been painted so far, with what it was painted to begin with */
+const stock = new Map<THREE.BufferAttribute, Uint8Array>(); export let look = LOOKS[0]
+function coat(a: THREE.BufferAttribute, was: Uint8Array) { const o = a.array as Uint8Array; if (look.id === 'classic') o.set(was); else { const m = table(look); let k0 = -1, v0 = 0; for (let i = 0; i < was.length; i += 4) { const k = (was[i] << 16) | (was[i + 1] << 8) | was[i + 2]; if (k !== k0) { k0 = k; v0 = m.get(k) ?? k } o[i] = v0 >> 16; o[i + 1] = (v0 >> 8) & 255; o[i + 2] = v0 & 255 } } a.needsUpdate = true }
+/** new scenery on its way in */
+export function stockUp(g: THREE.BufferGeometry) { const a = g.getAttribute('color') as THREE.BufferAttribute | undefined; if (!a || stock.has(a) || !(a.array instanceof Uint8Array) || a.itemSize !== 4) return; stock.set(a, a.array.slice()); if (look.id !== 'classic') coat(a, stock.get(a)!) }
+export function setLook(id: string, air: Air | null) {
+  look = LOOKS.find(l => l.id === id) ?? LOOKS[0]; const L = look; for (const [a, was] of stock) coat(a, was); U.uStyle.value = L.id === 'classic' ? 0 : 1
+  U.uAmb.value.fromArray(L.amb); U.uDim.value.fromArray(L.dim); U.uKeyC.value.fromArray(L.key); U.uShade.value.fromArray(L.shade); U.uTones.value.fromArray(L.tones); U.uFace.value.fromArray(L.face); U.uInkLit.value = L.ink; U.uFar.value.fromArray(L.far); U.uHalo.value = L.halo; U.uMood.value.fromArray(L.mood); U.uGrit.value.fromArray(L.grit); U.uCel.value = L.cel ? 1 : 0; air?.mix(L.lamps)
+}

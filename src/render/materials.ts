@@ -1,8 +1,9 @@
 import * as THREE from 'three'
 import { FACE_V, Moulds, moulds } from '../acting/mouth'
-import { LIGHT_F, PARS_V, U } from './shared'
+import { LIGHT_F, LINE_V, PARS_V, U } from './shared'
 
-type Kind = 'world' | 'ground' | 'actor'
+/** world: stays put. prop: can be moved, opened or picked up */
+type Kind = 'world' | 'ground' | 'actor' | 'prop'
 const VERT = /* glsl */`
   attribute vec4 color; attribute vec4 _fx;
   varying vec3 vC; varying float vAO; varying vec3 vN; varying vec3 vW; varying vec4 vFx;
@@ -32,15 +33,39 @@ const VERT = /* glsl */`
   }`
 const FRAG = /* glsl */`
   varying vec3 vC; varying float vAO; varying vec3 vN; varying vec3 vW; varying vec4 vFx;
-  uniform vec3 uTint; uniform float uWarm;
+  uniform vec3 uTint; uniform float uWarm; uniform vec2 uGrit; uniform sampler2D uStroke; uniform float uCel;
   ${LIGHT_F}
   void main() {
     vec3 N = normalize(vN); if (!gl_FrontFacing) N = -N;
     vec3 V = normalize(cameraPosition - vW); float nl = dot(N, uKey); vec3 base = vC * mix(uTint, vec3(1.0), step(0.5, vFx.z));
     #ifndef ACTOR
       vec3 a = abs(N); vec2 q = a.y > max(a.x, a.z) ? vW.xz : a.x > a.z ? vW.zy : vW.xy;
-      base *= 1.0 + (texture(uPaint, q * 0.21).r - 0.5) * 0.14 + (texture(uPaint, q.yx * 0.057).r - 0.5) * 0.11;
+      float wet = 0.0; if (uStyle > 0.5) {
+        vec3 g1 = texture(uStroke, q * 0.19).rgb - 0.5, g2 = texture(uStroke, q * 0.047 + 0.31).rgb - 0.5; wet = g1.r + g2.r * 0.8; float dry = 1.0;
+        #ifdef PROP
+          dry = 1.0 - uCel;
+        #endif
+        base *= 1.0 + (wet + g1.b * 0.35) * uGrit.x * dry; base *= 1.0 + vec3(1.0, 0.1, -1.0) * (g1.g + g2.g) * uGrit.y * dry;
+      } else base *= 1.0 + (texture(uPaint, q * 0.21).r - 0.5) * 0.14 + (texture(uPaint, q.yx * 0.057).r - 0.5) * 0.11;
     #endif
+    if (uStyle > 0.5) {
+      if (vFx.z > 0.5) { gl_FragColor = vec4(base, 1.0); return; }
+      #ifdef ACTOR
+        gl_FragColor = vec4(bodyLit(base, N, vW, vAO), 1.0);
+      #else
+        float sh = castShadow(vW, nl), k = smoothstep(-0.05, 0.12, nl) * mix(0.55, 1.0, max(nl, 0.0)) * sh, o = vAO;
+        #ifdef GROUND
+          vec4 t = groundTex(vW); float u = step(0.8, N.y); k *= mix(1.0, t.g, u); o = mix(o, t.b, u);
+        #endif
+        vec3 c = placeLit(base, N, vW, o, k, sh, wet);
+        #ifdef PROP
+          if (uCel > 0.5) c = bodyLit(base, N, vW, vAO);
+        #endif
+       
+        float e = distance(cameraPosition, vW); gl_FragColor = vec4(mix(c, uFar.rgb, uFar.a * smoothstep(14.0, 80.0, e)), 1.0);
+      #endif
+      return;
+    }
     float v = nl * 0.5 + 0.5, warm = vFx.x, sh = castShadow(vW, nl);
     #ifdef GROUND
       vec4 g = groundTex(vW); warm = max(warm, g.r); float up = step(0.8, N.y); v = mix(v, min(v, mix(0.2, 1.0, g.g)), up); float ao = mix(vAO, g.b, up);
@@ -78,12 +103,15 @@ export function toon(kind: Kind = 'world', o: { tint?: THREE.Color; unique?: boo
 
 /** Inverted hull: back faces pushed out along averaged normals by a screen-space amount, so line weight never boils. */
 export const hullMat = new THREE.ShaderMaterial({
-  name: 'hull', side: THREE.BackSide, uniforms: { ...U, uHull: { value: 1 } },
+  name: 'hull', side: THREE.BackSide, uniforms: { ...U, uHull: { value: 1 }, uMine: { value: 0 } },
   vertexShader: /* glsl */`
     attribute vec4 _fx; attribute vec3 _sn; uniform float uHull;
     ${PARS_V}
     #ifdef ACTOR
       ${FACE_V}
+    #else
+      attribute vec4 color; uniform float uMine, uCel;
+      ${LINE_V}
     #endif
     #include <common>
     #include <skinning_pars_vertex>
@@ -106,19 +134,30 @@ export const hullMat = new THREE.ShaderMaterial({
       vec3 n = normalize(mat3(viewMatrix) * (mat3(M) * objectNormal));
       float t = inkPx(d) * d * uInk.z * _fx.w * 2.0 * uHull;
       mv.xyz += n * t; mv.z -= t * 0.4;
+      #ifndef ACTOR
+        vInk = uMine * uCel > 0.5 ? vec3(0.050, 0.040, 0.070) : lineIn(w.xyz, color.rgb, d);
+      #endif
       gl_Position = _fx.w < 0.01 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * mv;
     }`,
-  fragmentShader: `void main() { gl_FragColor = vec4(0.043, 0.035, 0.063, 1.0); }`,
+  fragmentShader: `
+    #ifdef ACTOR
+      void main() { gl_FragColor = vec4(0.043, 0.035, 0.063, 1.0); }
+    #else
+      varying vec3 vInk; void main() { gl_FragColor = vec4(vInk, 1.0); }
+    #endif`,
 })
+/** round things that can move */
+export const hullProp = new THREE.ShaderMaterial({ name: 'hull-prop', side: THREE.BackSide, uniforms: { ...U, uHull: { value: 1 }, uMine: { value: 1 } }, vertexShader: hullMat.vertexShader, fragmentShader: hullMat.fragmentShader })
 /** each person has their own, because the outline has to follow their cheeks */
 export const actorHull = (m: Moulds) => new THREE.ShaderMaterial({ name: 'hull-actor', side: THREE.BackSide, defines: { ACTOR: 1 }, uniforms: { ...U, uHull: { value: 1.12 }, ...m }, vertexShader: hullMat.vertexShader, fragmentShader: hullMat.fragmentShader })
 
 /** Crease lines: each edge is a camera-facing ribbon with a pixel width, anti-aliased by MSAA like any other geometry. */
 export const ribbonMat = new THREE.ShaderMaterial({
-  name: 'ribbon', side: THREE.DoubleSide, uniforms: U as any,
+  name: 'ribbon', side: THREE.DoubleSide, uniforms: { ...U, uMine: { value: 0 } },
   vertexShader: /* glsl */`
     attribute vec3 ia; attribute vec3 ib; attribute vec2 iw;
-    uniform vec2 uRes; ${PARS_V}
+    uniform vec2 uRes; uniform float uMine, uCel; ${PARS_V}
+    ${LINE_V}
     void main() {
       vec4 wa = modelMatrix * vec4(ia, 1.0), wb = modelMatrix * vec4(ib, 1.0); wa.xyz = swayed(wa.xyz, iw.y); wb.xyz = swayed(wb.xyz, iw.y);
       vec4 a = viewMatrix * wa, b = viewMatrix * wb; float nz = -0.12;
@@ -129,18 +168,19 @@ export const ribbonMat = new THREE.ShaderMaterial({
       vec4 ca = projectionMatrix * a, cb = projectionMatrix * b, c = projectionMatrix * p;
       vec2 dir = (cb.xy / cb.w - ca.xy / ca.w) * uRes; float l = length(dir); dir = l > 1e-4 ? dir / l : vec2(1.0, 0.0);
       vec2 o = vec2(-dir.y, dir.x) * position.x + dir * (position.y * 2.0 - 1.0) * 0.45;
-      c.xy += o * px / uRes * c.w; gl_Position = c;
+      c.xy += o * px / uRes * c.w; gl_Position = c; vInk = uMine * uCel > 0.5 ? vec3(0.055, 0.045, 0.080) : lineIn(position.y < 0.5 ? wa.xyz : wb.xyz, vec3(0.50, 0.49, 0.46), d);
     }`,
-  fragmentShader: `void main() { gl_FragColor = vec4(0.055, 0.045, 0.080, 1.0); }`,
+  fragmentShader: `varying vec3 vInk; void main() { gl_FragColor = vec4(vInk, 1.0); }`,
 })
+export const ribbonProp = new THREE.ShaderMaterial({ name: 'ribbon-prop', side: THREE.DoubleSide, uniforms: { ...U, uMine: { value: 1 } }, vertexShader: ribbonMat.vertexShader, fragmentShader: ribbonMat.fragmentShader })
 const quad = { p: new Float32Array([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0]), i: [0, 1, 2, 0, 2, 3] }
-export function ribbons(lines: THREE.BufferGeometry): THREE.Mesh {
+export function ribbons(lines: THREE.BufferGeometry, prop = false): THREE.Mesh {
   const P = lines.getAttribute('position'), F = lines.getAttribute('_fx'), n = P.count / 2, a = new Float32Array(n * 3), b = new Float32Array(n * 3), w = new Float32Array(n * 2)
   for (let i = 0; i < n; i++) { for (let k = 0; k < 3; k++) { a[i * 3 + k] = P.getComponent(i * 2, k); b[i * 3 + k] = P.getComponent(i * 2 + 1, k) } w[i * 2] = F.getX(i * 2); w[i * 2 + 1] = F.getY(i * 2) }
   const g = new THREE.InstancedBufferGeometry(); g.instanceCount = n
   g.setAttribute('position', new THREE.BufferAttribute(quad.p, 3)); g.setIndex(quad.i)
   g.setAttribute('ia', new THREE.InstancedBufferAttribute(a, 3)); g.setAttribute('ib', new THREE.InstancedBufferAttribute(b, 3)); g.setAttribute('iw', new THREE.InstancedBufferAttribute(w, 2))
-  lines.computeBoundingSphere(); g.boundingSphere = lines.boundingSphere!.clone(); const m = new THREE.Mesh(g, ribbonMat); m.name = 'ink'; return m
+  lines.computeBoundingSphere(); g.boundingSphere = lines.boundingSphere!.clone(); const m = new THREE.Mesh(g, prop ? ribbonProp : ribbonMat); m.name = 'ink'; return m
 }
 /** flat, unlit colour (glows, screens) */
 export function flat(color: THREE.ColorRepresentation, o: THREE.MeshBasicMaterialParameters = {}) { return new THREE.MeshBasicMaterial({ color, ...o }) }

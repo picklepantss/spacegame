@@ -31,7 +31,7 @@ def laundry(W, F, pts, seed=0, kinds=('tee', 'towel')):
 def shop(W, F):
     w, d, r = 11.0, 8.6, 2.6; y = -d/2; H = 3.15; t = .3; wx, ww = -1.75, 5.0; dx = 2.55
     shell = stack(w, d, r, [(.10, -.15), (.10, .95), (.0, 1.05), (.0, H)], ['fascia', 'fascia', 'cream'], seg=4, smooth=12)
-    inner = stack(w-2*t, d-2*t, r-t, [(0, .02), (0, 1.02), (0, H-.1)], ['wallwarm2', 'wallwarm'], seg=4)
+    inner = stack(w-2*t, d-2*t, r-t, [(0, .02), (0, 1.02), (0, H-.1)], ['shopdado', 'shopwall'], seg=4)
     pw = [(-2.98, 1.25), (-.42, 1.25), (2.0-.0, 1.25)]; c = [front(rectp(2.38, 1.82, wx+sx, 1.08), y-1, y+1, 'frame') for sx in (-1.24, 1.24)]; c.append(front(rectp(2.0, 2.62, dx, -.0), y-1, y+1, 'frame'))
     for sx in (-1, 1):
         G = F.sub(sx*w/2, -.6, 90*sx); n = 14; q = front(at(circ(.62, n), 0, 1.95), -1, 1, 'frame'); q.P = (q.P.reshape(-1, 3)@rotm('z', 90*sx).T+V(sx*w/2, -.6, 0)).reshape(-1, 3, 3); c.append(q)

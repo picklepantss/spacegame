@@ -19,6 +19,7 @@ import { Yoo } from './gameplay/yoo'
 import { Perigee } from './places/perigee'
 import type { Mover, Place, PlaceId, Spot } from './places/place'
 import { Shadow } from './render/shadow'
+import { forget, LOOKS, setLook } from './render/look'
 import { U } from './render/shared'
 import type { Studio } from './studio/studio'
 import { UI } from './ui/ui'
@@ -58,6 +59,8 @@ export class Game {
   settle() { this.ui.setPrompt(null); this.near = null; this.input.free = true; this.input.clear(); this.input.unlock() }
   /** and back on */
   carryOn() { this.mode = 'play'; this.ui.mode('play'); this.cool = 0.25; this.input.free = false; this.input.clear(); this.input.lock() }
+  /** repaint and relight everything, where you stand */
+  setLook(id: string) { setLook(id, this.place.town.air) } /** for trying things out by hand */ lab = { LOOKS, forget, U }
   /** nudge the whole picture over, to make room for something in front of it */
   slide(x: number, y: number) { const c = this.rig.cam; if (Math.abs(x) + Math.abs(y) < 0.002) { if (c.view?.enabled) c.clearViewOffset(); return } c.setViewOffset(this.w, this.h, Math.round(x * this.w), Math.round(y * this.h), this.w, this.h) }
   /** back to where you first stood */
@@ -180,10 +183,16 @@ export class Game {
   }
   private promptAt() { if (this.mode === 'toy') return; const s = this.near; if (this.mode === 'play' && this.player.seat && this.rig.shot) { this.ui.setPrompt({ x: this.w / 2, y: this.h - 34, verb: this.player.seat.how === 'lie' ? 'Get up' : 'That\u2019ll do', kind: 'jump' }); return } if (!s || this.mode !== 'play') { this.ui.setPrompt(null); return } const p = s.at().clone().project(this.rig.cam); let x = (p.x * 0.5 + 0.5) * this.w, y = (0.5 - p.y * 0.5) * this.h; if (p.z > 1) { x = this.w / 2; y = this.h * 0.4 } this.ui.setPrompt({ x: clamp(x, 110, this.w - 110), y: clamp(y, 74, this.h * 0.80), verb: s.verb, kind: s.kind, quiet: [s.who, s.also].some(n => n && this.ui.saying(n)) }) }
   private view = new THREE.Frustum(); private viewM = new THREE.Matrix4(); private ball = new THREE.Sphere()
+  private castAt = V(); private castT = -1
+  /** which way shadows fall: away from the big light in the ribs, or from whichever lamp is nearer */
+  private lean(p: THREE.Vector3) {
+    const c = U.uCast.value, air = this.town.air; if (U.uStyle.value < 0.5 || !air) { c.copy(U.uKey.value); return } const q = p.clone(); q.y += 1.1; const l = air.from(q, V()), k = U.uKey.value, w = (U.uKeyC.value.y + 0.02) * air.open(q); l.addScaledVector(k, w); l.y = Math.max(l.y, l.length() * 0.62, 0.02); l.normalize()
+    if (this.castT < 0 || this.castAt.distanceToSquared(p) > 25) c.copy(l); else c.lerp(l, 1 - Math.exp(-Math.min(0.1, Math.max(0, U.uTime.value - this.castT)) * 3)).normalize(); this.castT = U.uTime.value; this.castAt.copy(p)
+  }
   /** nobody behind the camera needs a body. Their shadows still do, so there's plenty to spare */
   private cull(cam: THREE.PerspectiveCamera) { cam.updateMatrixWorld(); this.view.setFromProjectionMatrix(this.viewM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); for (const n of [...this.place.npcs, ...this.place.others()]) { const m = n.a?.model; if (!m || !n.a.root.visible) continue; if (n === this.speaker) { m.visible = true; continue } this.ball.center.copy(n.pos); this.ball.center.y += 1; this.ball.radius = 3.2; m.visible = this.view.intersectsSphere(this.ball) } }
   render() {
-    const r = this.r, cam = this.rig.cam, P = this.player.pos; r.info.reset(); this.cull(cam); const f = this.rig.forward(); this.shadow.render(r, this.scene, P.clone().addScaledVector(f, 5)); const low = this.settings.quality === 'Low' || (this.settings.quality === 'Auto' && this.scale < 0.95); this.town.reach.value = low ? 25 : this.input.touch ? 32 : 41; for (const h of this.place.far) h.o.visible = h.p.distanceTo(cam.position) < (low ? 32 : this.input.touch ? 42 : 1e4)
+    const r = this.r, cam = this.rig.cam, P = this.player.pos; r.info.reset(); this.cull(cam); const f = this.rig.forward(); this.lean(P); this.shadow.render(r, this.scene, P.clone().addScaledVector(f, 5)); const low = this.settings.quality === 'Low' || (this.settings.quality === 'Auto' && this.scale < 0.95); this.town.reach.value = low ? 25 : this.input.touch ? 32 : 41; for (const h of this.place.far) h.o.visible = h.p.distanceTo(cam.position) < (low ? 32 : this.input.touch ? 42 : 1e4)
     const ink = this.rig.portrait ? 0.80 : 1; U.uInk.value.set(3.4, 1.0, (2 * Math.tan(rad(cam.fov / 2)) / 1080) * ink, 0.62); const px = r.getPixelRatio(); U.uRes.value.set(this.w * px, this.h * px * 1); r.setViewport(0, 0, this.w, this.h); r.setScissorTest(false); r.setClearColor(SPACE); r.clear(); r.render(this.scene, cam); this.calls = [r.info.render.triangles, r.info.render.calls]
     if (this.speaker && this.ui.talking) this.portrait(this.speaker)
   } calls = [0, 0]
