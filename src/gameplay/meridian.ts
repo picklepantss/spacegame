@@ -5,7 +5,7 @@ import { choose, rnd } from '../core/math'
 import type { Npc } from '../characters/npc'
 import type { Game } from '../game'
 import { Errand, POSE, Resident, Said } from '../life/resident'
-import { BUILDING, Meridian, OPERATOR } from '../places/meridian'
+import { BUILDING, Meridian } from '../places/meridian'
 import { casts } from '../render/shadow'
 import { booth } from './travel'
 
@@ -125,8 +125,7 @@ export function evening(G: Game, M: Meridian) {
     const flags: Record<string, boolean> = {}, first = (k: string) => !flags[k] && (flags[k] = true), item = (kind: string, verb: string, a: string, r: number, act: () => unknown, up = 0, on?: () => boolean) => G.spot({ id: a, kind, verb, r, at: () => at(a).add(V(0, up, 0)), act, on }), note = (...s: string[]) => { const n = bag(s); return () => ui.note(n()) }
     const voiceSays = (s: string, choices?: string[]) => ui.say({ ...BUILDING, face: undefined }, s, { choices, onChar: c => { if (/\w/.test(c) && Math.random() < 0.4) sound.blip(BUILDING.voice, BUILDING.wave) } })
     // --- the way in and out
-    booth(G, M, async () => { const o = M.op; o.talking = true; try { const i = await ask(o as unknown as Npc, first('op') ? 'Welcome to Meridian Towers. Please collect your stomach. Going somewhere?' : choose(['Back in the tube? Bold. Where to?', 'Arms in. Hopes up. Where to?', 'You again! And in one piece. Where to?']), ['Perigee Lane', 'Not yet']); return i === 0 ? 'perigee' : null } finally { o.talking = false } })
-    void OPERATOR
+    booth(G, M, M.ends)
     // --- the lift
     for (const k of [0, 1, 2]) G.spot({ id: 'call' + k, kind: 'use', verb: 'Call the lift', r: 1.5, at: () => at('call' + k), on: () => !L.inside(you()) && !(L.state === 'open' && L.at === k), act: () => { G.player.play('reach', 0.6); sound.pop(); L.call(k) } })
     G.spot({ id: 'floors', kind: 'use', verb: 'Choose a floor', r: 1.7, at: () => L.c.clone().addScaledVector(L.f, 0.9).setY(L.y + 1.5), on: () => L.inside(you()) && L.state !== 'moving', act: async () => { G.player.play('reach', 0.6); const i = await voiceSays(first('lift') ? 'Good evening. I\u2019m the lift. I\u2019m also the building. Which bit of me would you like?' : choose(['Where to?', 'Which floor? I like all of them equally.', 'Do stand wherever you like. It\u2019s glass. Everybody can see.']), ['Lobby', 'Gallery', 'Floor eight', 'Just stand here']); if (i === 0 && q.step === 1 && zib.riding) bark(zib, 'That\u2019s L. We\u2019ve DONE L.'); if (i === 1 && q.step === 1 && zib.riding) bark(zib, 'That\u2019s G! I can do G!', 2.8); if (i < 3) L.call(i) } })

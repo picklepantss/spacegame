@@ -92,7 +92,17 @@ One at a time, and each has to be recognisable from a small corner of a screensh
 
 In the restaurant: both evenings left running with no errors, every incident watched from beginning to end, dinner ordered and eaten, the counter, the robot's orders, the lift both ways up a phone. In the models: every view of all six, by touch, on both shapes of phone, and starting the game afterwards.
 
-**Not checked:** a real phone. How smooth it is there is a guess, and it is the most important thing nobody has looked at. The sound has been measured, not listened to. Also unwatched: a full pizza round and the guests' visit in the new layout, and the tram coming back.
+**Then every single thing you can use, one by one (about 135 of them)**, in the finished version: street, lane, Ham's house, restaurant door. That turned up what the earlier checks had missed:
+
+- Speech boxes sat half off the right edge in every *finished* version, the live website included; the development version never showed it. A step in the build was throwing one line of styling away. Repaired everywhere. It's the only change the live game has had.
+- Ham's house had gone to sleep when it moved to the lane: blank posters, blank telly, no breakfast. It measured "is anybody near?" from its old address. Awake again.
+- Mrs. Oort's doorbell could never be rung, because talking to her on the balcony above always won.
+- Coming out of the Thoomp, the camera was so close behind Ham that he vanished. Now you watch him go up it and land, from the front.
+- The post beside the street's tube was empty. It has an Operator now, who has worked with the one at Meridian Towers for eleven years and never met them. You can carry their messages.
+
+A full pizza round, all thirteen street incidents, the guests' visit and five minutes of wandering the lane with Early have now been run in the new layout too, with no errors.
+
+**Not checked:** a real phone. How smooth it is there is a guess, and it is the most important thing nobody has looked at. The sound has been measured, not listened to. Also unwatched: the tram coming back.
 
 ## Next
 

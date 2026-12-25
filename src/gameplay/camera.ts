@@ -76,6 +76,8 @@ export class Rig {
   }
   /** how much of the way there is free. Twice, because he might already have his back against something */
   private room(a: THREE.Vector3, b: THREE.Vector3, r: number, thin = true) { return Math.min(this.col.sweep(a, b, r, thin), this.col.sweep(a, b, 0.09, thin)) } private behind = 0
+  /** standing here, with the camera round this way: where it would want to be, and how much of the way there is free */
+  wayRound(p: THREE.Vector3, yaw: number, eyeH = 1.30): [THREE.Vector3, number] { const pv = p.clone().add(new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw)).multiplyScalar(this.portrait ? 0.16 : 0.5)); pv.y += eyeH; const e = pv.clone().add(new THREE.Vector3(Math.sin(yaw), 0.09, Math.cos(yaw)).multiplyScalar(this.dist)); return [e, Math.min(this.room(pv, e, 0.21), this.shut(pv, e), this.glass(pv, e))] }
   /** the way round, nearest to now, that you could stand this far back from him */
   open(p: THREE.Vector3, h: number, d: number, pitch = 0.06) { const a = p.clone(); a.y += h; let best = -9, yaw = this.yaw; for (const o of [0, 0.35, -0.35, 0.7, -0.7, 1.1, -1.1, 1.5, -1.5, 2, -2, 2.6, -2.6, 3.1]) { const y = this.yaw + o, e = a.clone().add(new THREE.Vector3(Math.sin(y) * d, Math.sin(pitch) * d, Math.cos(y) * d)), s = Math.min(1, this.room(a, e, 0.3), this.shut(a, e)) * 2 - Math.abs(o) * 0.22; if (s > best) { best = s; yaw = y } } return wrap(yaw) }
   /** how far off he is. On the way from one place to another, from wherever it's got to */

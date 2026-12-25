@@ -88,7 +88,7 @@ export class Game {
   private async begin() {
     this.sound.start(); this.sound.pop(); this.input.clear(); await this.ui.dark(true); this.rig.shot = null; this.rig.shift = 0
     if (this.diary.fresh && this.place instanceof Perigee) { this.mode = 'talk'; this.ui.mode('talk'); this.input.free = true; this.player.frozen = true; await this.place.home.wake(); this.player.frozen = false; this.mode = 'play'; this.ui.mode('play'); this.input.free = false; this.input.clear(); this.input.lock(); return }
-    this.mode = 'play'; this.ui.mode('play'); this.rig.snap(this.player.pos, this.player.yaw + Math.PI); this.input.clear(); this.input.lock(); await this.ui.dark(false); this.ui.placeCard(this.place.title, this.place.sub)
+    this.mode = 'play'; this.ui.mode('play'); this.rig.snap(this.player.pos, this.player.yaw + Math.PI); this.input.clear(); this.input.lock(); await this.ui.dark(false); this.ui.placeCard(...this.place.card)
   }
   /** Saturday, from the top */
   private over() { this.diary.wipe(); location.reload() }

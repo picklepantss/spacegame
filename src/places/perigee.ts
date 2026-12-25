@@ -1,3 +1,5 @@
+import { Ends } from '../gameplay/operators'
+import { Operator } from '../life/operator'
 import * as THREE from 'three'
 import { dress, loadGLB, track } from '../core/assets'
 import { guiltyPlunk, oldStory, sideEye, yawns } from '../acting/scenes'
@@ -31,6 +33,7 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
 
 /** Perigee: one wide street with a pizza place and a bus that never quite leaves, and one narrow one, round the back of it, where everybody lives. */
 export class Perigee extends Place {
+  /** does the up */ op = new Operator(true); ends = new Ends(this.game, this, this.op)
   readonly id = 'perigee'; readonly title = 'Perigee Lane'; readonly sub = 'Saturday, probably'
   declare town: Lane; gear = new Gear(); robots = new Robots(); shuttle!: Shuttle; private rope = new Rope(); private lastDoor = 0; /** everything that happens here without being asked */ street!: Street; /** number six */ home!: Home; /** and who's in it */ kin!: Household; /** and who might come round */ guests!: Guests; /** and everybody behind every other window */ folk!: Folk; /** and everybody who's out */ out!: Outdoors; /** and dinner */ sat: Saturnino | null = null; /** keep the shop doors open for somebody with their arms full */ shopHold = 0
   cast!: { bench: Bench; dreel: Dreel; vander: Vander; gerald: Gerald; fenn: Fenn; nino: Nino; oort: Oort; dough: Dough[]; scooter: Scooter; mum: Resident; dad: Resident; nib: Resident }
@@ -51,6 +54,7 @@ export class Perigee extends Place {
     const lk = T.at('deckbench'), ly = T.yaw('deckbench'); dough[0].home = ly; dough[0].solid.off = true; dough[0].still = true; dough[0].put(lk.x - Math.cos(ly) * 0.55, lk.y, lk.z + Math.sin(ly) * 0.55, ly)
     const seat = T.nodes.get('swingseat')!, sw = (d: Dough) => { d.pos.copy(seat.localToWorld(V(0, -1.98, 0))); d.a.root.rotation.x = T.swing.a; d.home = T.yaw('swing') }; dough[1].mount = sw; dough[1].still = true; dough[1].solid.off = true; sw(dough[1]); const cc = T.at('couch'), cy = T.yaw('couch'); dough[2].home = cy; dough[2].still = true; dough[2].solid.off = true; dough[2].put(cc.x + Math.cos(cy) * 0.38, cc.y, cc.z - Math.sin(cy) * 0.38, cy)
     this.settle(...this.npcs, c.scooter.pip); this.g.add(fries, disc, this.rope.mesh, c.scooter.g); col.solids.push(c.scooter.solid)
+    { const p = T.at('operator'); (await this.op.load()).put(p.x, p.y, p.z, T.yaw('operator')); this.npcs.push(this.op); this.settle(this.op) }
     await this.robots.load(T); this.g.add(this.robots.g); this.robots.onDing = p => { if (G.mode !== 'title') G.sound.ding(p) }; this.npcs.push(this.robots.crumb, this.robots.sprout); this.settle(this.robots.crumb, this.robots.sprout); const crew = await new Crew(this.robots.bubbles).load()
     this.shuttle = new Shuttle(new Path([[60, -34.7], [44, -34.6], ...circuit(road, 2, road.length - 3, 1.5, 4.25), [44, -31.6], [60, -31.4], [66, -33]], true), mv.get('shuttle')!, T, T.at('busstop'), crew); { const w = mv.get('shuttle_glass') as THREE.Mesh; w.material = (T.nodes.get('bubbles') as THREE.Mesh).material; w.position.set(0, 0, 0); mv.get('shuttle')!.add(w) } for (let i = 0; i < 4; i++) { const o = this.robots.item('paperplane'); o.visible = false; this.g.add(o); crew.planes.push({ o, v: V(), t: 0 }) } crew.onChat = (h, w, p) => { if (G.mode !== 'title') G.sound.chat(h, w, p) }; this.g.add(this.shuttle.g); col.solids.push(this.shuttle.solid); c.fenn.bus = this.shuttle.pos
     { const P = this.shuttle.path; let best = 1e9; for (let s = P.len * 0.5; s < P.len; s += 0.5) { const q = P.at(s), d = Math.hypot(q.x - 3.4, q.z + 17.5); if (d < best) { best = d; this.shuttle.s = s } } this.shuttle.yaw = Math.PI }
@@ -65,10 +69,10 @@ export class Perigee extends Place {
   recall() { restore(this.game, this) }
   /** the house from the lane, for the front of the box */
   titleShot() { const G = this.game, w = innerWidth / innerHeight, tall = w < 0.9; G.rig.shift = 0; G.rig.frame(tall ? V(-42.6, 1.7, 2.4) : V(-43.0, 2.0, 1.2), tall ? V(-43.7, 4.1, -14) : V(-43.4, 2.9, -20), { fov: tall ? 62 : 54, secs: 0, wide: 0.5 }) }
-  story() { story(this.game, this); lane(this.game, this); this.home.story(); booth(this.game, this); this.guests.meetings(); for (const f of this.street.talks) f(); this.sat?.story() }
+  story() { story(this.game, this); lane(this.game, this); this.home.story(); booth(this.game, this, this.ends); this.guests.meetings(); for (const f of this.street.talks) f(); this.sat?.story() }
   interrupt(n: Npc, also?: Npc) { this.kin.interrupt(n); if (also) this.kin.interrupt(also); this.street.interrupt(n, also) }
   used(s: Spot) { this.street.pal.used(s.id, s.who) }
-  arrive() { this.street.pal.arrive() }
+  arrive() { this.street.pal.arrive() } sent() { this.ends.sent() } landed() { this.ends.landed() }
   leave() { this.folk.leave(); this.guests.leave(); this.street.leave(); this.kin.leave(); super.leave() }
   hushed(n: Npc) { return this.street.hushed(n) }
   /** at home, with the wall between him and the lane. The window doesn't count */
@@ -90,8 +94,10 @@ export class Perigee extends Place {
     x.movers = movers; this.robots.update(x); this.tram?.update(x); this.ball?.update(x); this.board?.update(dt, G.rig.cam.position); this.whereabouts(dt); bus.update(x); if (bus.blocked > 0.35 && bus.honk <= 0 && bus.g.visible) { bus.honk = 4; G.sound.honk(bus.pos); this.street.tell({ what: 'honk', at: bus.pos.clone(), tone: 'loud', size: 0.6, reach: 16, heard: true }) } bus.honk -= dt
     this.rope.mesh.visible = c.vander.a.root.visible; if (this.rope.mesh.visible) this.rope.set(c.vander.a.bonePos('handR').add(V(0, -0.05, 0)), c.gerald.a.bonePos('neck').add(V(0, 0.05, 0)), 1.9, c.gerald.pos.y)
     this.shopHold -= dt; { const o = c.mum.what === 'door' ? [P.pos, c.dreel.pos, c.mum.pos] : [P.pos, c.dreel.pos]; if (!this.street.early.away && this.street.pal.phase !== 'door') o.push(this.street.early.pos); if (this.shopHold > 0) o.push(this.town.at('shopdoor')); this.town.update(dt, o, G.rig.cam.position) } if (this.town.door.want !== this.lastDoor) { this.lastDoor = this.town.door.want; G.sound.door(this.town.at('shopdoor')) }
-    this.gear.update(dt, P.pos, G.rig.cam.position); this.street.update(x, movers); this.benchLife(dt); this.kin.update(x); this.guests.update(dt); this.home.update(dt); this.folk.update(dt); this.out.update(dt, x); this.sat?.update(dt, x)
+    this.gear.update(dt, P.pos, G.rig.cam.position); this.street.update(x, movers); this.ends.update(dt); this.benchLife(dt); this.kin.update(x); this.guests.update(dt); this.home.update(dt); this.folk.update(dt); this.out.update(dt, x); this.sat?.update(dt, x)
   }
+  /** the sign for whichever street you've actually turned up in */
+  get card(): [string, string] { this.on = this.streets.which(this.game.player.pos); this.cards[this.on] = this.game.time; return this.on ? [this.title, this.sub] : ['Perigee Parade', 'Shops, shuttle, one pizza'] }
   /** one street or the other: say so, the first time in a while */
   private whereabouts(dt: number) {
     const G = this.game, now = this.streets.which(G.player.pos), t = G.time; if (now === this.on || G.mode !== 'play' || this.shutIn || this.sat?.in) { this.onT = 0; return } if ((this.onT += dt) < 0.9) return

@@ -28,6 +28,7 @@ export class Npc<A extends Actor = Actor> {
   personality(id = this.card.id) { this.perf = new Performer(this.a as unknown as Biped, id); this.perf.fidget = false; return this.perf }
   /** start saying something, and mean it */
   express(text: string, mood: Mood) { const [e, k] = feeling(mood); if (this.perf) this.perf.say(text, e, k); else this.a.face.feel(e, k); return e }
+  /** nothing off the top of their head for a bit */ quiet(secs: number) { this.barkT = Math.max(this.barkT, secs) }
   /** finished talking */
   compose() { if (this.perf) { this.perf.hush(); this.perf.unlook(); this.perf.settle() } else this.a.face.calm(0.7) }
   /** bodies without a face to pull answer things in their own way. True if that was all they had to say about it */

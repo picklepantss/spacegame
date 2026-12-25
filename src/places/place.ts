@@ -45,8 +45,11 @@ export abstract class Place {
   /** looking down on it all: nobody can tell a teacup from a dustbin */ get lofty() { return false }
   /** just before and just after you're here */
   arrive() {}
+  /** you're in the tube, and about to go */ sent() {}
+  /** and you're down, and out of the tube */ landed() {}
   leave() {}
   /** where the parcel tube for people comes down */
+  /** what the sign says when you turn up */ get card(): [string, string] { return [this.title, this.sub] }
   booth() { const a = this.town.at('booth'), f = this.town.facing('booth'); return { p: a, out: a.clone().addScaledVector(f, 1.5), yaw: this.town.yaw('booth') } }
   /** add somebody to the street, solid unless they say otherwise */
   protected settle(...who: Npc[]) { for (const n of who) { this.g.add(n.a.root); if (!n.solid.off) this.town.col.solids.push(n.solid) } }

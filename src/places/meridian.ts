@@ -6,6 +6,8 @@ import { CARDS } from '../characters/cast'
 import { Card, Ctx, Npc, Path } from '../characters/npc'
 import { evening } from '../gameplay/meridian'
 import { House, Resident, Seat } from '../life/resident'
+import { Ends } from '../gameplay/operators'
+import { Operator } from '../life/operator'
 import { Nav } from '../life/nav'
 import { casts } from '../render/shadow'
 import { U } from '../render/shared'
@@ -16,20 +18,13 @@ import { Sweeper, voice, Voice } from '../world/robots'
 import { Mover, Place } from './place'
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
-export const OPERATOR: Card = { id: 'operator', name: 'Operator', colour: '#e8a33c', voice: 330, wave: 'square', face: [0.30, 0.34] }
 export const BUILDING: Card = { id: 'building', name: 'The Building', colour: '#5fb7b0', voice: 175, wave: 'triangle', face: [0, 0.3] }
-/** the voice in the booth: a horn, one eye, and opinions about your posture */
-class Operator extends Npc<Actor> {
-  constructor() { super(OPERATOR, new Actor(), 0.3, 1.4); this.solid.off = true; this.headH = 0.5; this.barks = ['Mind the tube.', 'Next! There is no next.', 'Arms in. Hopes up.']; this.barkRange = 5 }
-  live(c: Ctx) { const B = this.a.bones, t = c.t; const y = clamp(wrap(Math.atan2(c.player.x - this.pos.x, c.player.z - this.pos.z) - this.yaw), -1.2, 1.2), k = this.near < 6 || this.talking ? 1 : 0; B.head.rotation.y = damp(B.head.rotation.y, k ? y * (this.talking ? 0.3 : 1) : Math.sin(t * 0.5) * 0.7, 5, c.dt); B.head.rotation.x = Math.sin(t * 1.3) * 0.05; if (B.horn) { const s = 1 + (this.a.talking > 0 ? Math.sin(t * 26) * 0.09 : 0); B.horn.scale.set(s, 1, s) } }
-  protected gazeAt() {}
-}
 type Zone = 'lobby' | 'hall' | 'apt' | 'bridge' | 'wash' | 'court' | 'city' | 'foren' | 'after' | 'sky' | 'neigh'
 
 /** Two residential blocks and the glass bridge between them, some time after eleven. */
 export class Meridian extends Place {
   readonly id = 'meridian'; readonly title = 'Meridian Towers'; readonly sub = 'Forenoon House, eleven-ish at night'
-  declare town: Block; lift!: Lift; nav!: Nav; house!: House; bits!: Map<string, THREE.Object3D>; crumb = new Sweeper(); op = new Operator(); building!: Voice; flat8!: Voice; slides = 0; chute!: THREE.Vector3[]; /** whether you've been let in to somebody's flat */ guest = new Set<string>()
+  declare town: Block; lift!: Lift; nav!: Nav; house!: House; bits!: Map<string, THREE.Object3D>; crumb = new Sweeper(); op = new Operator(false); ends = new Ends(this.game, this, this.op); building!: Voice; flat8!: Voice; slides = 0; chute!: THREE.Vector3[]; /** whether you've been let in to somebody's flat */ guest = new Set<string>()
   who!: Record<'zib' | 'obb' | 'vesper' | 'tam' | 'lune' | 'dot' | 'colonel' | 'fig' | 'wren', Resident>; private signs: { m: THREE.Mesh; at: number }[] = []; private sign = document.createElement('canvas'); private signT!: THREE.CanvasTexture; private said = ''; private belt!: THREE.Object3D; private beltZ = 0; private drums: THREE.Object3D[] = []; private caps: { o: THREE.Object3D; l: Line; s: number; v: number; wait: number }[] = []; private warm = 0; private inLift = false; private zones = ''; post = 0; hush = 0
   start() { return { p: this.town.at('spawn'), yaw: this.town.yaw('spawn') } }
   async build() {
@@ -55,7 +50,7 @@ export class Meridian extends Place {
   }
   item(n: string) { const o = this.bits.get(n)!.clone(); casts(o); return o }
   story() { this.words() } words: () => void = () => {}; goal: () => string = () => ''
-  arrive() { this.warm = 0; this.game.diary.did('towers') }
+  arrive() { this.warm = 0; this.game.diary.did('towers') } sent() { this.ends.sent() } landed() { this.ends.landed() }
   leave() { this.game.player.a.warm = 0; this.game.player.box = null; this.game.rig.orbit = null; LATE.value = 0; this.game.dir.cancel() }
   /** it does like to be asked */
   announce(k: number) { const S = [['Ground floor. Lobby, post, buns.', 'Down is just up, done politely.'], ['Gallery level. One hundred to one-oh-four. Mostly slippers.'], ['Floor eight. Mind the gap. There is no gap. I\u2019m proud of that.', 'Floor eight. We stop being cross about noise at ten.']][k]; const v = voice('lift', 'Lift', BUILDING.voice, () => this.lift.c.clone().setY(this.lift.y + 1.9), 'triangle'); this.game.bark(v.npc, S[Math.floor(rnd(S.length))], 3.4) }
@@ -85,7 +80,7 @@ export class Meridian extends Place {
     const l = L.going ? (L.going > 0 ? '\u25B2' : '\u25BC') : '', s = l + L.label(); if (s !== this.said) { this.said = s; const g = this.sign.getContext('2d')!; g.fillStyle = '#17262b'; g.fillRect(0, 0, 128, 56); g.fillStyle = '#ffb648'; g.textBaseline = 'middle'; g.textAlign = 'center'; g.font = '700 40px "Lilita One", "Arial Black", sans-serif'; g.fillText(L.label(), 72, 30); if (l) { g.beginPath(); const u = L.going > 0 ? 1 : -1; g.moveTo(26, 28 - 12 * u); g.lineTo(38, 28 + 9 * u); g.lineTo(14, 28 + 9 * u); g.fill() } this.signT.needsUpdate = true }
     // --- doors. Zib and Obb's is always open, once you've been asked in. The others are other people's
     for (const s of T.col.solids) if (s.t === 'gate802') s.off = T.autos.get('front802')!.open > 0.55; T.autos.get('front802')!.locked = this.q.step < 2 && P.pos.z < 1.1
-    T.update(dt, [P.pos, ...this.house.folk.filter(r => !r.away && !r.seated).map(r => r.pos)], G.rig.cam.position); this.view()
+    this.ends.update(dt); T.update(dt, [P.pos, ...this.house.folk.filter(r => !r.away && !r.seated).map(r => r.pos)], G.rig.cam.position); this.view()
     // --- the moving walkway
     const B = T.data.belt as number[], v = 1.15; this.belt.position.z = this.beltZ - ((x.t * v) % 0.4); this.belt.updateMatrix(); const on = (p: THREE.Vector3) => p.y > 27.5 && p.x > B[0] && p.x < B[1] && p.z > B[2] && p.z < B[3]; if (P.grounded && !P.seat && on(P.pos)) P.pos.z -= v * dt; for (const r of this.house.folk) if (!r.away && on(r.pos)) r.pos.z -= v * dt
     this.drums.forEach((o, i) => { if (i !== 4 || !this.done4) o.rotation.z = x.t * (i % 3 === 1 ? -2.2 : 2.6) * (0.6 + 0.4 * Math.sin(x.t * 0.23 + i)) }); for (const c of this.caps) { c.wait -= dt; if (c.wait > 0) { c.o.visible = false; continue } c.o.visible = true; c.v = Math.min(5, c.v + dt * 5); c.s += c.v * dt; const u = c.l.len - Math.min(c.l.len, c.s), p = c.l.at(u), q = c.l.at(Math.max(0, u - 0.15)); c.o.position.copy(p); c.o.lookAt(q); if (c.s >= c.l.len) { c.wait = rnd(9, 26); c.s = c.v = 0; this.post++; if (G.mode !== 'title') G.sound.thoomp(p) } }

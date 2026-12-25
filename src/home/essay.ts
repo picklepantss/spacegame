@@ -20,6 +20,7 @@ const LINES: Record<string, (n: number, d: Diary) => string> = {
   'hide and seek': n => some(n, 'We played hide and seek. I counted to ten. I left out the boring ones.', () => 'We played hide and seek again. Early says he invented behind.'), 'found early': () => 'I found Early. He was the bush that was giggling.',
   'rang and ran': () => 'Somebody rang somebody\u2019s doorbell. I don\u2019t know who. We were running at the time.', 'early stools': () => 'We sat at Nino\u2019s and shared one slice. Early says his mum is paying. His mum has never been in.',
   'early told': () => 'Early told me something. I\u2019m not putting it here.', 'played early': n => some(n, 'Early came round and we played Bumper Moon. It is best of a hundred.', () => 'We are still playing best of a hundred.'),
+  'operators': () => 'I passed a message up a tube, and then one down it. They have worked together for eleven years. Now they hum.',
   // --- friends at the door
   'bench round': n => some(n, 'Plunk and Iris came round. Plunk sat in Dad\u2019s dip. They are both all right.', k => `Plunk and Iris came round ${k} times. Dad\u2019s dip is not the shape it was.`),
   'chip left': () => 'Plunk left a chip in our fridge. It is a present. Nobody is allowed to eat it.', 'big chips': () => 'I bought Plunk the BIG chips. It cost two buttons and a tooth. It was my tooth, so it was my treat.', 'diner missed': () => 'I was meant to be somewhere. I know. I KNOW.',
