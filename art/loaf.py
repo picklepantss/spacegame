@@ -23,7 +23,7 @@ def arcring(cs, r, d=0., n=ARC):
         a, b = nn[i-1], nn[i]; sw = math.acos(np.clip(a@b, -1, 1)); m = a+b; m /= np.linalg.norm(m); q = max(r[i]+d, .05); c = cs[i]+(a+b)/(1+a@b)*d-m*q/math.cos(sw/2); t = math.atan2(a[1], a[0])+sw*np.linspace(0, 1, n+1)
         u = np.stack([np.cos(t), np.sin(t)], 1); P.append(c+u*q); N.append(u); R += [q]*(n+1)
     return np.concatenate(P), np.concatenate(N), np.array(R)
-def rwin(s0, s1, z0, z1, r=.6, rb=None, seg=5):
+def rwin(s0, s1, z0, z1, r=.6, rb=None, seg=8):
     """a round-cornered opening in wall coordinates, counter-clockwise from bottom left"""
     k = min(s1-s0, z1-z0)/2-1e-3; r = min(r, k); rb = r if rb is None else min(rb, k); o = []
     for cx, cz, q, a0 in ((s0+rb, z0+rb, rb, 180), (s1-rb, z0+rb, rb, 270), (s1-r, z1-r, r, 0), (s0+r, z1-r, r, 90)):
@@ -85,7 +85,7 @@ class Soft(Shell):
     def floor_(s): return Polygon(arcring(s.cs, s.cr, float(s.inset(s.fl))-s.t+.01)[0])
     def bumper(s, z=.17, r=.20, c='bump', out=.05):
         """what it stands on. Homes here get moved about more than anyone lets on"""
-        A = np.linspace(0, TAU, 9)
+        A = np.linspace(0, TAU, 13)
         if not s.gaps: s.W.add(s.F, fix_out(Soup(_q(np.array([s.ringat(float(s.inset(z))+out+r*math.cos(a), z+r*.92*math.sin(a)) for a in A])), c, smooth=70, ink=180))); return s
         g = sorted((a % s.Lt, a % s.Lt+(b-a)) for a, b, _ in s.gaps)       # it stops for doors
         for (_, a), (b, _) in zip(g, g[1:]+[(g[0][0]+s.Lt, 0)]):

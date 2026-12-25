@@ -42,7 +42,7 @@ export const U = {
   /** people: x darkest and y brightest they're allowed to get, z how much coloured light they take, w edge light */
   uFace: { value: new THREE.Vector4(0.5, 1.2, 0.5, 0.5) },
   /** lines on scenery: how far from black (0) towards the colour of the light they sit in */
-  uInkLit: { value: 0 }, uHalo: { value: 1 }, /** what's outside. x how big the stars are, y how softly day turns to night on a planet, z a thin glow round its edge */ uSky: { value: new THREE.Vector3(1, 0, 0) },
+  /** how much of a window's light gets out on to the pavement */ uSpill: { value: 0.5 }, uInkLit: { value: 0 }, uHalo: { value: 1 }, /** what's outside. x how big the stars are, y how softly day turns to night on a planet, z a thin glow round its edge */ uSky: { value: new THREE.Vector3(1, 0, 0) },
   /** somebody nearer the lens than this many metres goes thin, so you can see past them */
   uThin: { value: 0 },
   /** and somebody standing right in front of Ham goes thin just there: where he is on the picture (x, y), how big he is (z), and how near is in front (w) */

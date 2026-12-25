@@ -9,7 +9,7 @@ fewer, bigger, rounder things, with room between them. What it's made to obey:
 
 Run: OUT=somewhere python art/roomy.py [--draft | --fast]  ->  roomy.*   then  look.html?d=roomy
 """
-import os, sys
+import os, sys, inspect
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from props import *
 from tech import *
@@ -111,10 +111,35 @@ def spiral2(W, F, z1, r=1.15, turns=1.75, n=26):
 
 # ------------------------------------------------------------------ buildings
 soften(PR, CREAM, awning=(lambda f: lambda W, F, x, w, z, c, c2, d=1.05, n=7: f(W, F, x, w, z, {'edge': 'sheet', 'awnred': 'coral'}.get(c, c), c2, 1.25, 1))(PR.awning)); A_, B_, C_ = PR.row(W, ROW); W.anchor('room21', ROW, (0, 0, 3)); skirt(W, ROW, [A_]); halt2(W, ROW.sub(3.0, 1.55)); spiral2(W, ROW.sub(6.75, 1.0, 40), 8.95)
-def googie2(W, F, w, d, r, H):
-    """the parts of the diner that were shouting have been asked to sit down"""
-    W.anchor('burst1', F, (0, .8, -60)); W.anchor('burst2', F, (0, 1.8, -60))
-stk = arch.stack; arch.stack = lambda *a, **k: stk(*a, **{**k, 'seg': 9, 'smooth': max(k.get('smooth', 24), 32)}); arch.googie = googie2; arch.shop(W, SF); arch.pizza_sign(W, 1.0)
+def shop2(W, F):
+    """Saturnino's downstairs: a warm room under a big tomato cushion, with a window you can lean along"""
+    w, d = 11.0, 8.6; y = -d/2; dx = 2.55; fl = .045; A = mass(W, F, -w/2, y, w/2, d/2, 0, 3.35, CREAM, r=(2.5, 1.5, 2.8, 2.8), top=.22, rz=.22, fl=.03, cl=.14, inside=('floorA', 'shopwall', 'ceilin'))
+    A.hole(rwin(lw(A, -.4), fs(A, .72), .94, 2.60, .74), w=.30, d=.22); [A.post(q, z0=.94, z1=2.60, r=.075) for q in (fs(A, -2.7),)]
+    for q, h, r in ((rs(A, .3), 1.72, .86), (bs(A, -2.9), 1.80, .62)): A.hole(oval(q, h, r, r), w=.28, d=.20)
+    P = rwin(fs(A, dx-1.02), fs(A, dx+1.02), -.4, 2.66, .92, .0, 10); A.cuts.append(A.solid(P, [(-A.t-.6, 0), (.5, .02)], 'wallin2', smooth=50, ink=60)); W.add(F, A.pipe(P, 'frm', .28, .20)); A.gaps.append((fs(A, dx-1.0), fs(A, dx+1.0), 2.6)); A.raise_(); A.walls(0, 3.2); A.bumper()
+    for sx, n in ((-1, 'shopdoorL'), (1, 'shopdoorR')):      # half a round-topped door each, and they go into the walls
+        R = .90; arc = [(sx*(.99-R*(1-math.cos(t))), 2.60-R*(1-math.sin(t))) for t in np.linspace(0, math.pi/2, 10)]; o = np.array([(0, .02), (sx*.99, .02), *arc, (0, 2.60)]); o = o if sx > 0 else o[::-1]; m = V(sx*.50, 1.28); i = (o-m)*V(.74, .86)+m; G = F.sub(dx, y+.15); W.node(n, G, frame2(o, i, -.05, .05, 'coral', back=True, ink=50, smooth=40), lathe([(.02, -.09), (.10, -.09), (.12, -.05), (.12, 0)], 'frm', 16, smooth=50).rot('x', 90).move(sx*.14, 0, 1.12), pivot=(0, 0, 0)); W.glass.append((G, panel((o-m)*V(.78, .88)+m, 0, 'window'), n))
+    lid = [(-.30, 2.92), (.62, 2.94), (.98, 3.02), (1.20, 3.18), (1.28, 3.38), (1.18, 3.60), (.90, 3.78), (.30, 4.00), (-.7, 4.20), (-1.9, 4.33), (-2.8, 4.37)]
+    W.add(F, loft([A.ringat(o, z) for o, z in lid], 'coral', caps=(False, True), smooth=80, ink=180).set(line=0).paint('frm', lambda c, n: c[:, 2] < 3.0) if False else loft([A.ringat(o, z) for o, z in lid[1:]], 'coral', caps=(False, True), smooth=80, ink=180).set(line=0), loft([A.ringat(o, z) for o, z in lid[:3]], 'frm', caps=(False, False), smooth=80, ink=180).set(line=0)); W.col(F, A.warpxy(A.coarse(.95), 3.3), 2.95, 4.2, 'roof')
+    for x in (-3.6, -1.2, 1.2, 3.6): W.add(F, lathe([(.24, -.03), (.21, .0), (.0, .0)][::-1], 'lampglow', 18, glow=1, caps=(False, False)).set(line=0, hull=0).move(x, y-.52, 2.945)); W.glowat(F, (x, y-.52, 2.86), .9)
+    for x in (-3.4, -.8, dx): W.lamp(F, (x, y-.75, 2.6), 6.2, .62)
+    H = F.sub(1.9, 2.6, 0, 4.1); T = crom([(0, 0, -.2), (.02, .02, .7), (.22, .05, 1.35), (.20, .05, 2.05)], 7); W.add(H, tube(T, .40, 'frm', 18, rs=np.interp(np.linspace(0, 1, len(T)), [0, .25, 1], [.62, .42, .36]), smooth=80, ink=180).set(line=0), lathe([(.34, 0), (.60, .06), (.66, .20), (.52, .40), (.20, .56), (0, .60)], 'coral', 22, smooth=70, ink=80).move(.20, .05, 2.06).set(line=0))     # the oven, breathing out
+    sx0, sy = -1.7, y+1.9; W.add(F, lathe([(.95, 4.10), (.62, 4.30), (.30, 4.62), (.26, 5.05), (.34, 5.20), (.20, 5.32), (0, 5.34)], 'frm', 24, smooth=70, ink=80).move(sx0, sy, 0).set(line=0)); W.anchor('sign', F, (sx0, sy, 6.55)); W.lamp(F, (sx0, sy-3.0, 5.4), 5, .4); W.anchor('burst1', F, (0, .8, -60)); W.anchor('burst2', F, (0, 1.8, -60))
+    # ---- indoors: everything that was there, and the room to see it
+    for x, yy in ((-3.0, -.9), (0, -.9), (3.0, -.9), (0, 1.8), (-3., 1.8), (3., 1.8)): W.lamp(F, (x, yy, 2.3), 5.4, .46)
+    fr = Polygon(arcring(A.cs, A.cr, -A.t-.02)[0])
+    for i in range(13):
+        for j in range(10):
+            g = fr.intersection(sbox(-w/2+.05+i*.87, -d/2+.05+j*.87, -w/2+.92+i*.87, -d/2+.92+j*.87))
+            if not g.is_empty and (i+j) % 2 == 0: W.add(F, plate(g, fl-.012, fl, 'floorB', ink=180, line=0, hull=0))
+    W.add(F, arch.tubular_counter()); W.cbox(F, .4, 1.35, 6.2, .8, 0, 1.12); W.cbox(F, -2.35, 2.4, .7, 2.6, 0, 1.12); arch.oven(W, F.sub(1.6, 3.45, 0)); W.cbox(F, 1.6, 3.3, 2.6, 1.3, 0, 2.6); arch.menu(W, F.sub(-.9, 3.93, 0, 2.05)); bk = F.sub(-1.0, 3.7, 0); W.add(bk, bevel(box(2.0, .5, .92, 'counter'), .05, 2), bevel(box(2.1, .56, .06, 'countertop'), .02).move(0, 0, .92)); W.cbox(bk, 0, 0, 2.1, .6, 0, .98)
+    for i, (c_, h) in enumerate((('dough', .16), ('pep', .24), ('leek', .2), ('tooth', .26))): W.add(bk, cyl(.10, h, c_, 14, .12).move(-.7+i*.3, 0, .98))
+    W.add(bk, *[cyl(.34, .035, 'metal', 20).move(.62, 0, .98+.045*i) for i in range(4)])
+    for x in (-1.6, -.5, .6, 1.7): W.add(F, arch.stool().move(x, .55, .0)); W.ccyl(F, x, .55, .2, 0, .70)
+    for x, yy in ((-3.6, -1.9), (-1.3, -2.55)): W.add(F, arch.table_in(x, yy)); W.ccyl(F, x, yy, .55, 0, .78); [W.add(F, arch.stool(.46).move(x+q*.95, yy+.1, 0)) for q in (-1, 1)]; [W.ccyl(F, x+q*.95, yy+.1, .2, 0, .48) for q in (-1, 1)]
+    for x, yy in ((-3.0, -.9), (0, -.9), (3.0, -.9)): W.add(F, cyl(.012, .62, 'ink', 6, hull=.4, line=.0).move(x, yy, 2.62), lathe([(.34, 0), (.30, .08), (.12, .26), (.05, .34)], 'coral', 20, smooth=50).move(x, yy, 2.32), lathe([(.02, -.05), (.20, -.04), (.27, .0)], 'lampglow', 20, glow=1, line=0).move(x, yy, 2.335)); W.glowat(F, (x, yy, 2.28), .6)
+    arch.arcade(W, F.sub(4.45, 1.1, -90)); W.cbox(F, 4.5, 1.1, .8, .95, 0, 1.9); arch.jukebox(W, F.sub(-4.55, 1.3, 90)); W.cbox(F, -4.6, 1.3, .7, 1.1, 0, 1.6); W.anchor('counter', F, (.4, .4, 0), 180); W.anchor('nino', F, (.4, 2.35, 0)); W.anchor('shop', F, (0, 0, 0), w=w, d=d); W.anchor('shopdoor', F, (dx, y, 0)); W.anchor('oven', F, (1.6, 2.65, 0), 180); W.anchor('arcade', F, (3.55, 1.1, 0), 90); W.anchor('jukebox', F, (-3.75, 1.3, 0), -90)
+shop2(W, SF); arch.pizza_sign(W, 1.0)
 W.arrow = [g3(SF.pt(x, -6.0, -60)) for x in (0, .5, 1.)]
 n_c = len(W.cols); HOUSES = [(HB, 'oort', 2), (HC, 'family', 3), (HD, 'bridge', 4), (HE, 'step', 5), (HG, 'tall', 7), (HH, 'tank', 8)]
 for F, k, n in HOUSES: f, col, dx, _ = LF.HOMES[k]; f(W, F, n, col, dx); W.anchor('room%d' % n, F, (0, 0, 2)); say(k)
@@ -171,9 +196,11 @@ lamp2(W, Frame(-3.72, 2.3, face(V(1, .12)), .12), lean=.35); kerbside(14.6, 1, l
 def laneside(t, side, **k): a, b = (V(*L_.interpolate(t+e).coords[0]) for e in (0, .1)); u = (b-a)/np.linalg.norm(b-a); n = V(-u[1], u[0])*side; q = a+n*2.15; lamp2(W, Frame(q[0], q[1], face(-n), .13+up(*q)), **k)
 laneside(12.5, 1, k=.8, tall=3.7, lean=.4, reach=1.2); laneside(33.8, -1, k=.9, tall=3.9, lean=-.45, reach=1.25); laneside(52.0, 1, k=.9, tall=3.6, lean=.4, reach=1.2); laneside(66.5, -1, k=.85, tall=3.8, lean=-.3, reach=1.25)
 # ------------------------------------------------------------------ furniture people actually use
-bench(W, SF.sub(-2.95, -5.75), tag='bench1', w=3.1); trash(W, SF.sub(-.55, -5.75, 4)); vending(W, SF.sub(4.55, -4.55, 14), 'doorteal', 'gold', 'vend1'); vending(W, SF.sub(-5.95, .9, -90), 'cloth3', 'petal', 'vend2', 'screenpink'); patio(W, SF.sub(1.9, -7.7, 20))
+bench(W, SF.sub(-2.95, -5.75), tag='bench1', w=3.1); trash(W, SF.sub(6.15, -5.0, 14)); vending(W, SF.sub(4.55, -4.55, 14), 'doorteal', 'gold', 'vend1'); vending(W, SF.sub(-5.95, .9, -90), 'cloth3', 'petal', 'vend2', 'screenpink'); patio(W, SF.sub(1.9, -7.7, 20))
 bench(W, Frame(20.0, 3.4, 215, .13), 'doorteal', 2.4, 'bench2'); bench(W, DK.sub(0, -1.0, 0, DZ), 'bench', 2.7, 'deckbench'); telescope(W, DK.sub(2.6, -2.4, 0, DZ)); S1 = Frame(-5.05, 7.35, 68, .12); W.add(S1, *flat(scooter())); W.cbox(S1, 0, 0, .7, 1.5, 0, .9); W.anchor('scooter', S1, (0, 0, 0))
 for F, x, k, i in ((HB, .1, 'rocket', 2), (HC, .3, 'fish', 3), (HD, .3, 'robot', 4), (HE, .2, 'plain', 5), (HG, .2, 'saucer', 7), (HH, .1, 'rocket', 8)): mailbox(W, F.sub(x, -5.35), k, i)
+_b = '\n'.join(q for q in inspect.getsource(garden.booth).split('\n') if 'for i in range(12)' not in q)      # getting about is teal. Eating is red
+exec(_b.replace("'coraldk'", "'bump'").replace("'coral'", "'teal'").replace("'chromedk'", "'frm'").replace("'chrome'", "'frm'").replace("'framedk'", "'bump'").replace("smooth=36, ink=36", "smooth=80, ink=180").replace("[(R+.02, h-.06), (R+.26, h), (R+.36, h+.18), (R+.30, h+.44), (R+.06, h+.62), (R-.02, h+.62)], ['frm', 'teal', 'teal', 'teal', 'frm']", "[(R+.02, h-.06), (R+.24, h-.04), (R+.40, h+.06), (R+.46, h+.24), (R+.38, h+.44), (R+.20, h+.58), (R-.02, h+.62)], ['frm', 'frm', 'teal', 'teal', 'teal', 'teal']"), garden.__dict__)
 garden.booth(W, Frame(6.0, -.35, face(V(-1, .22)), .13), [(6.0, -.35, 5.6), (5.9, -1.9, 7.4), (5.2, -9.0, 8.6), (4.4, -18.5, 8.6), (3.8, -28.5, 8.6), (3.4, -36, 7.8)])
 GN = Frame(4.30, -3.1, face(V(1, -.7)), .13); gnome(W, GN, 'yellow'); W.anchor('gnome', GN); bus_stop(W, Frame(21.8, 36.8, 0, .13)); playground(W, Frame(24.0, 7.4, -18, .13)); swing(W, Frame(25.0, 12.3, 8, .13)); W.node('swingseat', Frame(25.0, 12.3, 8, 2.73), *swing_seat()); charge_bay(W, Frame(29.8, 23.4, 176, .12), 'hovercar2')
 hatch(W, Frame(-24.95, AL, 90, .08)); W.cbox(Frame(-24.95, AL, 90, 0), 0, 0, 4.4, .7, 0, 3.4)
@@ -215,8 +242,28 @@ def region_height(X, Y):
     for f, p, z0, _ in W.floors:
         if z0 < 1: h[shapely.contains_xy(Polygon(f(ring(offs(p, -.2), 0))[:, :2]), X, Y)] = .192
     q = LN.heights(X, Y); q = np.where(np.isfinite(q) & ~shapely.contains_xy(walk, X, Y), np.where(np.isfinite(q), q, 0), h); return q+np.where(shapely.contains_xy(unary_union([road, RG['walk'], LN.lane, LN.aprons]), X, Y), 0, hill(X, Y))
-import inspect
 _l = inspect.getsource(SAT.lift).split('\n'); _l = [q for q in _l if not q.startswith(("    for c, dz in", "    for a in (-90, 0, 90)"))]; exec('\n'.join(_l).replace('(zt+.02, zt+4.0, zt+7.6)', '(zt+.02,)').replace("torus(r+.02, .045, 'satteal'", "torus(r+.02, .07, 'frm'").replace("-.16, .16, 'satteal', back=True", "-.16, .16, 'frm', back=True").replace("rrect(.13, .15, .03, 1), 'sattealdk'", "rrect(.13, .15, .03, 1), 'frm'"), SAT.__dict__)      # the lift is a glass tube. It doesn't need to say so twice
+def spill(W, g):
+    """every window is a lamp. What falls out of it is the shape of the window, longer the higher it's hung, and lies on whatever is there"""
+    P, U, C, A = [], [], [], []
+    for T, q, i, h, kind in W.panes:
+        p, u = np.asarray(T, float).reshape(-1, 3), np.asarray(q, float).reshape(-1, 2); t = p.reshape(-1, 3, 3); n = np.cross(t[:, 1]-t[:, 0], t[:, 2]-t[:, 0]).sum(0); n /= np.linalg.norm(n)+1e-9; c = (p.max(0)+p.min(0))/2; at_ = c+n*1.6; gz = float(region_height(np.array([[at_[0]]]), np.array([[at_[1]]]))[0, 0])
+        if not np.isfinite(gz) or p[:, 2].min()-gz > 2.2 or p[:, 2].min()-gz < -.2 or h[0]*h[1]*4 < .40 or abs(n[2]) > .5 or c[2] > 12: continue
+        o = np.array(shapely.MultiPoint(u).convex_hull.exterior.coords)[:-1]; k = [p[np.argmin(((u-a)**2).sum(1))] for a in o]; o2, p2 = [], []
+        for j in range(len(o)):
+            b = (j+1) % len(o); m = max(1, int(np.ceil(np.linalg.norm(o[b]-o[j])/.35)))
+            for f in np.arange(m)/m: o2.append(o[j]*(1-f)+o[b]*f); p2.append(k[j]*(1-f)+k[b]*f)
+        o2, p2 = np.array(o2), np.array(p2); n[2] = 0; n /= np.linalg.norm(n); e = np.array([-n[1], n[0], 0]); back = 1.9; lz = p[:, 2].max()+1.45
+        def land(q): f = (lz-gz)/(lz-q[:, 2]); d = q-c; return c[:2]+np.outer(d@e*(1+.24*(f-1)), e[:2])+np.outer(back*(f-1)+d@n, n[:2])
+        R, m = land(p2), land(c[None])[0]; ks, ed = [.0, .30, .62, .88, 1.10], [1, 1, 1, 1, 0]; xy = np.array([m+(R-m)*x for x in ks]); uv = np.array([o2*x for x in ks]); z = region_height(xy[..., 0], xy[..., 1])
+        z = np.where(np.isfinite(z), z, gz)+.03; V3 = np.concatenate([xy, z[..., None]], -1); N = len(R)
+        for a in range(4):
+            for j in range(N):
+                b = (j+1) % N; f = [((a, j), (a+1, j), (a+1, b))]+([((a, j), (a+1, b), (a, b))] if a else [])
+                for tri in f:
+                    q3 = np.array([V3[x] for x in tri]); tri = tri if np.cross(q3[1]-q3[0], q3[2]-q3[0])[2] > 0 else tri[::-1]; P.append([V3[x] for x in tri]); U.append([uv[x] for x in tri]); A.append([(ed[x[0]]*100+(128 if kind == 4 else 0))/255 for x in tri]); C.append([[i, min(h[0]*30, 255), min(h[1]*60, 255)]]*3)
+    m = Model(); m.P, m.C, m.AO = np.array(P, float), np.array(C, float), np.array(A, float); m.N = np.zeros_like(m.P)+V(0, 0, 1); m.S = m.N.copy(); m.F = np.zeros((len(m.P), 3, 4)); m.L = np.zeros((0, 2, 3)); m.LW = np.zeros((0, 2, 2)); g.add('spill', m, uv=np.array(U, float), ink=False); print('  light on the pavement:', len(P), 'triangles')
+W.more = lambda g: spill(W, g)
 SAT.outside(W); RECT = (-79., -28., 118., 80.); bake(W, G, dm, region_height, unary_union([inside, in2, ft(GATE, -5, -5.6, 5, 5.6)]), RECT, 'roomy_ground.png', 'roomy_height.png'); export(W, G, dm, RECT, 'roomy.glb')
 route = [g3((*along(s)[0], 0)) for s in np.arange(0, CL.length, 1.5)]
 describe(W, D, RECT, 'roomy.json', clear=W.clear, folk=W.folk, road=route, lane=LN.route(), tram=LN.tram, quiet=1, domes=[dict(c=[D2.c[0], -D2.c[1]], r=D2.r.tolist(), h=D2.h), dict(c=[-26.9, 4.2], r=[6., 6.], h=7)])
