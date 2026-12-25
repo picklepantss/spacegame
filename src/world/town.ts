@@ -116,6 +116,8 @@ export class Town {
   /** windows that are being used, thank you */ held = new Set<number>()
   /** which pane is this one? */
   paneAt(p: THREE.Vector3) { const m = this.nodes.get('panes') as THREE.Mesh | undefined; if (!m) return -1; const c = m.geometry.getAttribute('color'), q = m.geometry.getAttribute('position'); let b = 1e9, k = -1; const v = new THREE.Vector3(); for (let i = 0; i < q.count; i++) { const d = v.fromBufferAttribute(q, i).applyMatrix4(m.matrixWorld).distanceToSquared(p); if (d < b) { b = d; k = Math.round(c.getX(i) * 255) } } return k }
+  /** the nearest window of one sort: 1 is the kind that looks back */
+  paneOf(kind: number, p: THREE.Vector3) { const m = this.nodes.get('panes') as THREE.Mesh | undefined; if (!m) return -1; const c = m.geometry.getAttribute('color'), q = m.geometry.getAttribute('position'); let b = 1e9, k = -1; const v = new THREE.Vector3(); for (let i = 0; i < q.count; i++) { if (Math.round((c.getW(i) * 255) / 20) !== kind) continue; const d = v.fromBufferAttribute(q, i).applyMatrix4(m.matrixWorld).distanceToSquared(p); if (d < b) { b = d; k = Math.round(c.getX(i) * 255) } } return k }
   setPane(i: number, fog: number, open = this.paneGoal[i].y) { this.paneGoal[i].set(fog, open) }
   private doors() {
     for (const k of Object.keys(this.data.anchors)) if (k.startsWith('auto_')) {

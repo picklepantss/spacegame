@@ -44,9 +44,9 @@ def tulip(W, F, s=1., seed=0, n=2, lamp=True):
         if lamp and i == 0: W.lamp(F, (e+V(0, 0, -.45))*s, 3.4, .62)
 _bells = {}
 def blade_(p, w, c, c2):
-    """one strap leaf: a folded ribbon, seen from both sides"""
+    """one strap leaf: a folded ribbon. The game draws both sides of anything that grows"""
     p = np.asarray(p, float); w = np.asarray(w, float); t = np.gradient(p, axis=0); t /= np.linalg.norm(t, axis=1, keepdims=True); s = np.cross(t, V(0, 0, 1)); s /= np.maximum(np.linalg.norm(s, axis=1, keepdims=True), 1e-6); n = np.cross(s, t); L, R, M = p-s*w[:, None]+n*w[:, None]*.34, p+s*w[:, None]+n*w[:, None]*.34, p; f = lambda a, b: np.concatenate([np.stack([a[:-1], b[:-1], b[1:]], 1), np.stack([a[:-1], b[1:], a[1:]], 1)])
-    return [Soup(f(L, M), c, smooth=60, ink=70), Soup(f(M, R), c2, smooth=60, ink=70), Soup(np.concatenate([f(L, M), f(M, R)])[:, ::-1], c2, smooth=60, ink=180, line=0, hull=0)]
+    return [Soup(f(L, M), c, smooth=60, ink=70), Soup(f(M, R), c2, smooth=60, ink=70)]
 
 def strap(W, F, s=1., seed=0, c=0):
     """a clump of broad strap leaves: the inside ones stand up, the outside ones have given up"""

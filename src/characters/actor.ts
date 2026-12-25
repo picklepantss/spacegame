@@ -16,6 +16,8 @@ export type Reach = Partial<Record<Side, { p: THREE.Vector3; w: number; pole?: T
 
 /** A skinned character with a face. Rest bones all have identity axes: +z forward, +x the character's left. */
 export class Actor {
+  /** the drawn line round them */ private lines: THREE.Object3D[] = []; /** down the road, where nobody can see the whites of their eyes */ far = false
+  set distant(on: boolean) { if (on === this.far) return; this.far = on; for (const l of this.lines) l.visible = !on; for (const e of this.eyes) e.far = on }
   root = new THREE.Group(); model!: THREE.Object3D; bones: Record<string, THREE.Bone> = {}; rest: Record<string, THREE.Vector3> = {}; meta: any = {}
   eyes: Eye[] = []; mouthMat: THREE.ShaderMaterial | null = null; bodyMat!: THREE.ShaderMaterial
   /** the plain face for this moment; feelings (this.face) are laid over it */
@@ -24,7 +26,7 @@ export class Actor {
   /** a gesture's say in where the eyes go and how wide they are */ glance = { x: 0, y: 0, lid: 0 }
   face = new FaceRig(this); time = rnd(100)
   async load(name: string) {
-    const s = await track(loadGLB(name + '.glb')); this.model = s; dress(s, 'actor', { unique: true }); this.root.add(s); this.root.name = name
+    const s = await track(loadGLB(name + '.glb')); this.model = s; dress(s, 'actor', { unique: true }); s.traverse(o => { if (o.name === 'hull' || o.name === 'ink') this.lines.push(o) }); this.root.add(s); this.root.name = name
     const top = s.children[0]; this.meta = top.userData
     s.traverse(o => { if ((o as THREE.Bone).isBone) { this.bones[o.name] = o as THREE.Bone } })
     let mouth: THREE.SkinnedMesh | null = null, body: THREE.SkinnedMesh | null = null; s.updateMatrixWorld(true); for (const k in this.bones) this.rest[k] = this.bones[k].getWorldPosition(V())

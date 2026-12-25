@@ -14,6 +14,7 @@ from shell import offs, _q
 from ham import ham_home
 import garden
 from homes import hovercar
+from backs import backs, bins, rack, library, tarp, goal, chalk, hopscotch, climber, lookout as edge_, onwall, butt
 from scipy.interpolate import RBFInterpolator
 
 garden.LETTERS.update(G=[[(.60, .80), (.48, .96), (.31, 1), (.12, .90), (0, .5), (.12, .10), (.31, 0), (.52, .06), (.62, .25), (.62, .45), (.36, .45)]])
@@ -47,6 +48,22 @@ def drape(s, cut_=1.1):
 def dline(G, pts, z, w=.7, step=.8):
     """a drawn joint that follows the ground"""
     l = LineString(np.asarray(pts)[:, :2]); n = max(2, int(l.length/step)+1); q = np.array([l.interpolate(t, normalized=True).coords[0] for t in np.linspace(0, 1, n)]); G.line(np.column_stack([q, rise(q[:, 0], q[:, 1])+z]), w)
+
+def polys(g): return [p for p in (g.geoms if hasattr(g, 'geoms') else [g]) if p.geom_type == 'Polygon' and p.area > .05]
+def kerbed(W, beds):
+    """a flower bed: a kerb you could sit on, and soil"""
+    for g in beds:
+        k = g.buffer(-.19, join_style='mitre'); W.static.add(drape(plate(g.difference(k), -.10, Z0+.30, 'edgelt', side='edge', ink=34)), drape(plate(k, 0, Z0+.17, 'soil', ink=60, hull=0)))
+        for pg in polys(g):
+            c = np.array(pg.exterior.simplify(.16).coords)
+            for a, b in zip(c[:-1], c[1:]):
+                l = np.linalg.norm(b-a)
+                if l < .05: continue
+                d = (b-a)/l; n = V(d[1], -d[0])*(-1 if pg.exterior.is_ccw else 1); z = up(*((a+b)/2)); q = [a, b, b+n*.2, a+n*.2]; W.col(I, q if cr(V(*q[1])-V(*q[0]), V(*q[2])-V(*q[0])) > 0 else q[::-1], z-.2, z+Z0+.42, 'low')
+def plots(g, small=1.3): return [q for q in polys(g.buffer(-.42).buffer(.42, join_style='round').simplify(.03)) if q.area > small and q.buffer(-.35).area > .3]
+def wallf(D, deg, z=0., off=-.08):
+    """a spot on the inside of the bulkhead, looking in"""
+    t = math.radians(deg); u = V(math.cos(t), math.sin(t)); return Frame(D.c[0]+(D.r[0]+off)*u[0], D.c[1]+(D.r[1]+off)*u[1], math.degrees(math.atan2(-u[0], u[1])), z)
 
 # ------------------------------------------------------------------ the kit these houses are made of
 def band(sh, z0, z1, out=.07, c='edge'):
@@ -142,11 +159,15 @@ def gatehouse(W, F, num=9):
     home(W, num); U = F.sub(0, 0, 0, H-.16+.42); boards(W, U, bay(B)); pumpkin(W, U, 0, -3.3, 1.86, .44, 'petal', 1.0, .3); pumpkin(W, U, 0, 3.3, 1.86, .44, 'mustard', 1.0, .3); W.add(U.sub(1.7, -3.6, -20), *armchair('petal3', 1.05)); roundtable(W, U.sub(-1.5, -3.4), .45, .55, 'bone'); W.add(U.sub(-1.8, 3.5, 200), *armchair('coral', 1.05)); pot(W, U.sub(2.9, -4.0), 'coral', curl_plant, .8); pot(W, U.sub(-2.9, 4.0), 'mustard', leafy, .8); shelves(W, U.sub(3.62, 0, -90), 2.2, 2.0, 4, 98); shelves(W, U.sub(-3.62, 0, 90), 2.2, 2.0, 4, 99); poster(W, U.sub(0, .1, 0, 1.0), 1, 1.0, .8); partition(W, F, -3.6, .2, 3.6, .2, H-.16+.42, H-.16+2.72, c='wallrose'); home(W, 0); return A, B
 
 # ------------------------------------------------------------------ the glass, close overhead
-RIBS = [8, 36, 63, 90, 113, 141, 166, 194, 222, 248, 271, 297, 322, 349]
+RIBS = [8, 36, 63, 90, 113, 141, 166, 194, 222, 248, 271, 297, 326, 351]
 def glasshouse(W, m, houses, mouth):
     """a lower dome than the Parade's: you can nearly touch it, and where a house comes through, the house is the wall"""
     D = D2; sec = lambda w, h, b=.10: np.array([(-w/2+b, -h/2), (w/2-b, -h/2), (w/2, -h/2+b), (w/2, h/2-b), (w/2-b, h/2), (-w/2+b, h/2), (-w/2, h/2-b), (-w/2, -h/2+b)]); c = V(*D.c, 0)
-    for a in np.radians(RIBS): e = np.linspace(-.03, math.pi/2*.93, 13); m.add(sweep_out(np.array([D.p(a, x, .32) for x in e]), sec(1.0, .95, .11), 'beam', c), sweep_out(np.array([D.p(a, x, -.24) for x in e]), sec(.32, .20, .04), 'beamdk', c))
+    solid = unary_union([houses.buffer(.35), ft(GATE, -5, -5, 5, 5)])
+    for a in np.radians(RIBS):
+        e0 = next(e for e in np.linspace(-.03, .6, 90) if D.p(a, e)[2] > 6.6 or not solid.contains(Point(*D.p(a, e, .3)[:2]))); e = np.linspace(e0, math.pi/2*.93, 13)
+        if e0 > 0: p = D.p(a, e0, .32); dm_ = bevel(box(1.7, 1.5, .85, 'beamdk', ink=30), .14); m.add(dm_, bevel(box(1.3, 1.15, .5, 'beam', ink=30), .1).move(0, 0, .8), xf=Frame(p[0], p[1], math.degrees(a)+90, p[2]-.75))      # where there's a house in the way, the roof belongs to both of them
+        m.add(sweep_out(np.array([D.p(a, x, .32) for x in e]), sec(1.0, .95, .11), 'beam', c), sweep_out(np.array([D.p(a, x, -.24) for x in e]), sec(.32, .20, .04), 'beamdk', c))
     for e, w in ((.50, .62), (.95, .56)): m.add(sweep(np.array([D.p(a, e, .32) for a in np.arange(56)/56*TAU]), sec(w, w*.9), 'beam', closed=True, smooth=20, ink=30))
     m.add(sweep(np.array([D.p(a, math.pi/2*.93, .32) for a in np.arange(24)/24*TAU]), sec(1.2, 1.1), 'beam', closed=True, smooth=25, ink=30)); n = 96; A = np.arange(n+1)/n*TAU; low = lambda p: math.hypot(p[0]+69.0, p[1]+6.0) < 9.5
     for i in range(n):
@@ -198,18 +219,19 @@ def bigtree(W, F, s=1.):
 def middle(W, F):
     """F: its centre. Nobody planned it. It's what was left when all the houses had turned to face the lane"""
     bigtree(W, F.sub(-.6, .4, 40)); W.anchor('middle', F)
-    S = F.sub(3.9, -2.2, 0); W.add(S, plate(Polygon(circ(1.55, 14)), -.1, .02, 'sand' if 'sand' in IDX else 'tan', ink=60), *[bevel(box(.42, .26, .22, 'wood'), .04).rot('z', math.degrees(a)+90).move(1.62*math.cos(a), 1.62*math.sin(a), -.03) for a in np.arange(0, TAU-.1, TAU/20)], lathe([(.10, 0), (.14, .22), (.16, .22)], 'coral', 10).move(.5, .3, .02), lathe([(.42, .0), (.22, .32), (.05, .34)], 'tan', 10, smooth=30).move(-.5, -.2, .0), gball(.24, 'mustard', 12, 9).move(-.2, .9, .24))
+    S = lambda x, y, a=0, z=0.: (lambda p: spot_(p[0], p[1], a, z))(F.pt(4.7+x, 1.75+y, 0)); W.static.add(drape(plate(Polygon(np.array(circ(1.60, 16))+F.pt(4.7, 1.75, 0)[:2]), Z0-.06, Z0+.055, 'sand' if 'sand' in IDX else 'tan', ink=60))); [W.add(S(1.62*math.cos(a), 1.62*math.sin(a), math.degrees(a)+90, -.02), bevel(box(.44, .26, .22, 'wood'), .04)) for a in np.arange(0, TAU-.1, TAU/20)]
+    W.add(S(.5, .3, 0, .045), lathe([(.10, 0), (.14, .22), (.16, .22)], 'coral', 10)); W.add(S(-.5, -.2, 0, .03), lathe([(.42, .0), (.22, .32), (.05, .34)], 'tan', 10, smooth=30)); W.add(S(-.2, .9, 0, .05), gball(.24, 'mustard', 12, 9).move(0, 0, .22)); W.anchor('sandpit', S(0, 0))
     G = F.sub(.6, -5.4, 8); [(W.add(G.sub(x, 0, 0), bevel(box(1.9, 1.0, .34, 'wood'), .03), box(1.7, .8, .02, 'soil', hull=0).move(0, 0, .33)), W.cbox(G, x, 0, 1.9, 1.0, 0, .4, 'low'), [f(W, G.sub(x-.6+j*.6, .05*(j % 2), j*60, .34), .5, **k) for j, (f, k) in enumerate(pl)]) for x, pl in ((-1.2, ((leafy, dict(c='leafblue')), (bulb_plant, dict(tip='coral')), (leafy, dict(c='fern')))), (1.1, ((mushroom, dict(c='coral')), (curl_plant, {}), (bulb_plant, dict(tip='mustard')))))]
     # a path that is only there because everybody walks on it, and everything they have dropped on the way
     at = lambda x, y, a=0, z=.0: (lambda p: spot_(p[0], p[1], a, z))(F.pt(x, y, 0)); r = random.Random(12)
     for i, (x, y) in enumerate(((3.4, 3.5), (2.8, 3.0), (2.2, 2.5), (1.5, 2.2), (.8, 2.1), (3.0, -.2), (2.5, .5), (2.1, 1.2), (3.2, -3.9), (2.0, -4.0), (.9, -3.8), (-.3, -3.6), (-1.3, -4.1), (-2.0, -4.9))): W.static.add(drape(plate(Polygon(circ(.33, 7, r.random()*6, .27)@rotm('z', r.uniform(0, 180))[:2, :2].T+F.pt(x, y, 0)[:2]), Z0-.02, Z0+.055, 'curb', ink=40)))
-    U = at(3.1, 1.9, 24, .02); W.add(U, plate(Polygon(rrect(1.9, 1.5, .12, 3)), 0, .025, 'coral', ink=40), *[plate(sbox(-.95+i*.38, -.75, -.76+i*.38, .75), .025, .028, 'petal2', ink=180, hull=0, line=0) for i in range(5)], cyl(.13, .02, 'bone', 14).move(.4, .2, .03), gball(.10, 'mustard', 8, 6).move(-.4, -.3, .12), bevel(box(.42, .30, .24, 'wood'), .03).move(-.5, .35, .03), cyl(.10, .16, 'aqua', 10, .08).move(.1, -.35, .03)); W.anchor('blanket', U)
+    U = at(-2.1, -2.1, 24, .02); W.add(U, plate(Polygon(rrect(1.9, 1.5, .12, 3)), 0, .025, 'coral', ink=40), *[plate(sbox(-.95+i*.38, -.75, -.76+i*.38, .75), .025, .028, 'petal2', ink=180, hull=0, line=0) for i in range(5)], cyl(.13, .02, 'bone', 14).move(.4, .2, .03), gball(.10, 'mustard', 8, 6).move(-.4, -.3, .12), bevel(box(.42, .30, .24, 'wood'), .03).move(-.5, .35, .03), cyl(.10, .16, 'aqua', 10, .08).move(.1, -.35, .03)); W.anchor('blanket', U)
     K = at(-3.4, 2.6, 20); W.add(K, loft([ring(circ(1.05, 18, 0, .72), 0), ring(circ(1.16, 18, 0, .82), .16), ring(circ(1.10, 18, 0, .77), .24), ring(circ(.98, 18, 0, .66), .20), ring(circ(.94, 18, 0, .62), .07)], ['aqua', 'aqualt', 'aqua', 'aqua'], caps=(True, False), smooth=50, ink=60), plate(Polygon(circ(.97, 18, 0, .65)), .10, .13, 'glassblue', ink=180, hull=0), gball(.13, 'mustard', 9, 7).move(.3, .1, .20), gball(.07, 'mustard', 7, 6).move(.40, .02, .34)); W.ccyl(K, 0, 0, .95, 0, .24, 'low'); W.anchor('pool', K)
-    Q = at(-5.3, .6, 78); W.add(Q, *[cyl(.045, 1.7, 'pale', 6).move(x, 0, 0) for x in (-1.1, 1.1)], tube([(-1.1, 0, 1.62), (1.1, 0, 1.62)], .03, 'pale', 5), *[Soup(np.array([[(-1.0, 0, 1.63), (1.0, 0, 1.63), (1.25, s_*1.15, .02)], [(-1.0, 0, 1.63), (1.25, s_*1.15, .02), (-1.25, s_*1.15, .02)]])[:, ::s_], 'petal3' if s_ > 0 else 'petal', smooth=20, ink=30) for s_ in (1, -1)], *[Soup(np.array([[(-1.0, 0, 1.63), (1.0, 0, 1.63), (1.25, s_*1.15, .02)], [(-1.0, 0, 1.63), (1.25, s_*1.15, .02), (-1.25, s_*1.15, .02)]])[:, ::-s_], 'plumdk' if 'plumdk' in IDX else 'reddk', smooth=20, ink=30, hull=0) for s_ in (1, -1)]); W.lamp(Q, (0, 0, .7), 2.6, .5); W.anchor('den', Q, (1.9, 0, 0)); W.col(Q, [(-1.1, -.9), (1.1, -.9), (1.1, .9), (-1.1, .9)], 0, 1.2, 'low')
-    for x, y, a, kind in ((4.9, -.4, 0, 0), (-1.8, 4.9, 70, 1), (-4.6, 4.2, 40, 2), (5.6, 3.6, 10, 0), (.4, 5.4, 0, 1), (-6.0, -1.6, 0, 2)): g = at(x, y, a, .01); (crozier(W, g, 1.25, int(abs(x)*3)), strap(W, g.sub(.4, .1), 1.1, 1, 0), bells(W, g.sub(-.2, .4), 1.1, 2, 'petal')) if kind == 0 else (tulip(W, g, 1.0, int(abs(x)*3) % 9, 3), strap(W, g.sub(-.4, .2), 1.0, 2, 1), cushion_(W, g.sub(.35, .3), 1.2, 1, 'bush')) if kind == 1 else (strap(W, g, 1.3, 3, 2), bells(W, g.sub(.4, 0), 1.2, 4, 'mustard'), cushion_(W, g.sub(-.3, -.3), 1.3, 2, 'moss'))
+    Q = at(-5.3, .6, 78); W.add(Q, *[cyl(.045, 1.7, 'pale', 6).move(x, 0, 0) for x in (-1.1, 1.1)], tube([(-1.1, 0, 1.62), (1.1, 0, 1.62)], .03, 'pale', 5), *[Soup(np.array([[(-1.0, 0, 1.63), (1.0, 0, 1.63), (1.25, s_*1.15, .02)], [(-1.0, 0, 1.63), (1.25, s_*1.15, .02), (-1.25, s_*1.15, .02)]])[:, ::s_], 'petal3' if s_ > 0 else 'petal', smooth=20, ink=30) for s_ in (1, -1)], *[Soup(np.array([[(-1.0, 0, 1.63), (1.0, 0, 1.63), (1.25, s_*1.15, .02)], [(-1.0, 0, 1.63), (1.25, s_*1.15, .02), (-1.25, s_*1.15, .02)]])[:, ::-s_], 'plumdk' if 'plumdk' in IDX else 'reddk', smooth=20, ink=30, hull=0) for s_ in (1, -1)]); W.lamp(Q, (0, 0, .7), 2.6, .5); W.anchor('tent', Q, (1.9, 0, 0)); W.col(Q, [(-1.1, -.9), (1.1, -.9), (1.1, .9), (-1.1, .9)], 0, 1.2, 'low')
+    for x, y, a, kind in ((6.9, -4.6, 0, 0), (-1.8, 4.9, 70, 1), (-4.6, 4.2, 40, 2), (5.6, 3.6, 10, 0), (.4, 5.4, 0, 1), (-6.0, -1.6, 0, 2)): g = at(x, y, a, .01); (crozier(W, g, 1.25, int(abs(x)*3)), strap(W, g.sub(.4, .1), 1.1, 1, 0), bells(W, g.sub(-.2, .4), 1.1, 2, 'petal')) if kind == 0 else (tulip(W, g, 1.0, int(abs(x)*3) % 9, 3), strap(W, g.sub(-.4, .2), 1.0, 2, 1), cushion_(W, g.sub(.35, .3), 1.2, 1, 'bush')) if kind == 1 else (strap(W, g, 1.3, 3, 2), bells(W, g.sub(.4, 0), 1.2, 4, 'mustard'), cushion_(W, g.sub(-.3, -.3), 1.3, 2, 'moss'))
     W.anchor('garden', G, (-2.9, 0, 0), 90)
     P = F.sub(-4.6, -3.4, 62); [(W.add(P.sub(x, 0), cyl(.06, 2.3, 'pale', 8), gball(.09, 'coral', 8, 6).move(0, 0, 2.34).set(line=0)), W.ccyl(P, x, 0, .10, 0, 2.3)) for x in (-1.9, 1.9)]; W.add(P, tube(bez([(-1.9, 0, 2.2), (0, 0, 2.02), (1.9, 0, 2.2)], 8), .014, 'black', 4)); laundry(W, P, [(-1.75, 0, 2.12), (1.75, 0, 2.12)], 11, ('towel', 'sock', 'tee', 'sock', 'four'))
-    bench(W, F.sub(-2.4, -6.3, 205), 'bench', 2.0, 'midbench'); gnome(W, F.sub(2.3, -4.7, 30)); lightbulb(W, F.sub(5.2, .6, 0), .9, 2); mushroom(W, F.sub(4.9, 2.6, 0), 1.2, 'coral', seed=3); mushroom(W, F.sub(5.5, 2.1, 0), .7, 'mustard', seed=1)
+    bench(W, F.sub(-2.4, -6.3, 205), 'bench', 2.0, 'midbench'); gnome(W, F.sub(2.3, -4.7, 30)); lightbulb(W, F.sub(6.95, .95, 0), .8, 2); mushroom(W, F.sub(6.6, 3.7, 0), 1.2, 'coral', seed=3); mushroom(W, F.sub(7.0, 3.1, 0), .7, 'mustard', seed=1); W.anchor('laneball', F.sub(4.2, -1.9))
 
 # ------------------------------------------------------------------ putting it down
 class Lane:
@@ -229,8 +251,8 @@ class Lane:
         W = s.W; gate = ft(GATE, -1.93, -5.2, 1.93, 5.2); s.lane = unary_union([L_.buffer(1.62), Point(-43.1, 8.6).buffer(2.2), Point(-46.4, 19.8).buffer(2.7), Point(-38.0, -4.0).buffer(2.4), Point(-62.6, 14.6).buffer(2.3)]).buffer(1.2).buffer(-1.2).difference(ft(GATE, -6, -4.7, 6, 4.7).difference(gate)); s.lane = s.lane.difference(Polygon([(-5.2, -20), (4, -20), (4, 20), (-5.2, 20)]) if parade is None else parade)
         ap = [ft(F, dx-w/2-.18, -yf-3.4, dx+w/2+.18, -yf+.3) for F, dx, w, yf in s.doors]+[ft(s.h['pip'], -3.0, -6.4, .62, -3.0)]; s.aprons = unary_union([a.difference(s.lane) for a in ap]); s.aprons = unary_union([g for g in polys(s.aprons)])
         snick = S_.buffer(.78).difference(s.lane).difference(s.built); s.snick = snick; dome_in = unary_union([in2, ft(GATE, -4.4, -5.0, 4.4, 5.2)]); walls = s.built.buffer(.04); keep = unary_union([s.lane.buffer(.015), s.aprons.buffer(.10), snick.buffer(.30), walls, Point(*MID).buffer(MR+.6)])
-        near = L_.buffer(4.7).intersection(dome_in); mouth = L_.intersection(sbox(-22.4, -9, -6.2, 3)).buffer(4.0, cap_style='flat'); region = near.union(mouth) if parade is not None else near.union(mouth); b = region.difference(keep).buffer(-.42).buffer(.42, join_style='round').simplify(.03); s.beds = [g for g in polys(b) if g.area > 1.3 and g.buffer(-.35).area > .3]
-        s.lawn = in2.difference(unary_union([s.lane, s.aprons, snick, *s.beds, walls])).buffer(-.02).buffer(.02); s.all = unary_union([s.lane, s.aprons, snick, *s.beds, in2, ft(GATE, -4.6, -4.7, 4.6, 4.7)]); say('beds', len(s.beds), round(sum(g.area for g in s.beds)), 'm2')
+        near = L_.buffer(4.7).intersection(dome_in); mouth = L_.intersection(sbox(-22.4, -9, -6.2, 3)).buffer(4.0, cap_style='flat'); region = near.union(mouth) if parade is not None else near.union(mouth); s.beds = plots(region.difference(keep))
+        s.lawn = in2.difference(unary_union([s.lane, s.aprons, snick, *s.beds, s.built.buffer(-.95)])).buffer(-.02).buffer(.02); s.all = unary_union([s.lane, s.aprons, snick, *s.beds, in2, ft(GATE, -4.6, -4.7, 4.6, 4.7)]); say('beds', len(s.beds), round(sum(g.area for g in s.beds)), 'm2')
         kerb = s.lane.buffer(.0).difference(s.lane.buffer(-.30)); inner = s.lane.buffer(-.30); G.add(drape(plate(inner, 0, .125, 'walk', ink=180, line=0)), drape(plate(kerb, -.02, .135, 'curb', ink=40)), drape(plate(s.aprons, 0, .128, 'plaza', ink=40)), drape(plate(s.lawn, 0, .14, 'lawn', side='lawndk', ink=40, line=.8), 1.4))
         # joints: big slabs across, one wandering line down the middle, and the kerb in blocks
         r = random.Random(4)
@@ -256,15 +278,8 @@ class Lane:
     def verge(s):
         """the beds: a kerb you could sit on, and too many plants"""
         W = s.W; sp = lambda z: (lambda x, y, a=0: spot_(x, y, a, z)); s.trees = []
-        for i, g in enumerate(s.beds):
-            k = g.buffer(-.19, join_style='mitre'); W.static.add(drape(plate(g.difference(k), -.10, Z0+.30, 'edgelt', side='edge', ink=34)), drape(plate(k, 0, Z0+.17, 'soil', ink=60, hull=0)))
-            for pg in polys(g):
-                c = np.array(pg.exterior.simplify(.16).coords)
-                for a, b in zip(c[:-1], c[1:]):
-                    l = np.linalg.norm(b-a)
-                    if l < .05: continue
-                    d = (b-a)/l; n = V(d[1], -d[0])*(-1 if pg.exterior.is_ccw else 1); z = up(*((a+b)/2)); q = [a, b, b+n*.2, a+n*.2]; W.col(I, q if cr(V(*q[1])-V(*q[0]), V(*q[2])-V(*q[0])) > 0 else q[::-1], z-.2, z+Z0+.42, 'low')
-        T = [(-14.4, -7.0, 1.0, 'cap', 1), (-17.2, -.9, .92, 'cap', 2), (-9.0, -.6, .9, 'cap2', 3), (-33.4, -1.6, 1.0, 'cap', 4), (-41.0, -7.0, .95, 'cap', 5), (-39.6, 1.2, .92, 'cap2', 6), (-46.2, 15.6, 1.02, 'cap', 7), (-40.0, 15.2, .95, 'cap', 8), (-42.4, 23.6, .9, 'cap2', 9), (-54.4, 24.0, 1.0, 'cap', 10), (-56.2, 16.6, 1.05, 'cap', 11), (-46.2, -1.4, .85, 'cap', 12), (-52.2, 17.2, .8, 'cap2', 13)]
+        kerbed(W, s.beds)
+        T = [(-10.8, -7.2, .92, 'cap', 1), (-8.2, -.6, .88, 'cap2', 3), (-33.4, -1.6, 1.0, 'cap', 4), (-41.0, -7.0, .95, 'cap', 5), (-39.6, 1.2, .92, 'cap2', 6), (-46.2, 15.6, 1.02, 'cap', 7), (-40.0, 15.2, .95, 'cap', 8), (-42.4, 23.6, .9, 'cap2', 9), (-54.4, 24.0, 1.0, 'cap', 10), (-56.2, 16.6, 1.05, 'cap', 11), (-46.2, -1.4, .85, 'cap', 12), (-52.2, 17.2, .8, 'cap2', 13)]
         for x, y, k, c, sd in T:
             b = min(s.beds, key=lambda g: g.distance(Point(x, y))); q = Point(x, y)
             if not b.buffer(-.3).contains(q): i_ = b.buffer(-.45); i_ = i_ if not i_.is_empty else b.buffer(-.2); q = i_.exterior.interpolate(i_.exterior.project(q)) if i_.geom_type == 'Polygon' else i_.representative_point()
@@ -280,7 +295,7 @@ class Lane:
                     q = V(x, y)+(lambda n: n/max(np.linalg.norm(n), 1e-6))(V(*g.buffer(-.3).exterior.interpolate(g.buffer(-.3).exterior.project(p)).coords[0])-V(x, y) if g.buffer(-.3).geom_type == 'Polygon' else V(0, 0))*.32; bollard(W, spot_(q[0], q[1], 0, .28)); done.append((x, y))
         print('  bollards', len(done)); r = random.Random(9)
         # behind and between the houses: hedges and grass, thick enough that you can't see how little there is
-        back = s.lawn.buffer(-.5).difference(Point(*MID).buffer(MR+.4)); x0, y0, x1, y1 = back.bounds; n = 0; put_ = []
+        plot = Polygon([(-68, -3.2), (-62.9, .4), (-60.4, -2.6), (-56.4, -4.1), (-49.6, -4.6), (-49.6, -18), (-68, -18)]).intersection(in2.buffer(-1.5)); back = s.lawn.buffer(-.5).difference(unary_union([Point(*MID).buffer(MR+.4), plot, sbox(-58, -3.4, -46, .4), Point(-34, 13.6).buffer(2.6), Point(-32.6, 17.6).buffer(2.6), Point(-70.2, 14.2).buffer(2.4)])); x0, y0, x1, y1 = back.bounds; n = 0; put_ = []
         for _ in range(1400):
             x, y = r.uniform(x0, x1), r.uniform(y0, y1); p = Point(x, y)
             if n > 46: break
@@ -295,10 +310,19 @@ class Lane:
         for p, k in ((a, 1), (b, -1)): W.add(Frame(p[0], p[1], yaw, p[2]), lathe([(.075, -.10), (.085, -.10), (.085, .10), (.075, .10)], 'chrome', 12, smooth=30).rot('y', 90).move(-k*.08, 0, 0), lathe([(.088, -.05), (.088, .05)], 'coral', 12, smooth=30, caps=(False, False)).rot('y', 90).move(-k*.08, 0, 0))
         W.anchor('string1', Frame(*a), (0, 0, 0)); W.anchor('string2', Frame(*b), (0, 0, 0))
         mailbox(W, HAM.sub(4.75, -5.35), 'robot', 6); mailbox(W, EARLY.sub(.35, -5.35), 'saucer', 1)
-        for k, x, kind, n in (('supper', .5, 'fish', 3), ('pip', 3.75, 'rocket', 4), ('iris', -.4, 'saucer', 5), ('plunk', .1, 'plain', 7), ('nw', -3.2, 'rocket', 8)): F = s.h[k]; mailbox(W, F.sub(x, {'supper': -4.3, 'pip': -4.1, 'iris': -3.8, 'plunk': -4.5, 'nw': -4.1}[k]), kind, n)
-        p = spot_(-46.6, 19.9); chalk = lambda pts: W.static.line(np.array([(p.o[0]+x, p.o[1]+y, up(p.o[0]+x, p.o[1]+y)+.140) for x, y in pts]), 1.3)
+        for k, x, kind, n in (('supper', .5, 'fish', 10), ('pip', 3.75, 'rocket', 11), ('iris', -.4, 'saucer', 12), ('plunk', .1, 'plain', 13), ('nw', -3.2, 'rocket', 14)): F = s.h[k]; mailbox(W, F.sub(x, {'supper': -4.3, 'pip': -4.1, 'iris': -3.8, 'plunk': -4.5, 'nw': -4.1}[k]), kind, n)
+        backs(W, spot_, up); g_ = lambda deg: (lambda F: Frame(F.o[0], F.o[1], F.yaw, up(F.o[0], F.o[1])+.36))(wallf(D2, deg, off=-.30)); goal(W, W.goalwall); W.anchor('chalkgoal', W.goalwall, (.15, 0, 0)); edge_(W, spot_, -70.1, -5.3, -56)
+        L1 = spot_(-54.0, -1.5, 3); [(W.add(L1.sub(x_, 0), cyl(.055, 2.25, 'pale', 8), gball(.08, 'coral', 8, 6).move(0, 0, 2.28).set(line=0)), W.ccyl(L1, x_, 0, .10, 0, 2.2)) for x_ in (-3.0, 3.0)]; W.add(L1, tube(bez([(-3.0, 0, 2.16), (0, 0, 1.98), (3.0, 0, 2.16)], 9), .014, 'black', 4)); laundry(W, L1, [(-2.8, 0, 2.08), (2.8, 0, 2.08)], 21, ('four', 'tee', 'towel', 'sock', 'tee', 'long', 'sock'))
+        bins(W, spot_(-48.2, -.75, 180, .02)); tarp(W, spot_(-32.6, 17.6, 64, .02)); rack(W, spot_(-34.0, 13.2, -36, .02)); library(W, spot_(-69.6, 15.4, 128, .02)); bench(W, spot_(-71.2, 13.0, 104, .02), 'bench', 2.2); hopscotch(W, spot_, -46.9, 18.9, 38); W.anchor('hopscotch', spot_(-46.9, 18.9, 38))
+        chalk(W, spot_, -43.4, 9.4, 80, [(0, 0), (.32, .10), (.62, .52), (.32, .94), (0, 1.04), (-.05, .52), (0, 0)]); chalk(W, spot_, -43.4, 9.4, 80, [(.02, .02), (-.34, -.14), (-.05, .30)]); chalk(W, spot_, -43.4, 9.4, 80, [(.02, 1.02), (-.34, 1.18), (-.05, .74)]); chalk(W, spot_, -43.4, 9.4, 80, [(.30+.11*math.cos(t), .52+.11*math.sin(t)) for t in np.linspace(0, TAU, 9)]); [chalk(W, spot_, -43.4, 9.4, 80, [(-.16-.2*(i % 2), .36+i*.16), (-.46-.1*(i % 2), .36+i*.16)]) for i in range(3)]
+        for i, deg in enumerate((10, 20, 28, 44, 57, 69, 104, 124, 133, 146, 155, 171, 180, 187, 199, 246, 262, 283, 340)):
+            F = wallf(D2, deg); q = Point(*F.o[:2])
+            if s.built.buffer(.5).contains(q) or ft(GATE, -5, -6, 5, 6).contains(q): continue
+            climber(W, Frame(F.o[0], F.o[1], F.yaw, up(*F.o[:2])+.10), (1.0, .86, .94)[i % 3], i)
+        for px, py, dx_, dy_, kind in ((-60, 10.05, 1, 0, 0), (-60, -4.5, .3, 1, 2), (-28.4, 9.6, -1, 0, 0), (-28.4, 5.6, -1, 0, 1), (-26, 16.5, -1, .18, 2), (-52.0, -14.5, .4, .1, 0), (-41.0, 30.5, .1, -1, 1), (-55.6, 33.0, .2, -1, 0), (-66.0, 30.0, .5, -.4, 2)):
+            h = onwall(s.built, (px, py), (dx_, dy_))
+            if h: climber(W, Frame(h[0], h[1], h[2], up(h[0], h[1])+.12), (1.05, .92, 1.0)[kind], kind+3)
         S1 = spot_(-34.2, -7.0, 40); W.add(S1, *flat(scooter())); W.cbox(S1, 0, 0, .7, 1.5, 0, .9)
-        W.add(spot_(-42.2, 5.6, 0, .02), gball(.17, 'mustard', 12, 9).move(0, 0, .17), torus(.171, .012, 'coral', 16, 4).rot('x', 70).move(0, 0, .17)); W.anchor('laneball', spot_(-42.2, 5.6))
         for pts, n in (([HAM.pt(5.2, 1.0, 6.2)-V(0, 0, .0), s.h['plunk'].pt(-3.6, -4.4, 5.9)], 14), ([s.h['nw'].pt(3.6, -4.2, 5.2), HAM.pt(-3.4, 3.5, 6.4)], 0)): string_lights(W, pts, n) if n else None
     def shut(s, W, m):
         """the glass, and what's under the floor"""

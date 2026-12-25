@@ -13,8 +13,6 @@ export type PlaceId = 'perigee' | 'meridian' | 'aurora'
 /** One district: its scenery, the people in it, and what there is to do. Built the first time you visit, kept after that. */
 export abstract class Place {
   g = new THREE.Group(); town!: Town; npcs: Npc[] = []; spots: Spot[] = []; told = false
-  /** outlines of far-off chunks, which small screens can do without */
-  far: { o: THREE.Object3D; p: THREE.Vector3 }[] = []
   abstract readonly id: PlaceId; abstract readonly title: string; abstract readonly sub: string
   constructor(protected game: Game) {}
   abstract build(): Promise<this>
@@ -47,7 +45,6 @@ export abstract class Place {
   leave() {}
   /** where the parcel tube for people comes down */
   booth() { const a = this.town.at('booth'), f = this.town.facing('booth'); return { p: a, out: a.clone().addScaledVector(f, 1.5), yaw: this.town.yaw('booth') } }
-  protected chunks() { for (const [k, o] of this.town.nodes) if (/^town_/.test(k)) { const m = o as THREE.Mesh; m.geometry.computeBoundingSphere(); const h = m.children.find(c => c.name === 'hull'); if (h) this.far.push({ o: h, p: m.geometry.boundingSphere!.center.clone().add(m.position) }) } }
   /** add somebody to the street, solid unless they say otherwise */
   protected settle(...who: Npc[]) { for (const n of who) { this.g.add(n.a.root); if (!n.solid.off) this.town.col.solids.push(n.solid) } }
 }

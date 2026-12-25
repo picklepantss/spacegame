@@ -43,7 +43,7 @@ def ham_home(W, F, num=6, col='coral', dx=2.75, beds=True):
     collar(W, F, offs(D.p, -.10), 3.0, 3.36, 'gasketdk'); collar(W, F, offs(E.p, -.12), 3.0, 3.34); collar(W, F, offs(T.p, -.16), 6.34, 6.86, 'gasketdk')
     soffit(W, F, 2.15, -3.35, ZU+.02); soffit(W, F, 3.75, -3.35, ZU+.02); intercom(W, F.sub(4.45, -2.32, 0, 1.15))
     for q, u, z, w, h in ((C, C.on(7, .55), .55, .6, .5), (E, E.on(5, 1.7), ZU+1.0, .7, .5), (B, B.on(3, 5.6), .5, .7, .55)): hatchplate(W, q.frm(u, z-q.z), w, h)
-    vent(W, B.frm(B.on(5, 3.3), .45), 1.0, .36); vent(W, C.frm(C.on(5, 1.0), .45), 1.0, .36); vent(W, E.frm(E.on(3, 5.0), .9), .8, .32); heatpump(W, B.frm(B.on(5, 1.6), 0).sub(0, -.42))
+    W.goalwall = C.frm(C.on(5, 1.0), 0); vent(W, B.frm(B.on(5, 3.3), .45), 1.0, .36); vent(W, C.frm(C.on(5, 1.0), .45), 1.0, .36); vent(W, E.frm(E.on(3, 5.0), .9), .8, .32); heatpump(W, B.frm(B.on(5, 1.6), 0).sub(0, -.42))
     # the rib it is clamped to
     R = crom([(7.5, -4.9, -.5), (7.55, -3.4, 2.4), (7.35, -1.2, 5.4), (6.2, 1.2, 7.9), (4.4, 3.9, 9.6), (2.4, 7.0, 10.4), *into(W, F, .6, 10.0, 10.9)], 7); at_, fr, RL = rib(W, F, R, 1.35, .85, up=(.85, .50, .20), flare=1.5); ribcol(W, F, R, .62); riblight(W, F, at_, fr, (2.2, 5.2, 8.6, 12.0))
     for x, y, z, w, d, h in ((6.25, -1.9, 4.35, .95, .8, 1.3), (6.22, .5, 5.5, 1.0, .8, 1.0), (5.2, 2.3, 7.95, .9, .9, .9)): clampon(W, F, (x, y, z+h/2), w, d, h)

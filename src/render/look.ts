@@ -47,6 +47,8 @@ export const LOOKS: Look[] = [
       wallin: '#f3cd7c', wallin2: '#e6b55e', wallcream: '#f6dc98', wallmint: '#eccb82', wallrose: '#f0c283', ceilin: '#fae6ae', floorin: '#b5793f', floorin2: '#a26a37', trimin: '#7c4a2c',
       // green things
       bush: '#64822f', bushdk: '#48622a', bushlt: '#93ab3f', bushlo: '#38501f', moss: '#4f7029', mosslt: '#8fae40', leaf: '#8aa63c', leafblue: '#55803a', fern: '#5c8338', fernlt: '#c3d878', ferndk: '#3d5c27', lime: '#aecb4e', limedk: '#86a33a', plum: '#2c55a0', plumlt: '#4a7fd0', stalk: '#e2bda2', cap: '#2d58a6', caplt: '#4f7fce', capdk: '#26407a', cap2: '#2f7f86', cap2lt: '#5aa9a4', cap2dk: '#22565f', pale: '#dcb8a2', paledk: '#b58f7c', tulip: '#dd5f48', tulipmd: '#f0876a', tuliplt: '#ffc9a0', blade: '#8aa53c', blade2: '#6d8c34', bladedk: '#4c6526', blade2dk: '#557029', edge: '#2c5d62', edgedk: '#234c52', edgelt: '#3d7276', shade: '#7d5a48',
+      // toys, washing, the tram
+      petal: '#c9647c', petal3: '#a58fc4', cloth: '#c06c84', cloth3: '#6288b4', sky: '#5e95bd', skydk: '#46749a', scoot: '#8a7a9e', scootdk: '#665a7c', tram: '#efb93e', tramdk: '#b98529', tramlt: '#ffdb7c', tan: '#b98658',
       // number six
       livwall: '#b5a8a0', livceil: '#c9beb4', livfloor: '#5f6d92', hallwall: '#bdaea2', hallceil: '#d0c4b8', hallfloor: '#a9764a', kitwall: '#d9bf92', kitceil: '#e6d6b4', kitfloor: '#c49a66', bedwall: '#7f9fae', bedceil: '#c4cfcf', bedfloor: '#a9764a', parwall: '#cfa58c', parceil: '#dccbb8', parfloor: '#a9764a', rugblue: '#50608a', sheet: '#4f6a9c', cushion: '#c9582f', wood: '#a9683c', wooddk: '#7f4c2b',
       shopwall: '#dcc095', shopdado: '#b93a31', wallwarm: '#dcc095', wallwarm2: '#b93a31', counter: '#b93a31', countertop: '#e8d3b4',

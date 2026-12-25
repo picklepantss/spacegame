@@ -12,6 +12,9 @@ export interface EyePose { open: number; low: number; /** + angry, - sad */ knit
 export const EYE = (): EyePose => ({ open: 0.86, low: 0, knit: 0, bow: 0, brow: 0, browOn: 0, arch: 0, wide: 0, tall: 0, pupil: 1, glint: 0 })
 
 const D = Math.PI / 180, ballGeo = new THREE.SphereGeometry(1, 28, 20)
+/** the same points, joined up with most of them left out: for somebody down the road */
+const every = (I: number[], w: number, h: number, sx: number, sy: number, base = 0, flip = false) => { for (let y = 0; y < h; y += sy) for (let x = 0; x < w; x += sx) { const a = base + y * (w + 1) + x + sx, b = a - sx, c = b + sy * (w + 1), d = a + sy * (w + 1); if (flip) I.push(c, b, d, b, a, d); else { if (y > 0) I.push(a, b, d); if (y < h - sy || h < 20) I.push(b, c, d) } } return I }
+const sparse = (g: THREE.BufferGeometry, I: number[]) => { const o = new THREE.BufferGeometry(); for (const k in g.attributes) o.setAttribute(k, g.attributes[k]); o.setIndex(I); return o }
 const lidGeo = (() => { // upper hemisphere with a dark lip along its edge
   const g = new THREE.SphereGeometry(1, 28, 10, 0, Math.PI * 2, 0, Math.PI / 2), c = new Float32Array(g.getAttribute('position').count).fill(0)
   const lip = new THREE.TorusGeometry(1.0, 0.045, 5, 40); lip.rotateX(Math.PI / 2); const lc = new Float32Array(lip.getAttribute('position').count).fill(1)
@@ -26,6 +29,7 @@ const browGeo = (() => {
     for (let i = 0; i < A; i++) for (let j = 0; j < R; j++) { const p = b + i * R + j, q = b + i * R + ((j + 1) % R), r = p + R, s = q + R; ink ? I.push(p, q, r, q, s, r) : I.push(p, r, q, q, r, s) } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('aInk', new THREE.Float32BufferAttribute(K, 1)); g.setIndex(I); return g
 })()
+const lidFar = sparse(lidGeo, every(every([], 28, 10, 2, 2), 40, 5, 5, 5, 29 * 11, true)), browFar = sparse(browGeo, Array.from(browGeo.index!.array).slice(0, browGeo.index!.count / 2)), ballFar = every([], 28, 20, 2, 2)
 const VS = `attribute float aRim; varying float vR; varying vec3 vP; varying vec3 vN; varying vec3 vW; void main() { vP = position; vR = aRim; vN = normalize(mat3(modelMatrix) * normal); vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`
 const LID_VS = `attribute float aInk; uniform vec4 uLid; varying vec3 vN; varying vec3 vW; varying float vK;
   void main() { vec3 p = position, n = normal; if (aInk > 0.5) { vec3 e = normalize(vec3(p.x, 0.0, p.z)); p = e + (p - e) * smoothstep(1.0, 0.72, abs(e.x)) * smoothstep(-0.35, 0.1, e.z); } // the line runs out to nothing at the corners
@@ -63,7 +67,7 @@ const inkBall = new THREE.ShaderMaterial({ side: THREE.BackSide, uniforms: U as 
 const col = (s: string) => new THREE.Color().setStyle(s, THREE.NoColorSpace as any)
 
 export class Eye {
-  g = new THREE.Group(); mat: THREE.ShaderMaterial; open = 1; /** which side of the face, 0 if it's the only eye */ side: number; private up: THREE.Mesh; private lo: THREE.Mesh; private brow: THREE.Mesh; private w = { value: 0 }
+  g = new THREE.Group(); mat: THREE.ShaderMaterial; open = 1; /** which side of the face, 0 if it's the only eye */ side: number; private up: THREE.Mesh; private lo: THREE.Mesh; private brow: THREE.Mesh; private w = { value: 0 }; private ball: THREE.Mesh; private rim: THREE.Mesh; private fine: THREE.BufferGeometry; private rough: THREE.BufferGeometry
   constructor(public d: EyeDef, solo = false) {
     const [x, y, z] = d.r; this.side = solo ? 0 : Math.sign(d.pos[0]) || 1
     this.g.position.fromArray(d.pos); this.g.rotation.set(-d.pitch * D, d.yaw * D, 0, 'YXZ')
@@ -71,8 +75,10 @@ export class Eye {
     const e = Math.min(0.011, x * 0.12), k = new THREE.Mesh(bg, inkBall); k.scale.set(x, y, z)
     const lids = new THREE.Group(), c = col(d.lid); lids.scale.set(x + e * 0.55, y + e * 0.55, z + e * 0.55)
     this.up = new THREE.Mesh(lidGeo, lidMat(c, this.w)); this.lo = new THREE.Mesh(lidGeo, lidMat(c, this.w)); lids.add(this.up, this.lo)
-    this.brow = new THREE.Mesh(browGeo, browMat(d.brow ? col(d.brow) : c.clone().multiply(d.rest > 0.2 ? new THREE.Color(0.56, 0.52, 0.62) : new THREE.Color(0.80, 0.76, 0.84)), d.r, this.w)); for (const m of [this.brow, this.up, this.lo]) m.frustumCulled = false; this.brow.name = 'brow'; this.g.add(b, k, lids, this.brow); this.set(1, 0)
+    this.brow = new THREE.Mesh(browGeo, browMat(d.brow ? col(d.brow) : c.clone().multiply(d.rest > 0.2 ? new THREE.Color(0.56, 0.52, 0.62) : new THREE.Color(0.80, 0.76, 0.84)), d.r, this.w)); for (const m of [this.brow, this.up, this.lo]) m.frustumCulled = false; this.brow.name = 'brow'; this.g.add(b, k, lids, this.brow); this.ball = b; this.rim = k; this.fine = bg; this.rough = sparse(bg, ballFar); this.set(1, 0)
   }
+  /** too far off to be looked in the eye */
+  set far(on: boolean) { this.ball.geometry = on ? this.rough : this.fine; this.rim.visible = !on; this.up.geometry = this.lo.geometry = on ? lidFar : lidGeo; this.brow.geometry = on ? browFar : browGeo }
   /** open 0..1; low raises the lower lid (a smile or a squint) */
   set(open: number, low: number) { this.pose({ ...EYE(), open, low }) }
   pose(p: EyePose, blink = 0) {

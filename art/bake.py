@@ -49,9 +49,12 @@ def export(W, G, dm, rect, glb):
     X0, Y0 = rect[:2]
     def chunks(m, name, g, size=20.):
         c = m.P.mean(1)[:, :2]; k = np.floor((c-V(X0, Y0))/size).astype(int); l = m.L.mean(1)[:, :2]; kl = np.floor((l-V(X0, Y0))/size).astype(int)
-        for i, j in sorted({tuple(x) for x in k[m.GP == 0]}): g.add('%s_%d_%d' % (name, i, j), m, (k == (i, j)).all(1) & (m.GP == 0), (kl == (i, j)).all(1) & (m.GL == 0))
+        fine = .75 if name == 'town' else -1          # handles, taps, flowerpots, letterbox flags: kept apart, so that from the far end of the street they needn't be drawn
+        for i, j in sorted({tuple(x) for x in k[m.GP == 0]}):
+            at, al = (k == (i, j)).all(1) & (m.GP == 0), (kl == (i, j)).all(1) & (m.GL == 0); g.add('%s_%d_%d' % (name, i, j), m, at & (m.SP >= fine), al & (m.SL >= fine))
+            if (at & (m.SP < fine)).any(): g.add('town_bits_%d_%d' % (i, j), m, at & (m.SP < fine), al & (m.SL < fine))
         for r in sorted(set(m.GP[m.GP > 0].astype(int))): g.add('room_%d' % r, m, m.GP == r, m.GL == r)
-    g = GLB(); chunks(W.static, 'town', g); chunks(G, 'ground', g, 30.); g.add('dome', dm)
+    g = GLB(); chunks(W.static, 'town', g, 15.); chunks(G, 'ground', g, 24.); chunks(dm, 'dome', g, 24.)
     P, N_, S_, C, F_, A_ = [], [], [], [], [], []
     if not W.win.parts: W.window(Frame(0, 0, 0, -60), panel(rectp(.1, .1), 0, 'window'))
     for q in W.win.parts: m = Model(); m.add(q); m.build(9); m.F[..., 0] = q.win/255; P.append(m.P); N_.append(m.N); S_.append(m.S); C.append(m.C); F_.append(m.F); A_.append(m.AO)

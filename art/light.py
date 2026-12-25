@@ -66,12 +66,14 @@ def par(f, n, pool, m=48): r = pool.map(f, np.array_split(np.arange(n), m)); ret
 
 def bake(place, layers, group, h, rays, warm, y0, y1, boost=lambda c, n: 1., rect=None, gap=(1e4, 1e4)):
     """gap: a height nobody goes to, left out of the file"""
-    J = json.load(open(f'{A}/{place}.json')); P, C, G, W, N = read_glb(f'{A}/{place}.glb'); say(len(P), 'triangles,', G.sum(), 'of them glowing,', len(J['lamps']), 'lamps')
+    J = json.load(open(f'{A}/{place}.json')); P, C, G, W, N = read_glb(f'{A}/{place}.glb')
+    if 'sign' in J['anchors']: a = J['anchors']['sign']; k = np.isin(N, ('pizza', 'pizzaring')); y = a['yaw']; q = P[k]; P[k] = np.stack([q[..., 0]*np.cos(y)+q[..., 2]*np.sin(y), q[..., 1], -q[..., 0]*np.sin(y)+q[..., 2]*np.cos(y)], -1)+np.array(a['p'])       # the pizza hangs on the roof. It isn't lying in the road
+    say(len(P), 'triangles,', G.sum(), 'of them glowing,', len(J['lamps']), 'lamps')
     see = np.isin(N, GLASS) | np.char.endswith(N, '_glass'); lit = (N == 'windows') & (W % 7 != 3)
     keep = ~see | lit; P, C, G, N, W = P[keep], C[keep], G[keep] | lit[keep], N[keep], W[keep]; ng = np.cross(P[:, 1]-P[:, 0], P[:, 2]-P[:, 0]); ng /= np.maximum(np.linalg.norm(ng, axis=1, keepdims=True), 1e-12); say('odd', int((~np.isfinite(ng)).sum()), int((~np.isfinite(P)).sum()))
     S['gap'] = gap; X0, Z0, SX, SZ = rect or J['rect']; dim = (int(np.ceil(SX/h)), int(np.ceil((y1-y0)/h)), int(np.ceil(SZ/h))); g = np.stack(np.meshgrid(*[np.arange(k) for k in dim], indexing='ij'), -1).reshape(-1, 3); o = np.array([X0, y0, Z0]); X = o+(g+.5)*h; X[:, 1] += (X[:, 1] > gap[0])*(gap[1]-gap[0]); rng = np.random.default_rng(5)
     sc = rtcs.EmbreeScene(); TriangleMesh(sc, P.astype(np.float32)); cen = P.mean(1); em = np.zeros((len(P), 3), np.float32); em[G] = lin(C[G])*np.array([boost(c, n) for c, n in zip(C[G], N[G])])[:, None]
-    S.update(X=X, dirs=fib(rays), rot=rots(len(X), rng), scene=sc, ng=ng, nl=len(layers), emit=em, glow=G, alb=lin(C)*.92, isdome=N == 'dome', o=o, h=h, dim=dim); say('grid', dim, len(X)); mp = get_context('fork')
+    S.update(X=X, dirs=fib(rays), rot=rots(len(X), rng), scene=sc, ng=ng, nl=len(layers), emit=em, glow=G, alb=lin(C)*.92, isdome=np.char.startswith(np.asarray(N, dtype=str), 'dome'), o=o, h=h, dim=dim); say('grid', dim, len(X)); mp = get_context('fork')
     with mp.Pool(4) as pool: S['pr'], S['t'], ins = par(trace, len(X), pool); say('seen')
     P0 = np.maximum(S['pr'], 0); dy = np.einsum('ni,ki->nk', S['rot'][:, 1], S['dirs']); sky = (((S['pr'] < 0) | S['isdome'][P0]) & (dy > .05))*np.clip(dy*1.4, 0, 1); sky = sky.sum(1)/rays; sky /= np.percentile(sky, 99.5); sg = gaussian_filter(sky.reshape(dim), .8); del P0, dy
     def open_at(p): p = np.array(p, float); p[1] -= (p[1] > gap[1])*(gap[1]-gap[0]); i = np.clip(((p-o)/h).astype(int), 0, np.array(dim)-1); return sg[tuple(i)]

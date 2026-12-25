@@ -299,7 +299,7 @@ class Model:
         if closed: q = np.concatenate([q, [[pts[-1], pts[0]]]])
         s.extra_lines.append((q, w, sway, s.grp))
     def build(s, maxlen=1.0):
-        P, N, S, C, F, L, LW, GP, GL = [], [], [], [], [], [], [], [], []
+        P, N, S, C, F, L, LW, GP, GL, SP, SL = [], [], [], [], [], [], [], [], [], [], []          # SP, SL: how big the thing is that this is a piece of
         for q in s.parts:
             if not len(q.P): continue
             n, h, l = shade(q)
@@ -308,13 +308,13 @@ class Model:
             fx = np.stack([np.zeros_like(sway), sway, np.full_like(sway, q.glow), np.full_like(sway, q.hull/2)], 2)
             col = np.broadcast_to(np.array([rgb(NAMES[i]) for i in q.c], float)[:, None], (len(q.P), 3, 3))
             p, (n, h, col, fx) = tess(q.P, [n, h, col.copy(), fx], s.fine.get(q.grp, maxlen))
-            P.append(p); N.append(n); S.append(h); C.append(col); F.append(fx); GP.append(np.full(len(p), q.grp))
+            P.append(p); N.append(n); S.append(h); C.append(col); F.append(fx); GP.append(np.full(len(p), q.grp)); size = np.linalg.norm(np.ptp(q.P.reshape(-1, 3), 0))+(9 if q.glow else 0); SP.append(np.full(len(p), size))
             if len(l):
-                sw = 0 if q.sway is None else np.clip(q.sway(l.reshape(-1, 3)).reshape(-1, 2), 0, 1); GL.append(np.full(len(l), q.grp)); L.append(l); LW.append(np.stack([np.full(l.shape[:2], float(q.line)), np.broadcast_to(sw, l.shape[:2])], 2))
-        for q, w, sw, g_ in s.extra_lines: GL.append(np.full(len(q), g_)); L.append(q); LW.append(np.stack([np.full(q.shape[:2], w), np.zeros(q.shape[:2]) if sw is None else np.clip(sw(q.reshape(-1, 3)).reshape(-1, 2), 0, 1)], 2))
+                sw = 0 if q.sway is None else np.clip(q.sway(l.reshape(-1, 3)).reshape(-1, 2), 0, 1); GL.append(np.full(len(l), q.grp)); SL.append(np.full(len(l), size)); L.append(l); LW.append(np.stack([np.full(l.shape[:2], float(q.line)), np.broadcast_to(sw, l.shape[:2])], 2))
+        for q, w, sw, g_ in s.extra_lines: GL.append(np.full(len(q), g_)); SL.append(np.full(len(q), np.linalg.norm(np.ptp(q.reshape(-1, 3), 0)))); L.append(q); LW.append(np.stack([np.full(q.shape[:2], w), np.zeros(q.shape[:2]) if sw is None else np.clip(sw(q.reshape(-1, 3)).reshape(-1, 2), 0, 1)], 2))
         cc = lambda x, sh: np.concatenate(x) if x else np.zeros(sh)
         s.P, s.N, s.S, s.C, s.F = cc(P, (0, 3, 3)), cc(N, (0, 3, 3)), cc(S, (0, 3, 3)), cc(C, (0, 3, 3)), cc(F, (0, 3, 4))
-        s.L, s.LW = cc(L, (0, 2, 3)), cc(LW, (0, 2, 2)); s.GP, s.GL = cc(GP, (0,)), cc(GL, (0,)); s.AO = np.ones(s.P.shape[:2]); return s
+        s.L, s.LW = cc(L, (0, 2, 3)), cc(LW, (0, 2, 2)); s.GP, s.GL, s.SP, s.SL = cc(GP, (0,)), cc(GL, (0,)), cc(SP, (0,)), cc(SL, (0,)); s.AO = np.ones(s.P.shape[:2]); return s
 
 # ------------------------------------------------------------------ occlusion and lamp bake
 def hemi(n):

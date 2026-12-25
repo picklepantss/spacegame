@@ -6,14 +6,13 @@ from shapely.geometry import Polygon, Point, LineString, box as sbox
 from shapely.ops import unary_union
 
 # ------------------------------------------------------------------ street
-def lamp_post(W, F, k=1., tall=4.55, on=True):
-    """hex plinth, kinked column and a big mushroom shade leaning over the road (-y)"""
-    h6 = lambda r, y=0, ry=None: circ(r, 8, TAU/16, ry)+V(0, y); T = tall
-    W.add(F, loft([ring(rrect(.98, .98, .16, 1), -.05), ring(rrect(.98, .98, .16, 1), .26), ring(rrect(.84, .84, .14, 1), .34)], 'lampdk', smooth=10, ink=30))
-    W.add(F, loft([ring(h6(.33), .32), ring(h6(.33), 1.10), ring(h6(.215), 1.42), ring(h6(.19), T-.75), np.column_stack([h6(.18, -.16)[:, 0], h6(.18, -.16)[:, 1], T-.35+(h6(.18)[:, 1])*.45]), np.column_stack([h6(.15, -.62)[:, 0], h6(.15, -.62)[:, 1], T+.22+(h6(.15)[:, 1])*.7])], 'lamp', smooth=14, ink=30))
-    s = lathe([(.86, 0), (1.0, .09), (1.02, .20), (.62, .50), (.30, .60), (.02, .62)], 'lamp', 10, ph=TAU/20, smooth=12, ink=24).rot('x', 6).move(0, -.98, T+.02); W.add(F, s, lathe([(.60, -.10), (.80, .02)], 'lampglow', 16, glow=1 if on else 0, ink=180, line=0).rot('x', 6).move(0, -.98, T+.02))
-    W.ccyl(F, 0, 0, .50, 0, .34); W.ccyl(F, 0, 0, .34, 0, 6); W.lamp(F, (0, -1.0, T-.12), 8.4, 1.05*k)
-    if on: W.glowat(F, (0, -.98, T-.06), 1.55, 'lamp')
+def lamp_post(W, F, k=1., tall=4.3, on=True):
+    """a stalk with a hat on, leaning over the road (-y) to see who it is"""
+    T = tall; P = crom([(0, 0, .3), (0, .02, T*.5), (0, 0, T-.55), (0, -.26, T+.02), (0, -.72, T+.20)], 6)
+    W.add(F, lathe([(.34, -.05), (.34, .10), (.24, .17), (.215, .56), (.14, .72)], 'lampdk', 10, smooth=25, ink=30), tube(P, .1, 'lamp', 9, rs=np.linspace(.128, .070, len(P)), smooth=60, ink=180).set(line=0), lathe([(.150, 0), (.178, .05), (.150, .10)], 'lampdk', 10).move(0, .012, 1.34))
+    s = lathe([(.70, 0), (.80, .05), (.80, .14), (.52, .38), (.22, .48), (.07, .54), (.06, .66), (0, .68)], 'lamp', 16, smooth=34, ink=40).rot('x', 7).move(0, -.80, T-.10); W.add(F, s, lathe([(.02, -.16), (.36, -.13), (.60, -.03), (.68, .03)], 'lampglow', 16, glow=1 if on else 0, ink=180, line=0, caps=(True, False)).rot('x', 7).move(0, -.80, T-.10))
+    W.ccyl(F, 0, 0, .34, 0, .34); W.ccyl(F, 0, 0, .20, 0, 6); W.lamp(F, (0, -.82, T-.42), 8.4, 1.0*k)
+    if on: W.glowat(F, (0, -.80, T-.22), 1.45, 'lamp')
 def bench(W, F, col='bench', w=2.7, tag=None):
     for x in (-w*.36, w*.36): W.add(F, bevel(box(.30, .46, .44, 'benchleg'), .02).move(x, .02, 0), bevel(box(.12, .10, .55, 'benchleg'), .01).rot('x', -10).move(x, .30, .42))
     for i in range(2): W.add(F, bevel(box(w, .26, .075, col), .014).move(0, -.13+.29*i, .44))
@@ -149,7 +148,7 @@ def ring_station():
     P.append(sweep(path, sec, 'beamdk', up=(0, 0, 1), smooth=20, ink=40, line=.7)); r = random.Random(8)
     for i in range(480):
         t = a[0]+(a[-1]-a[0])*r.random(); row = r.choice((-1.5, .5, 2.4)); n = r.randint(1, 5)
-        for k in range(n): u = t+k*.0085; c = V(R*math.sin(u), -20.3, R*math.cos(u)-R+row); P.append(box(1.9, .3, .8, 'farlit', glow=1, line=0, hull=0).rot('y', math.degrees(u)).move(*c))
+        for k in range(n): u = t+k*.0085; c = V(R*math.sin(u), -20.3, R*math.cos(u)-R+row); P.append(Soup(np.array([[(-.95, 0, -.4), (.95, 0, -.4), (.95, 0, .4)], [(-.95, 0, -.4), (.95, 0, .4), (-.95, 0, .4)]]), 'farlit', glow=1, line=0, hull=0).rot('y', math.degrees(u)).move(*c))
     for i in range(0, 56, 5): u = a[i]; P.append(box(5, 46, 24, 'farhull', line=.7).rot('y', math.degrees(u)).move(R*math.sin(u), 0, R*math.cos(u)-R-12))
     return P
 def ship(k):
