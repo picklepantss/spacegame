@@ -25,7 +25,7 @@ export const TOPICS: Topic[] = [
   { id: 'nib', bits: [['Your sister made me Assistant Bus.', 'proud'], ['I don\u2019t get to drive. I get to be the back.', 'proud', 'tada']] },
   { id: 'invent', bits: [['I\u2019ve had an idea for a shoe. Right?', 'excited', 'point'], ['It\u2019s ALREADY ON.', 'amazement', 'tada'], ['That\u2019s all I\u2019ve got so far.', 'relaxed']] },
   { id: 'smell', bits: [['Can you smell that?', 'suspicious'], ['That\u2019s either dinner or the moon.', 'intrigued', 'think']] },
-  { id: 'steps', bits: [['It\u2019s four hundred and six steps from my door to your door.', 'proud'], ['Two hundred if you\u2019re late.', 'smug', 'shrug']], when: () => 1.2 },
+  { id: 'steps', bits: [['It\u2019s twenty-six steps from my door to your door.', 'proud'], ['Thirteen if you\u2019re late.', 'smug', 'shrug']], when: () => 1.2 },
   { id: 'shadow', bits: [['My shadow\u2019s got a longer neck than me.', 'suspicious', 'point'], ['It\u2019s showing off.', 'irritated']] },
   { id: 'faces', bits: [['Do you think houses know which one\u2019s theirs?', 'curious', 'think'], ['Ours looks at me like I\u2019m a letter for next door.', 'concern']] },
   { id: 'dreelbag', bits: [['I offered to carry Mr. Dreel\u2019s bag once.', 'innocent'], ['He said, \u201cYou\u2019d have it there before I\u2019d finished being tired.\u201d', 'proud'], ['I think that was a no.', 'confused', 'scratch']] },

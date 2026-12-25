@@ -101,7 +101,8 @@ def wheel():
     for n, f, a, x, s in PLACES: o += [lay(q.scale(s), a, x) for q in f(r)]
     # the end of it: girders, and a promise
     e = END; o += [lay(tube([(x, -L, h), (x, 6, h)], 1.1, 'clamp', 4), e) for x, h, L in ((-60, 8, 22), (60, 8, 34), (-46, -20, 40), (46, -20, 16), (0, -20, 28), (-20, -2, 12), (22, -2, 20))]+[lay(tube([(x0, -y, h0), (x1, -y, h1)], .7, 'clamp', 4), e) for x0, h0, x1, h1, y in ((-60, 8, -46, -20, 12), (60, 8, 46, -20, 12), (-46, -20, 0, -20, 10), (0, -20, 46, -20, 14), (-46, -20, -20, -2, 6), (22, -2, 46, -20, 8))]
-    S = [(-w-12, -6), (-w-7, 10), (-w-2, 10), (-w, 0), (w, 0), (w+2, 10), (w+7, 10), (w+12, -6), (w*.8, -22), (-w*.8, -22)]; o += [lay(front(np.array(S[::-1]), -.4, .4, 'bulk2', ink=30), a) for a in (8., e)]
+    S = [(-w-12, -6), (-w-7, 10), (-w-2, 10), (-w, 0), (w, 0), (w+2, 10), (w+7, 10), (w+12, -6), (w*.8, -22), (-w*.8, -22)]; o += [lay(plate(Polygon(S), -.4, .4, 'bulk2', ink=30).rot('x', 90), a) for a in (8., e)]
+    o += [lay(q, 8.) for x in np.arange(-w+2, w, 7.) if abs(x) > 17 for z in (-7.4, -13.6) if (abs(x) < w-10 or z > -10) and r.random() < .62 for q in [pane(3.0, 2.0, x+r.uniform(-.8, .8), 0, z, out=.55)]]   # and somebody has moved into the end wall
     return o+[lay(box(74, 1.4, 21, 'farhull', ink=40).move(0, -2.4, -20.5), e), *[lay(tube([(x, -2.4, .4), (x, -2.4, 9)], .8, 'beam', 4), e) for x in (-28, 28)]]
 def soon():
     """a letter at a time, so that one of them can have a loose wire"""

@@ -54,7 +54,7 @@ export class Counter {
 
   // ---------------------------------------------------------------- the camera sits further along
   private view = ''
-  private shot(n: string, secs = 0.7) { const w = VIEWS[n][this.G.rig.portrait ? 1 : 0]; this.view = n; this.G.rig.frame(this.at(...w[0]), this.at(...w[1]), { fov: w[2], secs, sway: w[3], wide: 0.3 }) }
+  private shot(n: string, secs = 0.7) { const w = VIEWS[n][this.G.rig.portrait ? 1 : 0]; this.view = n; this.G.rig.frame(this.at(...w[0]), this.at(...w[1]), { fov: w[2], secs, sway: w[3], wide: this.G.rig.portrait ? 0.3 : 1.6 }) }
   private beat(secs: number) { return new Promise<void>(ok => { let over = false; const end = () => { if (over) return; over = true; this.G.ui.await(null); ok() }; this.G.ui.await(end); void this.G.wait(secs).then(end) }) }
   private async line(g: Guest, s: string, e: Emotion = 'neutral', act?: Gesture, gap = 0.25) { const G = this.G; G.regard = () => g.face; if (G.rig.portrait && this.view !== 'run') { const v = g === this.B ? 'basil' : g === this.umber ? 'umber' : ''; if (v && this.view !== v && this.view !== 'tap') this.shot(v, 0.5) } const secs = this.S.say(g, s, e, act); await this.beat(secs + gap); g.perf.hush() }
   private async ask(...items: string[]) { const G = this.G; if (G.rig.portrait) this.shot('ham', 0.5); G.regard = null; const k = Math.max(0, await G.ui.offer(items, { quiet: true })), secs = this.P.answer(items[k]); for (const g of [this.B, this.umber]) if (g.e.shown) g.look(() => this.P.a.bonePos('head'), 2.4); await this.beat(secs + 0.15); return k }

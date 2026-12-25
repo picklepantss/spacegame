@@ -31,7 +31,7 @@ const VIEWS: Record<string, [View, View]> = {
   robot: [[[0.90, 0.32, 1.58], [-1.7, -0.32, 1.10], 44, 0.25], [[1.00, 0.24, 1.60], [-1.6, -0.26, 1.02], 58, 0.2]],
   pie: [[[-1.45, 0.12, 1.98], [0.10, 0.0, 0.98], 50, 0.2], [[-1.90, 0.0, 2.40], [0.10, 0.0, 0.86], 68, 0.2]],
   outside: [[[-0.70, 0.0, 1.62], [4, 0.0, 0.35], 58, 0.55], [[-0.80, 0.0, 1.66], [4, 0.0, 0.2], 72, 0.5]],
-  wave: [[[-2.02, 0.0, 1.66], [2.2, -0.54, 1.02], 52, 0.3], [[-2.05, -0.05, 1.80], [2.2, -0.42, 0.86], 74, 0.3]],
+  wave: [[[-2.02, 0.0, 1.66], [2.2, -0.54, 1.02], 52, 0.3], [[-2.2, -0.15, 1.80], [2.2, -1.46, 0.88], 74, 0.3]],
   up: [[[-0.9, 0.5, 1.15], [0.0, 0.0, 1.95], 50, 0.2], [[-0.9, 0.5, 1.15], [0.0, 0.0, 1.95], 62, 0.2]],
 }
 
@@ -53,7 +53,7 @@ export class Dinner {
 
   // ---------------------------------------------------------------- the camera's got a chair of its own
   private view = ''; /** straight there, no travelling */ private cut = false
-  private shot(n: string, secs = 0.7) { const w = VIEWS[n][this.G.rig.portrait ? 1 : 0]; this.view = n; this.cut = !secs; this.G.rig.frame(this.q(...w[0]), this.q(...w[1]), { fov: w[2], secs, sway: w[3], wide: 0.3 }) }
+  private shot(n: string, secs = 0.7) { const w = VIEWS[n][this.G.rig.portrait ? 1 : 0]; this.view = n; this.cut = !secs; this.G.rig.frame(this.q(...w[0]), this.q(...w[1]), { fov: w[2], secs, sway: w[3], wide: this.G.rig.portrait ? 0.3 : 1.6 }) }
   private hid: { shown: boolean }[] = []
   /** anybody sitting between the camera and what it's come to see is asked to pop out for a minute */
   private clear(from?: THREE.Vector3, to?: THREE.Vector3, but?: object) { for (const e of this.hid) e.shown = true; this.hid = []; if (!from || !to) return; const d = V().subVectors(to, from), l = d.length(); d.divideScalar(l); for (const s of this.E.sits) for (const g of s.who) { if (g === but || !g.e.shown) continue; const p = g.e.root.getWorldPosition(V()); const k = (p.x - from.x) * d.x + (p.z - from.z) * d.z; if (k < -0.7 || k > l - 0.35) continue; if (Math.hypot(p.x - from.x - d.x * k, p.z - from.z - d.z * k) < (k < 0.8 ? 0.75 : 0.42)) { g.e.shown = false; this.hid.push(g.e) } } }

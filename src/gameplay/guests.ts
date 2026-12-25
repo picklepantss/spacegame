@@ -71,7 +71,7 @@ export class Guests {
   private at(n: string, r = 0, f = 0, y = LOW) { return this.K.at(n, r, 0, f).setY(y) }
   private wait_(secs: number, until = () => false) { let t = 0; return (dt: number) => { t += dt; return t > secs || until() || this.off } }
 
-  // ---------------------------------------------------------------- over the road, and up to the door
+  // ---------------------------------------------------------------- down the lane, and up to the door
   private caller(): Caller {
     const again = bag<[Kin, string]>([['mum', 'HAM! THERE\u2019S TWO OF THEM, AND THEY\u2019RE NOT SAYING ANYTHING!'], ['nib', 'HAM! IT\u2019S THE CHIP PEOPLE!'], ['dad', 'THEY LOOK VERY COMFORTABLE, HAM! SHOULD I BE WORRIED?'], ['mum', 'THEY\u2019VE STARTED LEANING, LOVE!']]); let ding = false, dong = false
     const through = bag(['>HAM. IT\u2019S IRIS. HE\u2019S STILL LEANING ON IT.', '>NO RUSH. HE\u2019S FOUND A WARM BIT OF WALL.', '>WE CAN SEE YOUR MUM. SHE\u2019S WAVING. WE\u2019RE ALL JUST WAVING.', 'HELLO, DOOR.']), wait = bag(['Take your time.', 'It\u2019s a good step, this.', '>He\u2019s sat down. That\u2019s it now.', 'We\u2019re good at this.'])
@@ -80,7 +80,7 @@ export class Guests {
       calls: () => { if (!ding) { ding = true; return ['mum', 'HAM! THE DOOR\u2019S GONE \u201CDING\u201D!'] } if (!dong) { dong = true; return ['dad', '\u201CDONG.\u201D THERE IT IS.'] } return again() }, again: () => { if (!dong) { dong = true; return ['dad', '\u201CDONG.\u201D THERE IT IS.'] } return again() }, through: n => (n < 2 && !dong ? null : through()), waiting: wait,
       open: () => choose<Bit[]>([[['Hello.', 'happy'], ['>He forgot to let go of the bell.', 'bored'], ['It\u2019s a nice bell. It\u2019s warm.', 'relaxed']], [['\u2026Was I still pressing it?', 'realisation'], ['>You were making a face like you\u2019d fixed it.', 'smug']]]),
       back: () => [['You came back.', 'happy'], ['>He was never worried.', 'bored']], ask: () => ['We were passing.', 'innocent'],
-      said: { in: [['Is the sofa in?', 'curious'], ['>He\u2019s been talking about it since the lamp post.', 'sarcastic']], out: [['We only just got here.', 'disappointed'], ['>It\u2019s thirty steps, Plunk.', 'disbelief'], ['Each.', 'exhausted']], wait: [['We\u2019re good at that.', 'proud']], no: [['OK.', 'happy'], ['>That\u2019s his sad one. It looks the same.', 'smug']] },
+      said: { in: [['Is the sofa in?', 'curious'], ['>He\u2019s been talking about it since the lamp post.', 'sarcastic']], out: [['We only just got here.', 'disappointed'], ['>It\u2019s a hundred and ten steps, Plunk.', 'disbelief'], ['Each.', 'exhausted']], wait: [['We\u2019re good at that.', 'proud']], no: [['OK.', 'happy'], ['>That\u2019s his sad one. It looks the same.', 'smug']] },
       nudge: () => [['I can smell stew.', 'intrigued'], ['>We\u2019re not leaving, now.', 'bored']],
       letIn: () => choose<[string, Bit | null]>([['Hello, you two. Hello, chips.', ['They say hello.', 'happy']], ['Oh, don\u2019t stand there, loves. Sit here.', ['\u2026Can we?', 'amazement']]]), spot: () => ['Hello, window.', 'happy', 'wave'],
     }
@@ -182,7 +182,7 @@ export class Guests {
     if (b) { P.do('flick'); yield 0.35; i.give(b.o, inspect(b.o), 'handR'); this.S.sound('tick', i.pos); try { yield 1.4; yield this.bits(i, KEEN[id!] ?? [['Hm.', 'intrigued']]); yield this.wait_(2.5) } finally { i.put_down(); b.back() } P.do('flick'); yield this.me(i, 'It was facing the wrong way. It isn\u2019t now.', 'smug') }
     else yield this.bits(i, choose<Bit[]>([[['You\u2019ve got a whole shelf for things that haven\u2019t happened yet.', 'curious'], ['That\u2019s optimistic. I like it.', 'happy']], [['Two Captain Mops. In case one gets lonely.', 'intrigued']]]))
   }
-  private bed = bag<Bit[]>([[['It\u2019s quieter up here.', 'relaxed'], ['You can hear the fridge thinking.', 'happy']], [['You can see our bench from your window.', 'curious'], ['\u2026Do we always look like that?', 'realisation']], [['This is a good bed. It\u2019s been jumped on.', 'smug'], ['By somebody with a neck.', 'sarcastic']]])
+  private bed = bag<Bit[]>([[['It\u2019s quieter up here.', 'relaxed'], ['You can hear the fridge thinking.', 'happy']], [['You can see my window from your window.', 'curious'], ['\u2026So that\u2019s what it looks like when I\u2019m not looking back.', 'realisation']], [['This is a good bed. It\u2019s been jumped on.', 'smug'], ['By somebody with a neck.', 'sarcastic']]])
 
   // ---------------------------------------------------------------- going
   private *goodbye(): Script {

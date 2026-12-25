@@ -221,7 +221,7 @@ export class Home {
 
   // ------------------------------------------------------------------ every frame
   update(dt: number) {
-    const { G, T, D } = this, P = this.P, ui = G.ui, p = P.pos, d = Math.hypot(p.x + 12, p.z - 5); this.t += dt; this.g.visible = d < 34
+    const { G, T, D } = this, P = this.P, ui = G.ui, p = P.pos, at = un(p), d = Math.hypot(at.x + 12, at.z - 5); this.t += dt; this.g.visible = d < 34
     for (const l of this.later_) if ((l.t -= dt) <= 0) l.f(); this.later_ = this.later_.filter(l => l.t > 0)
     if (this.meal && (this.meal.t -= dt) <= 0) { const m = this.meal; this.meal = null; this.eating = ''; P.drop(); m.done?.() }
     if (this.jelly > 0) { this.jelly -= dt; P.spring = 3.4 * smooth(0, 3, this.jelly); if (!P.grounded && this.fly <= 0) { this.fly = 1; this.hops++; G.sound.boing(p); if (this.hops === 4 && this.in && !this.said.has('hops')) { this.said.add('hops'); this.voice('mum', p.y > 2.6 ? 'NO JELLY UPSTAIRS!' : 'NOT ON THE FURNITURE!') } } if (P.grounded) { if (this.fly > 0) P.a.squash.v -= 3; this.fly = 0 } } else P.spring = 0
