@@ -36,7 +36,7 @@ const VIEWS: Record<string, [View, View]> = {
 }
 
 export class Dinner {
-  private spot!: Spot; private called = 0; private on = false; private dir = new Director(); /** what's in front of him */ private food: { d: Dish; c: Course; n: number; extra: Dish[] } | null = null; private coming = false; private had = 0; /** something that can't wait */ private due: (() => Promise<unknown>) | null = null; private free = false
+  private spot!: Spot; private called = 0; private on = false; private dir = new Director(); /** what's in front of him */ private food: { d: Dish; c: Course; n: number; extra: Dish[] } | null = null; private coming = false; /** how many things he's had */ had = 0; /** something that can't wait */ private due: (() => Promise<unknown>) | null = null; private free = false
   /** the big one, for everybody */ private pie: { d: Dish; t: number; n: number } | null = null; private clock = 0; private done = new Set<string>(); private quiet: (() => Topic) | null = null; private loud: (() => Topic) | null = null; private left = 0; /** a bit of cheese that won't let go */ private string: { a: () => THREE.Vector3; b: () => THREE.Vector3; pluck: number; k: number } | null = null; private stuck: Dish | null = null
   constructor(private G: Game, private S: Saturnino) {}
   private get E() { return this.S.eve } private get U() { return this.S.up } private get P() { return this.G.player } private get D() { return this.G.diary } private get late() { return this.E.hour === 'late' } private get Vb() { return this.E.verbatim }

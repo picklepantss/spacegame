@@ -8,6 +8,7 @@ import type { Ctx } from '../characters/npc'
 import { Dinner } from './dinner'
 import { Evening, type Hour } from './evening'
 import { Goings } from './goings'
+import { doorway, past } from './shots'
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
 
@@ -52,7 +53,9 @@ export class Saturnino {
         rig.frame(tall ? q(-1.8, 2.3, 4.9) : q(-2.0, 2.45, 4.9), tall ? q(-1.0, 1.5, -2.6) : q(-0.55, 1.55, -2.6), { fov: tall ? 82 : 64, secs: slow ? 2.9 : 1.2, wide: 0.3 }); await out; if (slow) await G.wait(1.6); rig.release(1.3); G.ui.placeCard('Saturnino\u2019s', hour === 'late' ? 'Nearly closing' : 'Seven o\u2019clock'); G.diary.did('sat up')
       } else {
         const c = U.at('sattop'); U.lift(1); await this.walk([V(c.x, U.y, c.z), V(mid.x, U.floorOfLift, mid.z)]); await this.face(N); G.sound.ding(at.copy(P.pos)); await G.during(0.9, k => { const y = U.y - 0.105 - 1.6 * k * k; U.cabin.position.y = y; P.pos.y = y + 0.115 }); await G.ui.dark(true)
-        U.in = false; U.lift(0.62); carry(); P.yaw = W + 0.6; rig.release(0); rig.attach(at, 0.55, 4.6, 1.0, 0.8); for (let i = 0; i < 4; i++) G.step(0.033); void G.ui.dark(false); await go(4.4, 0.62, 0, k => 1 - (1 - k) * (1 - k)); G.sound.ding(at); rig.orbit = null; P.yaw = W; rig.snap(P.pos, P.yaw + Math.PI); void this.walk([V(D.x - 0.7, D.y, D.z)], 1.7); await G.wait(1.2)
+        U.in = false; U.lift(0.62); carry(); P.yaw = W + 0.6; rig.release(0); rig.attach(at, 0.55, 4.6, 1.0, 0.8); for (let i = 0; i < 4; i++) G.step(0.033); void G.ui.dark(false); const door = { p: V(D.x, D.y, D.z), out: V(D.x - 0.9, D.y, D.z) }, fed = this.dinner.had > 0
+        await Promise.all([go(4.4, 0.62, 0, k => 1 - (1 - k) * (1 - k)), G.wait(3.3).then(() => { rig.orbit = null; doorway(G, door, 0) })]); G.sound.ding(at); await this.face(W, 0.25); P.perf.feel(fed ? 'happy' : 'relief', 1, 3); await this.walk([door.out], 1.5); if (fed) P.play('bellyrub'); await G.wait(fed ? 1.3 : 0.35)
+        rig.shot = null; rig.snap(P.pos, past(G, P.pos, W)); G.ui.placeCard(...this.L.card)
       }
     } finally { P.held = false; P.stride = 0; rig.orbit = null; const y = P.yaw; P.place(P.pos.clone(), y); this.coming = false }
   }
