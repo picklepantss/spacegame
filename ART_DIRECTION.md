@@ -113,7 +113,7 @@ Leaving walls out costs something: nothing while no wall is missing, and up to a
 
 **And the first screen** is now that same set: number six stands there whole, the garden side comes off it, room by room, and the family gets on with Saturday while the title is up. "Wake up" is one unbroken move from the whole house, past breakfast, to Ham's pillow, with eight beats of theme tune under it. Watched at four screen shapes, for a new game and for a saved one, and left alone for five minutes.
 
-**Not checked:** a real phone. How smooth it is there is a guess, and it is the most important thing nobody has looked at. The sound has been measured, not listened to. Also unwatched: the tram coming back.
+**Not checked:** a real phone. How smooth it is there is a guess, and it is the most important thing nobody has looked at. The sound has been measured, not listened to.
 
 ## Next
 

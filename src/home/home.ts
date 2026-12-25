@@ -44,7 +44,7 @@ export class Home {
   /** so far to its right, so far up, so far out in front */
   private at(n: string, r = 0, u = 0, f = 0) { const y = this.T.yaw(n); return this.T.at(n).add(V(Math.cos(y) * r + Math.sin(y) * f, u, -Math.sin(y) * r + Math.cos(y) * f)) }
   private bit(n: string) { const o = this.bits.get(n)!.clone(); o.position.set(0, 0, 0); return o }
-  private hang(s: Sheet, n: string, r = 0.01, dim = 0xf4e8d4, bulge = 0, out = 0.004) { const a = this.T.data.anchors[n], m = s.hang(a.w, a.h, r, dim, bulge); m.position.copy(this.at(n, 0, 0, out)); m.rotation.set(0, a.yaw, rad(a.tilt ?? 0), 'YXZ'); this.g.add(m); return m }
+  private hang(s: Sheet, n: string, r = 0.01, dim = 0xf4e8d4, bulge = 0, out = 0.004) { const a = this.T.data.anchors[n], m = s.hang(a.w, a.h, r, dim, bulge); m.position.copy(this.at(n, 0, 0, out)); m.rotation.set(0, a.yaw, rad(-(a.tilt ?? 0)), 'YXZ'); this.g.add(m); return m }
 
   // ------------------------------------------------------------------ putting it all where it goes
   /** what has to be there before anybody looks */
