@@ -30,6 +30,8 @@ export const U = {
   uAmb: { value: new THREE.Vector3(0.3, 0.3, 0.3) }, uDim: { value: new THREE.Vector3(0.1, 0.1, 0.1) }, uKeyC: { value: new THREE.Vector3(0.3, 0.3, 0.3) }, uShade: { value: new THREE.Vector3(0.6, 0.64, 0.7) },
   /** lamplight: x how fast it falls away into the corners, y how much of its own colour it keeps, z the brightness that doesn't change, w how dark a shadow it throws */
   uMood: { value: new THREE.Vector4(0, 1, 0.7, 0.5) },
+  /** where a lamp is strong: x how far it warms up blue and lilac things (which would only go pink otherwise), y how far it pushes the station's own light out of the way */
+  uWash: { value: new THREE.Vector2(0, 0) },
   /** paint: x how much of the brush you can see, y how far its colour wanders */
   uGrit: { value: new THREE.Vector2(0.14, 0) },
   /** x: tones to a doubling of light, y: how soft their edges are, z: how much the brush wanders, w: how far to go */
@@ -80,7 +82,7 @@ export const LIGHT_F = /* glsl */`
     return smoothstep(0.35, 0.65, a * 0.25);
   }
   vec4 groundTex(vec3 w) { return texture(uGround, (w.xz - uGroundRect.xy) / uGroundRect.zw); }
-  uniform highp sampler3D uAirA; uniform highp sampler3D uAirB; uniform vec3 uAirO; uniform vec3 uAirS; uniform vec2 uAirG; uniform float uStyle; uniform vec3 uAmb; uniform vec3 uDim; uniform vec3 uKeyC; uniform vec3 uShade; uniform vec4 uTones; uniform vec4 uMood; uniform vec4 uFace; uniform vec4 uFar; uniform vec4 uSpark[4]; uniform vec3 uSparkC[4];
+  uniform highp sampler3D uAirA; uniform highp sampler3D uAirB; uniform vec3 uAirO; uniform vec3 uAirS; uniform vec2 uAirG; uniform float uStyle; uniform vec3 uAmb; uniform vec3 uDim; uniform vec3 uKeyC; uniform vec3 uShade; uniform vec4 uTones; uniform vec4 uMood; uniform vec2 uWash; uniform vec4 uFace; uniform vec4 uFar; uniform vec4 uSpark[4]; uniform vec3 uSparkC[4];
   struct Air { vec3 l; vec3 d; float sky; };
   Air air(vec3 p) { float hi = step(uAirG.y, p.y), no = step(uAirG.x, p.y) * (1.0 - hi); vec3 q = ((p - vec3(0.0, hi * (uAirG.y - uAirG.x), 0.0) - uAirO) * uAirS).zyx, e = abs(q - 0.5); float i = (1.0 - smoothstep(0.47, 0.5, max(e.x, max(e.y, e.z)))) * (1.0 - no); vec4 a = texture(uAirA, q), b = texture(uAirB, q); Air r; r.l = a.rgb * a.rgb * 4.0 * i * uPower; r.sky = mix(1.0, a.a, i); r.d = (b.xyz * 2.0 - 1.0) * i;
     for (int k = 0; k < 4; k++) { vec3 e_ = uSpark[k].xyz - p; float s = dot(e_, e_) / (uSpark[k].w * uSpark[k].w); if (s < 1.0) { vec3 c = uSparkC[k] * (1.0 - s) * (1.0 - s) / (1.0 + s * 9.0); float a1 = dot(r.l, vec3(0.3, 0.59, 0.11)), a2 = dot(c, vec3(0.3, 0.59, 0.11)); r.d = (r.d * a1 + normalize(e_) * a2) / max(a1 + a2, 1e-4); r.l += c; } } return r; }
@@ -89,8 +91,8 @@ export const LIGHT_F = /* glsl */`
   vec3 show(vec3 c) { float m = max(c.r, max(c.g, c.b)); if (m > 0.55) c *= (0.55 + 0.45 * (1.0 - exp((0.55 - m) / 0.45))) / m; return pow(max(c, vec3(0.0)), vec3(0.4545)); }
   /** scenery: light laid on in a few flat tones, the way a background painter does it. key: is the big lamp on it, cast: is somebody in the way, brush: -1..1 */
   vec3 placeLit(vec3 base, vec3 N, vec3 W, float ao, float key, float shut, float brush) {
-    Air a = air(W + N * 0.34); float L0 = lum(a.l); a.l = max(mix(vec3(L0), a.l, uMood.y), vec3(0.0)) * pow(clamp(L0 / uMood.z, 0.004, 1.0), uMood.x) * mix(1.0 - uMood.w, 1.0, shut); vec3 s = mix(uDim, uAmb, a.sky) * (0.84 + 0.16 * N.y) * mix(0.40, 1.0, ao) + uKeyC * key * smoothstep(0.03, 0.45, a.sky) + a.l * max(0.10, 0.66 + 0.80 * dot(N, a.d)) * mix(0.55, 1.0, ao);
-    float v = log2(lum(s) + 0.004) * uTones.x, z = v + brush * uTones.z, i = floor(z), q = i + smoothstep(0.5 - uTones.y, 0.5 + uTones.y, z - i) - 0.0; s *= exp2((q - v) / uTones.x * uTones.w); return show(pow(base, vec3(2.2)) * s);
+    Air a = air(W + N * 0.34); float L0 = lum(a.l); a.l = max(mix(vec3(L0), a.l, uMood.y * mix(uWash.x > 0.0 ? 0.55 : 1.0, 1.0, smoothstep(0.03, 0.4, a.sky))), vec3(0.0)) * pow(clamp(L0 / uMood.z, 0.004, 1.0), uMood.x) * mix(1.0 - uMood.w, 1.0, shut); vec3 s = mix(uDim, uAmb, a.sky) * (0.84 + 0.16 * N.y) * mix(0.40, 1.0, ao) + uKeyC * key * smoothstep(0.03, 0.45, a.sky), l = a.l * max(0.10, 0.66 + 0.80 * dot(N, a.d)) * mix(0.55, 1.0, ao);
+    s *= 1.0 - uWash.y * smoothstep(0.10, 0.90, lum(l)) * mix(0.5, 1.0, a.sky); float v = log2(lum(s + l) + 0.004) * uTones.x, z = v + brush * uTones.z, i = floor(z), q = i + smoothstep(0.5 - uTones.y, 0.5 + uTones.y, z - i), f = exp2((q - v) / uTones.x * uTones.w); vec3 p = pow(base, vec3(2.2)); return show((p * s + mix(p, vec3(lum(p) * 1.15), uWash.x * smoothstep(0.05, 0.45, a.sky) * smoothstep(0.0, 0.10, p.b - max(p.r, p.g))) * l) * f);
   }
   float band(float a, float v, float w);
   /** people: two flat tones, the light side facing whatever lamp they are actually standing near */

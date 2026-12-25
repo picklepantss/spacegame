@@ -77,7 +77,7 @@ def bake(place, layers, group, h, rays, warm, y0, y1, boost=lambda c, n: 1., rec
     def open_at(p): p = np.array(p, float); p[1] -= (p[1] > gap[1])*(gap[1]-gap[0]); i = np.clip(((p-o)/h).astype(int), 0, np.array(dim)-1); return sg[tuple(i)]
     S['eg'] = np.array([layers.index(group(c, n, col, open_at(c))) if gl else 0 for c, n, col, gl in zip(cen, N, C, G)]); at_ = lambda p: layers.index(group(np.array(p[:3], float), 'lamp', None, open_at(p[:3]))); tint = lambda c: lin(np.array([int(c[i:i+2], 16) for i in (1, 3, 5)])/255.)
     S['lamps'] = [(np.array(l[:3]), l[3], l[4], at_(l), np.array(warm[layers[at_(l)]])) for l in J['lamps']]
-    S['lamps'] += [(np.array(g['p']), 3.6, .42, at_(g['p']), tint(g['c'])) for g in J['glow'] if g['s'] < .36]      # fairy lights, each in its own colour
+    S['lamps'] += [(np.array(g['p']), 4.4, .42, at_(g['p']), .7 * tint(g['c']) + .3 * tint(g['c']).mean()) for g in J['glow'] if g['s'] < .36]      # fairy lights, each in its own colour
     from collections import Counter; say('lamps in', dict(Counter(layers[l[3]] for l in S['lamps'])))
     with mp.Pool(4) as pool: E, D = par(direct, len(X), pool); say('lamps')
     ok = ins < .42; bad = ~ok; S['pass'] = 0; V = E*1.0; Dr = D.copy()

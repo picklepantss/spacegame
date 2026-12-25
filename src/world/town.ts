@@ -71,8 +71,8 @@ export class Town {
           float g = vU.y / vH.y; vec3 fog = mix(vec3(0.86, 0.56, 0.23), vec3(1.0, 0.79, 0.36), smoothstep(-0.9, 0.5, g)) * mix(1.0, 1.10, gl) * mix(0.55, 1.0, uPower);
           vec3 s0 = vec3(0.44, 0.41, 0.51), s1 = vec3(0.56, 0.52, 0.62);
           if (uStyle > 0.5) { // nobody has quite the same lampshade as next door
-            float h = fract(sin(floor(vI + 0.5) * 12.9898) * 43758.5453); vec3 lo = h < 0.50 ? vec3(0.80, 0.50, 0.20) : h < 0.68 ? vec3(0.72, 0.60, 0.42) : h < 0.82 ? vec3(0.74, 0.34, 0.22) : vec3(0.16, 0.42, 0.44), hi = h < 0.50 ? vec3(0.98, 0.76, 0.38) : h < 0.68 ? vec3(0.95, 0.87, 0.68) : h < 0.82 ? vec3(0.95, 0.60, 0.40) : vec3(0.42, 0.74, 0.70);
-            fog = mix(lo, hi, smoothstep(-0.9, 0.6, g)) * mix(1.0, 1.08, gl) * mix(0.55, 1.0, uPower); c = vec4(vec3(0.86, 0.95, 0.96), (0.03 + 0.13 * gl) * mix(0.35, 1.0, side)); s0 = vec3(0.36, 0.40, 0.41); s1 = vec3(0.50, 0.54, 0.54);
+            float h = fract(sin(floor(vI + 0.5) * 12.9898) * 43758.5453); vec3 lo = h < 0.66 ? vec3(0.88, 0.56, 0.22) : h < 0.78 ? vec3(0.86, 0.68, 0.44) : h < 0.89 ? vec3(0.84, 0.36, 0.34) : vec3(0.18, 0.52, 0.54), hi = h < 0.66 ? vec3(1.0, 0.80, 0.36) : h < 0.78 ? vec3(1.0, 0.92, 0.68) : h < 0.89 ? vec3(1.0, 0.64, 0.52) : vec3(0.48, 0.86, 0.80);
+            fog = mix(lo, hi, smoothstep(-0.9, 0.6, g)) * mix(1.0, 1.08, gl) * mix(0.55, 1.0, uPower); c = vec4(vec3(0.86, 0.95, 0.96), (0.03 + 0.13 * gl) * mix(0.35, 1.0, side));
           }
           if (vK > 4.5) c.a *= 1.0 - smoothstep(0.3, 0.9, vS.y); // this one has no glass in it when it is up
           c = mix(c, vec4(fog, 0.97), max(vS.x, away * (vK > 4.5 ? 1.0 - vS.y : 1.0)) * mix(0.6, 1.0, side));
