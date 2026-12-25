@@ -4,7 +4,7 @@ import shapely, kit
 from PIL import Image
 from scene import *
 from arch import *
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'public', 'assets'); DRAFT = '--draft' in sys.argv; FAST = DRAFT or '--fast' in sys.argv; T0 = time.time()
+OUT = os.environ.get('OUT') or os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'public', 'assets'); DRAFT = '--draft' in sys.argv; FAST = DRAFT or '--fast' in sys.argv; T0 = time.time()
 KEY = V(.50, -.22, .80); KEY /= np.linalg.norm(KEY)
 def say(*a): print('%5.1fs' % (time.time()-T0), *a, flush=True)
 

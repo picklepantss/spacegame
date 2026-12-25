@@ -63,6 +63,8 @@ PAL = dict(
     early='#ee7f56', earlydk='#d05c3f', earlyhair='#6b3550', earlyjkt='#3f6fb0', earlyslv='#efe2c8', earlypj='#e9dcc8', earlypj2='#7fb0c8', earlysock='#f2c94a', earlyshoe='#34b3a6', earlypack='#7a62b0', earlypack2='#5f4a92',
     presto='#d8433f', prestodk='#ab2f35', prestowh='#f3ead8', prestoscr='#241b33', glove='#f6f0ea', melon='#6fa34a', melondk='#47763a', melonlt='#c9dd8a', toast='#d9954a', toastin='#f0c987',
     fig='#efb63c', figdk='#c9902a', barista='#4f827d', baristadk='#396460',
+    # the verge: umbrella trees, tulip lamps, strap leaves; and the tram
+    cap='#5b63b8', caplt='#8b95de', capdk='#3d437f', cap2='#4f8a81', cap2lt='#84c0ab', cap2dk='#33605c', pale='#c9a8b4', paledk='#a07f92', tulip='#d8604f', tulipmd='#f08a62', tuliplt='#ffd08a', blade='#8a9c4d', bladedk='#55653b', blade2='#697940', blade2dk='#42512f', tram='#eaa723', tramdk='#b87515', tramlt='#ffd25a', shade='#6b3f2a', edge='#4f827e', edgedk='#396461', edgelt='#6fa39c',
 )
 NAMES = list(PAL)
 IDX = {n: i for i, n in enumerate(NAMES)}

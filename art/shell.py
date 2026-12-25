@@ -63,12 +63,17 @@ class Shell:
     def frame(s, P, o0, o1, wide, c, grow=0., **k):
         """a rim round an opening: from o0 (inner face) to o1 (outer face)"""
         P, K = s.fit(np.asarray(P, float)); A, B = s.grow(P, grow), s.grow(P, grow-wide); f = lambda q, o: s.m(np.column_stack([q, np.full(len(q), o)])); return Soup(_q([f(B, o0), f(A, o0), f(A, o1), f(B, o1), f(B, o0)]), c, **{'smooth': 20, 'ink': 34, **k})
+    def trim(s, P, c='gasket', g=.15, w=.26, d=.13, b=.05, **k):
+        """a thick band round an opening, standing proud of the wall. It's what you see of a window from the far end of the street"""
+        P, K = s.fit(np.asarray(P, float)); f = lambda q, o: s.m(np.column_stack([s.grow(P, q), np.full(len(P), o)])); return Soup(_q([f(g, -.10), f(g+w, -.10), f(g+w, d-b), f(g+w-b, d), f(g+b*.5, d), f(g, d-b*.5), f(g, -.10)]), c, **{'smooth': 20, 'ink': 34, **k})
     def sheet(s, P, off, c, grow=0., back=False, **k): P, K = s.fit(np.asarray(P, float)); return Soup(s.fan(s.grow(P, grow), off, K, back), c, **{'ink': 180, 'hull': 0, 'line': 0, **k})
     # ---------------------------------------------------------------- what goes in a wall
-    def window(s, s0, s1, z0, z1, ch=.4, kind=0, deep=.15, rim='gasket', sill=True, open_=None, wide=.10):
+    def window(s, s0, s1, z0, z1, ch=.4, kind=0, deep=.15, rim='gasket', sill=True, open_=None, wide=.10, trim=None, edge=None):
         """a recessed picture window. kind: 0 glass that fogs over for privacy, 1 an iris, 2 slats. Returns its number"""
         W, F = s.W, s.F; P = crect(s0, s1, z0, z1, ch); d = deep; s.cuts.append(s.solid(P, [(-s.t-.6, 0), (-d, 0), (-.0, d*.95), (.45, d*.95+.45*.95)], 'hulllt')); W.add(F, s.frame(P, -s.t-.02, -d+.05, wide, rim, .03))
         G, K = s.fit(P); G = s.grow(G, -wide+.05); T = s.fan(G, -d-.08, K).reshape(-1, 3); c, h = G.mean(0), np.ptp(G, axis=0)/2; c = (G.max(0)+G.min(0))/2; Q = s.uvof(G, K); i = W.nwin; W.nwin += 1
+        if trim is None: trim = kind != 5 and s1-s0 > .85 and z1-z0 > .75
+        if trim: big = min((s1-s0)*(z1-z0)/4., 1.); W.add(F, s.trim(P, edge or {'gasket': 'edge'}.get(rim, rim), d*.95, .17+.11*big, .10+.04*big))
         W.panes.append((F(T).reshape(-1, 3, 3), Q-c, i, h, kind)); return i
     def uvof(s, P, K):
         E = [P[:, 0].min()-1, *K, P[:, 0].max()+1]; T = []
@@ -121,9 +126,9 @@ def leaves(w, h, col, name, W, G, glass=False, y=(.13, .21), lock=False):
     W.anchor('auto_'+name, G, (0, (a+b)/2, 0), w=w, **({'lock': 1} if lock else {}))
 def door(sh, q, w=1.9, h=2.5, col='coral', name=None, z=None, plates=True, rim='gasket', glass=False, lock=False):
     """an automatic front door: two leaves that slide into the thickness of the wall. Returns its frame (front facing out, on the floor)"""
-    W, F = sh.W, sh.F; z = sh.fl if z is None else z; P = crect(q-w/2, q+w/2, z, z+h, (.34, .46)); sh.cuts.append(sh.solid(P, [(-sh.t-.6, 0), (-.12, 0), (.45, .54)], 'hulllt')); W.add(F, sh.frame(P, -sh.t-.03, -.02, .11, rim, .035)); sh.gap(q-w/2+.08, q+w/2-.08, z+h); G = sh.frm(q, z); name and leaves(w, h, col, name, W, G, glass, lock=lock)
+    W, F = sh.W, sh.F; z = sh.fl if z is None else z; P = crect(q-w/2, q+w/2, z, z+h, (.34, .46)); sh.cuts.append(sh.solid(P, [(-sh.t-.6, 0), (-.12, 0), (.45, .54)], 'hulllt')); W.add(F, sh.frame(P, -sh.t-.03, -.02, .11, rim, .035), *([sh.trim(crect(q-w/2, q+w/2, z-.7, z+h, (.01, .46)), {'gasket': 'edge'}.get(rim, rim), .11, .30, .17, .06)] if plates else ())); sh.gap(q-w/2+.08, q+w/2-.08, z+h); G = sh.frm(q, z); name and leaves(w, h, col, name, W, G, glass, lock=lock)
     if plates:                                            # touch plates: the only orange that means anything
-        for sx in (-1, 1): W.add(G.sub(sx*(w/2+.36), 0, 0, 1.18-z), bevel(box(.17, .10, .50, 'ribdk'), .035).move(0, -.02, -.25), bevel(box(.10, .10, .30, 'clamp'), .03).move(0, -.055, -.15))
+        for sx in (-1, 1): W.add(G.sub(sx*(w/2+.26), -.13, 0, 1.18-z), bevel(box(.17, .10, .50, 'ribdk'), .035).move(0, -.02, -.25), bevel(box(.10, .10, .30, 'clamp'), .03).move(0, -.055, -.15))
     return G
 # ------------------------------------------------------------------ inside
 def octway(w, h): return np.array([(-w/2, 0), (w/2, 0), (w/2, h-.30), (w/2-.30, h), (-w/2+.30, h), (-w/2, h-.30)])
