@@ -102,6 +102,15 @@ In the restaurant: both evenings left running with no errors, every incident wat
 
 A full pizza round, all thirteen street incidents, the guests' visit and five minutes of wandering the lane with Early have now been run in the new layout too, with no errors.
 
+**Then the whole game with one finger**, upright and sideways: a new game from bed to breakfast to the front step, an evening upstairs from the lift to getting up from the table, the tube to Meridian Towers and back. What that found:
+
+- A phone that's saving its battery was sent straight to the blurriest picture. The game now looks at how long a picture really takes, and only then decides.
+- You had to hit the speech box to move a conversation on. Now a tap anywhere does it.
+- Ham got lost. Behind a friend who stood in front of him, behind a hedge, and for a good part of the walk through his own house. People in front of him go dotted, the camera steps round when it's squeezed, and indoors the wall the audience sits behind is left out, like a sitcom set. Every free place in the house, eight ways round: on average 95 % of him can be seen, and in 3 of 488 views less than 60 %.
+- Getting out of the restaurant's lift, the camera was squashed against its back wall. Now you watch it come down from across the street, and he steps out rubbing his stomach if he's eaten.
+
+Leaving walls out costs something: a picture takes about a tenth longer to draw everywhere in the house, and up to a third longer in the kitchen, where you look out through the missing wall at the whole lane. Measured without a graphics card, so a phone's own number will differ.
+
 **Not checked:** a real phone. How smooth it is there is a guess, and it is the most important thing nobody has looked at. The sound has been measured, not listened to. Also unwatched: the tram coming back.
 
 ## Next
