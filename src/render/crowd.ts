@@ -184,7 +184,7 @@ const ball = new THREE.Sphere(), see = new THREE.Frustum()
 /** everybody in one place who isn't somebody */
 const NEAR = new THREE.Vector3()
 export class Crowd {
-  g = new THREE.Group(); things = new Things(); all: Extra[] = []; private in = new Set<Kind>(); private c = new THREE.Vector3(); busy = 0
+  g = new THREE.Group(); things = new Things(); all: Extra[] = []; private in = new Set<Kind>(); private c = new THREE.Vector3(); busy = 0; /** and anything that's been put down */ laid = new Set<(t: Things) => void>()
   constructor() { this.g.name = 'crowd'; this.g.add(this.things.g) }
   async invite(kind: string, o: Outfit) { const k = await kindOf(kind), e = new Extra(k, o); this.join(e); return e }
   join(e: Extra) { this.all.push(e); if (!this.in.has(e.kind)) { this.in.add(e.kind); this.g.add(e.kind.mesh, e.kind.ink) } return e }
@@ -198,7 +198,7 @@ export class Crowd {
   /** write down whoever can be seen, and hand the list over */
   draw(cam: THREE.PerspectiveCamera, shade = true) {
     this.look(cam); for (const k of this.in) k.n = 0; const list: Extra[] = []; for (const e of this.all) if (e.shown && this.seen(e, e.root.getWorldPosition(this.c).distanceTo(cam.position))) { list.push(e); e.kind.n++ }
-    for (const k of this.in) { k.fit(k.n); k.n = 0 } this.things.begin(); for (const e of list) { e.write(e.kind.data, e.kind.n++); for (const h of e.held) { const m = e.grip(h, M2); if (m && (U.uThin.value <= 0 || NEAR.setFromMatrixPosition(m).distanceToSquared(cam.position) > 0.6)) this.things.put(h.what, m) } } this.things.end()
+    for (const k of this.in) { k.fit(k.n); k.n = 0 } this.things.begin(); for (const e of list) { e.write(e.kind.data, e.kind.n++); for (const h of e.held) { const m = e.grip(h, M2); if (m && (U.uThin.value <= 0 || NEAR.setFromMatrixPosition(m).distanceToSquared(cam.position) > 0.6)) this.things.put(h.what, m) } } for (const f of this.laid) f(this.things); this.things.end()
     for (const k of this.in) { k.geo.instanceCount = k.n; k.mesh.visible = k.ink.visible = k.n > 0; if (k.n) k.row.needsUpdate = true; if (shade && k.n) casters.add(k.cast); else k.cast.removeFromParent() }
   }
 }

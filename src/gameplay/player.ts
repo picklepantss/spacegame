@@ -53,7 +53,12 @@ export class Player {
   }
   /** out of wherever he landed, once he's had a moment */ private leap: { a: THREE.Vector3; b: THREE.Vector3; t: number; /** how high, on the way */ arc?: number; done?: () => void } | null = null
   private leaping(dt: number) { const l = this.leap!, a = this.a, was = l.t; l.t += dt; if (l.t < 0) { a.sit = 1; this.pos.copy(l.a); this.pos.y = l.a.y + Math.sin(l.t * 14) * 0.03 * -l.t } else { if (was < 0) a.hop(); const k = Math.min(1, l.t / 0.62); a.sit = Math.max(0, 1 - k * 4); this.pos.lerpVectors(l.a, l.b, k); this.pos.y += Math.sin(k * Math.PI) * (l.arc ?? 1.05); this.yaw = this.heading = dampAngle(this.yaw, Math.atan2(l.b.x - l.a.x, l.b.z - l.a.z), 9, dt); this.grounded = false; if (k >= 1) { this.leap = null; a.sit = 0; this.grounded = true; this.vel.set(0, 0, 0); const h = l.arc ? 2.5 : 5; a.land(h); this.onLand(h); l.done?.() } } this.yRender = this.pos.y }
-  /** somebody else is moving him */ held = false
+  /** somebody else is moving him */ held = false; /** and this is how fast his legs should be going about it */ stride = 0
+  /** the floor's going round, and he's on it */
+  turn(c: THREE.Vector3, d: number) {
+    const s = Math.sin(d), k = Math.cos(d), go = (p: THREE.Vector3) => { const x = p.x - c.x, z = p.z - c.z; p.x = c.x + x * k + z * s; p.z = c.z - x * s + z * k }, v = this.vel, x = v.x; go(this.pos); v.x = x * k + v.z * s; v.z = v.z * k - x * s
+    this.yaw += d; this.wasYaw += d; this.heading += d; if (this.seat) { go(this.seat.p); go(this.seat.from); if (this.seat.to && this.seat.to !== this.seat.from) go(this.seat.to); this.seat.yaw += d }
+  }
   /** shut in something round that's on the move: its walls and floor are the only ones that count */ box: { x: number; z: number; r: number; y: number } | null = null
   /** the floor went up, or down, and took him with it */
   hoist(dy: number) { this.pos.y += dy; this.yRender += dy }
@@ -70,7 +75,7 @@ export class Player {
     const a = this.a; if (this.frozen || this.seat) wish.set(0, 0, 0)
     if (this.held) { this.yRender = this.pos.y; this.vel.set(0, 0, 0); a.speed = 0 } else if (this.sliding) wish.set(0, 0, 0); else if (this.seat) this.sitting(dt); else this.moving(dt, wish, run, jump)
     // --- expression
-    const sp = Math.hypot(this.vel.x, this.vel.z); a.speed = this.seat ? 0 : sp; a.grounded = this.grounded; a.vy = this.vel.y; const rate = dt > 0 ? wrap(this.yaw - this.wasYaw) / dt : 0; this.wasYaw = this.yaw; a.turn = damp(a.turn, clamp(rate, -5, 5), 10, dt)
+    const sp = Math.hypot(this.vel.x, this.vel.z); a.speed = this.seat ? 0 : this.held ? this.stride : sp; a.grounded = this.grounded; a.vy = this.vel.y; const rate = dt > 0 ? wrap(this.yaw - this.wasYaw) / dt : 0; this.wasYaw = this.yaw; a.turn = damp(a.turn, clamp(rate, -5, 5), 10, dt)
     let hy = 0, hp = 0, gz = 0, gp = 0; const eye = V(this.pos.x, this.yRender + 1.25, this.pos.z)
     if (this.lookAt) { const d = this.lookAt.clone().sub(eye), l = Math.hypot(d.x, d.z); hy = wrap(Math.atan2(d.x, d.z) - this.yaw); hp = -Math.atan2(d.y, Math.max(l, 0.5)); if (Math.abs(hy) > 2.0) { hy = 0; hp = 0 } gz = clamp(hy, -1.3, 1.3) * 0.25; hy = clamp(hy, -1.05, 1.05) * 0.85; gp = -hp * 0.35 }
     else { const c = wrap(Math.atan2(camFwd.x, camFwd.z) - this.yaw); if (Math.abs(c) < 1.9) hy = clamp(c, -0.9, 0.9) * (sp > 0.4 ? 0.45 : 0.6); hy += clamp(a.turn * 0.10, -0.35, 0.35) }

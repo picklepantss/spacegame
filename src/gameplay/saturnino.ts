@@ -1,0 +1,52 @@
+/** Dinner. Who's at Saturnino's, who's with whom, who's run off their feet, and what happens if you pull the chain. */
+import * as THREE from 'three'
+import { dampAngle, smooth, wrap } from '../core/math'
+import type { Game } from '../game'
+import type { Perigee } from '../places/perigee'
+import { Upstairs } from '../world/upstairs'
+
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
+/** seven o'clock, or nearly closing */
+export type Hour = 'full' | 'late'
+
+export class Saturnino {
+  up: Upstairs; hour: Hour = 'full'; private coming = false
+  constructor(private G: Game, private L: Perigee) { this.up = new Upstairs(L.town) }
+  get T() { return this.L.town } get you() { return this.G.player } /** is he up there? */ get in() { return this.up.in }
+  async load() { await this.up.load(); this.up.onTurn = d => { const P = this.you; if (this.up.in && this.up.moves(P.pos)) { P.turn(this.up.c, d); this.G.rig.turn(this.up.c, d) } } }
+
+  // ---------------------------------------------------------------- the lift
+  story() {
+    const G = this.G, D = this.T.at('satdoor')
+    G.spot({ id: 'satlift', kind: 'use', verb: 'Saturnino\u2019s. Up', r: 1.7, at: () => V(D.x, D.y + 1.5, D.z), on: () => !this.up.in, act: async () => {
+      if (!this.up.ready) { await G.ui.say({ id: 'lift', name: 'The lift', colour: '#d6493c', voice: 190 }, 'It\u2019s thinking about it. Give it a moment.', { choices: ['Give it a moment'] }); return }
+      const k = await G.ui.say({ id: 'lift', name: 'The lift', colour: '#d6493c', voice: 190 }, 'Going up. When would you like to get there?', { choices: ['At seven, with everybody', 'Late, when the chairs go up', 'Not hungry'] }); G.ui.endTalk(); if (k < 2) await this.ride(true, k ? 'late' : 'full') } })
+    G.spot({ id: 'sattop', kind: 'use', verb: 'Down to the street', r: 1.5, at: () => this.up.at('sattop').add(V(0, 1.5, 0.35)), on: () => this.up.in, act: () => this.ride(false) })
+  }
+  /** somebody else decides where he walks */
+  private async walk(to: THREE.Vector3[], v = 1.9) {
+    const G = this.G, P = this.you; for (const q of to) { const a = P.pos.clone(), d = Math.hypot(q.x - a.x, q.z - a.z), y = Math.atan2(q.x - a.x, q.z - a.z); if (d < 0.05) continue; await G.during(d / v, (k, dt) => { P.pos.lerpVectors(a, q, k); P.yaw = dampAngle(P.yaw, y, 11, dt); P.stride = v }) } P.stride = 0
+  }
+  private async face(yaw: number, secs = 0.4) { const P = this.you, a = P.yaw, d = wrap(yaw - a); await this.G.during(secs, k => { P.yaw = a + d * smooth(0, 1, k) }) }
+  /** up is a corkscrew. So is down */
+  async ride(up: boolean, hour: Hour = this.hour) {
+    if (this.coming) return; this.coming = true; const { G, up: U, T } = this, P = this.you, rig = G.rig, mid = T.at('satlift'), D = T.at('satdoor'), W = -Math.PI / 2, N = Math.PI, at = V(); P.held = true; G.settle()
+    const carry = () => { P.pos.set(mid.x, U.floorOfLift, mid.z); at.copy(P.pos) }, go = (secs: number, a: number, b: number, e = (k: number) => k) => G.during(secs, k => { const w = U.cabin.rotation.y; U.lift(a + (b - a) * e(k)); P.yaw += U.cabin.rotation.y - w; carry() })
+    try {
+      if (up) {
+        U.lift(0); await this.walk([V(D.x + 0.25, U.floorOfLift - 0.1, D.z), V(mid.x, U.floorOfLift, mid.z)]); await this.face(W); P.perf.feel('curious', 0.8, 2); G.sound.ding(at.copy(P.pos)); await G.wait(0.35)
+        rig.watch(at, V(-3.4, 1.35, 3.6), 1.3); await go(2.7, 0, 0.20, k => k * k); rig.attach(at, 0.55, 4.6, 1.0, 0.8); P.perf.feel('amazement', 1, 4); await go(5.2, 0.20, 0.72); await G.ui.dark(true)
+        U.in = true; this.set(hour); U.lift(1); U.cabin.rotation.y = -Math.PI * 2.5; carry(); P.yaw = N; rig.orbit = null; const c = U.at('sattop'); rig.frame(V(c.x + 1.1, U.y + 1.25, c.z - 3.1), V(mid.x, U.y + 1.05, mid.z), { fov: 46, secs: 0 }); for (let i = 0; i < 6; i++) G.step(0.033)
+        const a = P.pos.clone(); P.pos.y -= 1.9; await Promise.all([G.ui.dark(false), G.during(0.9, k => { const y = a.y - 1.9 * (1 - smooth(0, 1, k)); P.pos.y = y; U.cabin.position.y = y - 0.115 })]); G.sound.ding(at); P.perf.feel('amazement', 1.2, 3); await G.wait(0.7)
+        void this.walk([V(c.x, U.y, c.z - 1.0)], 1.6); rig.release(1.5); await G.wait(1.5); G.ui.placeCard('Saturnino\u2019s', hour === 'late' ? 'Nearly closing' : 'Seven o\u2019clock'); G.diary.did('sat up')
+      } else {
+        const c = U.at('sattop'); U.lift(1); await this.walk([V(c.x, U.y, c.z), V(mid.x, U.floorOfLift, mid.z)]); await this.face(N); G.sound.ding(at.copy(P.pos)); await G.during(0.9, k => { const y = U.y - 0.105 - 1.6 * k * k; U.cabin.position.y = y; P.pos.y = y + 0.115 }); await G.ui.dark(true)
+        U.in = false; U.lift(0.62); carry(); P.yaw = W + 0.6; rig.release(0); rig.attach(at, 0.55, 4.6, 1.0, 0.8); for (let i = 0; i < 4; i++) G.step(0.033); void G.ui.dark(false); await go(4.4, 0.62, 0, k => 1 - (1 - k) * (1 - k)); G.sound.ding(at); rig.orbit = null; P.yaw = W; rig.snap(P.pos, P.yaw + Math.PI); void this.walk([V(D.x - 0.7, D.y, D.z)], 1.7); await G.wait(1.2)
+      }
+    } finally { P.held = false; P.stride = 0; rig.orbit = null; const y = P.yaw; P.place(P.pos.clone(), y); this.coming = false }
+  }
+  /** what time it is, up there */
+  set(hour: Hour) { this.hour = hour }
+
+  update(dt: number) { const G = this.G, far = G.input.touch || G.settings.quality === 'Low' ? 0 : Math.min(this.T.reach.value, 36); this.up.update(dt, G.rig.cam.position, far) }
+}

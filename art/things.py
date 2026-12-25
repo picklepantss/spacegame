@@ -40,6 +40,8 @@ def bins():
     """for looking at birds. There are no birds"""
     return [x for s in (-1, 1) for x in (cyl(.036, .075, 'edgedk', 10, bev=.006, smooth=30, ink=50).rot('x', 90).move(s*.042, .02, 0), cyl(.046, .050, 'edge', 10, bev=.006, smooth=30, ink=50).rot('x', 90).move(s*.046, -.05, 0), cyl(.038, .004, 'glassblue', 10, hull=0, glow=1).rot('x', 90).move(s*.046, -.099, 0).set(line=0), torus(.028, .008, 'black', 9, 5).rot('x', 90).move(s*.040, .024, 0))]+[box(.05, .05, .022, 'mustard').move(0, -.02, -.010)]
 ALL = dict(bins=bins, mug=mug, glass=glass, fork=fork, slice=slice_, paper=paper, book=book, ladle=ladle, phone=phone, game=game, knit=knit, menu=menu, tray=tray, drinks=drinks, balloon=balloon, can=can, bag=bag, box=box_)
+from dishes import DISHES
+ALL.update(DISHES)
 if __name__ == '__main__':
     G = GLB()
     for n, f in ALL.items():

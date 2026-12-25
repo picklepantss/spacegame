@@ -9,6 +9,7 @@ from ham import ham_home
 from street import HOMES as STREET, charge_bay
 from shell import offs
 import parade as PR
+import saturnino as SAT
 from lane import Lane, GATE, EARLY, HAM, TRAM, LANE, ft, D2, in2, polys, plots, kerbed, wallf, spot_, sow, parasol, climber
 
 W = World(); W.live = True; W.glass = []; W.tubes = {}; D = W.dome = Dome((5.5, 12), (31, 39), 30); AL = 15.6
@@ -188,6 +189,7 @@ def region_height(X, Y):
     for f, p, z0, _ in W.floors:
         if z0 < 1: h[shapely.contains_xy(Polygon(f(ring(offs(p, -.2), 0))[:, :2]), X, Y)] = .192
     q = LN.heights(X, Y); return np.where(np.isfinite(q) & ~shapely.contains_xy(walk, X, Y), np.where(np.isfinite(q), q, 0), h)
+SAT.outside(W)                              # the lamp over the street, and everybody in it
 RECT = (-79., -28., 118., 80.); bake(W, G, dm, region_height, unary_union([inside, in2, ft(GATE, -5, -5.6, 5, 5.6)]), RECT); export(W, G, dm, RECT, 'town.glb')
 wheel.far(OUT)
 g = GLB()
@@ -198,4 +200,4 @@ g = GLB()
 for n, f in {**GEAR, 'hovercar': lambda: hovercar('doorteal', 'tealdk'), 'hovercar2': hovercar}.items(): m = Model(); m.add(*flat(f())); m.build(9); selfao(m); g.add(n, m)
 g.save(OUT+'/gear.glb')
 route = [g3((*along(s)[0], 0)) for s in np.arange(0, CL.length, 1.5)]
-describe(W, D, RECT, 'town.json', folk=W.folk, road=route, lane=LN.route(), tram=LN.tram, domes=[dict(c=[D2.c[0], -D2.c[1]], r=D2.r.tolist(), h=D2.h), dict(c=[-26.9, 4.2], r=[6., 6.], h=7)])
+describe(W, D, RECT, 'town.json', clear=W.clear, folk=W.folk, road=route, lane=LN.route(), tram=LN.tram, domes=[dict(c=[D2.c[0], -D2.c[1]], r=D2.r.tolist(), h=D2.h), dict(c=[-26.9, 4.2], r=[6., 6.], h=7)])

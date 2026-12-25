@@ -84,7 +84,9 @@ const stock = new Map<THREE.BufferAttribute, Uint8Array>(); export let look = LO
 function coat(a: THREE.BufferAttribute, was: Uint8Array) { const o = a.array as Uint8Array; if (look.id === 'classic') o.set(was); else { const m = table(look); let k0 = -1, v0 = 0; for (let i = 0; i < was.length; i += 4) { const k = (was[i] << 16) | (was[i + 1] << 8) | was[i + 2]; if (k !== k0) { k0 = k; v0 = m.get(k) ?? k } o[i] = v0 >> 16; o[i + 1] = (v0 >> 8) & 255; o[i + 2] = v0 & 255 } } a.needsUpdate = true }
 /** new scenery on its way in */
 export function stockUp(g: THREE.BufferGeometry) { const a = g.getAttribute('color') as THREE.BufferAttribute | undefined; if (!a || stock.has(a) || !(a.array instanceof Uint8Array) || a.itemSize !== 4) return; stock.set(a, a.array.slice()); if (look.id !== 'classic') coat(a, stock.get(a)!) }
+/** anybody else who wants to know when everything's been repainted */
+export const relit = new Set<(l: Look) => void>()
 export function setLook(id: string, air: Air | null) {
   look = LOOKS.find(l => l.id === id) ?? LOOKS[0]; const L = look; for (const [a, was] of stock) coat(a, was); U.uStyle.value = L.id === 'classic' ? 0 : 1
-  U.uAmb.value.fromArray(L.amb); U.uDim.value.fromArray(L.dim); U.uKeyC.value.fromArray(L.key); U.uShade.value.fromArray(L.shade); U.uTones.value.fromArray(L.tones); U.uFace.value.fromArray(L.face); U.uInkLit.value = L.ink; U.uFar.value.fromArray(L.far); U.uHalo.value = L.halo; U.uMood.value.fromArray(L.mood); U.uGrit.value.fromArray(L.grit); U.uCel.value = L.cel ? 1 : 0; U.uWash.value.fromArray(L.wash ?? [0, 0]); air?.mix(L.lamps)
+  U.uAmb.value.fromArray(L.amb); U.uDim.value.fromArray(L.dim); U.uKeyC.value.fromArray(L.key); U.uShade.value.fromArray(L.shade); U.uTones.value.fromArray(L.tones); U.uFace.value.fromArray(L.face); U.uInkLit.value = L.ink; U.uFar.value.fromArray(L.far); U.uHalo.value = L.halo; U.uMood.value.fromArray(L.mood); U.uGrit.value.fromArray(L.grit); U.uCel.value = L.cel ? 1 : 0; U.uWash.value.fromArray(L.wash ?? [0, 0]); air?.mix(L.lamps); for (const f of relit) f(L)
 }

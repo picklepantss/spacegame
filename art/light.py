@@ -64,10 +64,12 @@ def gather(ix):
     return out, dr
 def par(f, n, pool, m=48): r = pool.map(f, np.array_split(np.arange(n), m)); return [np.concatenate([x[i] for x in r]) for i in range(len(r[0]))]
 
-def bake(place, layers, group, h, rays, warm, y0, y1, boost=lambda c, n: 1., rect=None, gap=(1e4, 1e4)):
-    """gap: a height nobody goes to, left out of the file"""
+def bake(place, layers, group, h, rays, warm, y0, y1, boost=lambda c, n: 1., rect=None, gap=(1e4, 1e4), skymax=None, also=None):
+    """gap: a height nobody goes to, left out of the file. also: another place, and which parts of it to bring along"""
     J = json.load(open(f'{A}/{place}.json')); P, C, G, W, N = read_glb(f'{A}/{place}.glb')
     if 'sign' in J['anchors']: a = J['anchors']['sign']; k = np.isin(N, ('pizza', 'pizzaring')); y = a['yaw']; q = P[k]; P[k] = np.stack([q[..., 0]*np.cos(y)+q[..., 2]*np.sin(y), q[..., 1], -q[..., 0]*np.sin(y)+q[..., 2]*np.cos(y)], -1)+np.array(a['p'])       # the pizza hangs on the roof. It isn't lying in the road
+    if also:
+        J2 = json.load(open(f'{A}/{also[0]}.json')); T = read_glb(f'{A}/{also[0]}.glb'); k = also[1](T[0].mean(1).T); P, C, G, W, N = [np.concatenate([a, b[k]]) for a, b in zip((P, C, G, W, N), T)]; near = lambda p: bool(also[1](np.array(p[:3], float)[:, None])[0]); J['lamps'] += [l for l in J2['lamps'] if near(l)]; J['glow'] += [q for q in J2['glow'] if near(q['p'])]
     say(len(P), 'triangles,', G.sum(), 'of them glowing,', len(J['lamps']), 'lamps')
     see = np.isin(N, GLASS) | np.char.endswith(N, '_glass'); lit = (N == 'windows') & (W % 7 != 3)
     keep = ~see | lit; P, C, G, N, W = P[keep], C[keep], G[keep] | lit[keep], N[keep], W[keep]; ng = np.cross(P[:, 1]-P[:, 0], P[:, 2]-P[:, 0]); ng /= np.maximum(np.linalg.norm(ng, axis=1, keepdims=True), 1e-12); say('odd', int((~np.isfinite(ng)).sum()), int((~np.isfinite(P)).sum()))
@@ -75,7 +77,7 @@ def bake(place, layers, group, h, rays, warm, y0, y1, boost=lambda c, n: 1., rec
     sc = rtcs.EmbreeScene(); TriangleMesh(sc, P.astype(np.float32)); cen = P.mean(1); em = np.zeros((len(P), 3), np.float32); em[G] = lin(C[G])*np.array([boost(c, n) for c, n in zip(C[G], N[G])])[:, None]
     S.update(X=X, dirs=fib(rays), rot=rots(len(X), rng), scene=sc, ng=ng, nl=len(layers), emit=em, glow=G, alb=lin(C)*.92, isdome=np.char.startswith(np.asarray(N, dtype=str), 'dome'), o=o, h=h, dim=dim); say('grid', dim, len(X)); mp = get_context('fork')
     with mp.Pool(4) as pool: S['pr'], S['t'], ins = par(trace, len(X), pool); say('seen')
-    P0 = np.maximum(S['pr'], 0); dy = np.einsum('ni,ki->nk', S['rot'][:, 1], S['dirs']); sky = (((S['pr'] < 0) | S['isdome'][P0]) & (dy > .05))*np.clip(dy*1.4, 0, 1); sky = sky.sum(1)/rays; sky /= np.percentile(sky, 99.5); sg = gaussian_filter(sky.reshape(dim), .8); del P0, dy
+    P0 = np.maximum(S['pr'], 0); dy = np.einsum('ni,ki->nk', S['rot'][:, 1], S['dirs']); sky = (((S['pr'] < 0) | S['isdome'][P0]) & (dy > .05))*np.clip(dy*1.4, 0, 1); sky = sky.sum(1)/rays; sky = np.minimum(sky/(skymax or np.percentile(sky, 99.5)), 1.); sg = gaussian_filter(sky.reshape(dim), .8); del P0, dy
     def open_at(p): p = np.array(p, float); p[1] -= (p[1] > gap[1])*(gap[1]-gap[0]); i = np.clip(((p-o)/h).astype(int), 0, np.array(dim)-1); return sg[tuple(i)]
     S['eg'] = np.array([layers.index(group(c, n, col, open_at(c))) if gl else 0 for c, n, col, gl in zip(cen, N, C, G)]); at_ = lambda p: layers.index(group(np.array(p[:3], float), 'lamp', None, open_at(p[:3]))); tint = lambda c: lin(np.array([int(c[i:i+2], 16) for i in (1, 3, 5)])/255.)
     S['lamps'] = [(np.array(l[:3]), l[3], l[4], at_(l), np.array(warm[layers[at_(l)]])) for l in J['lamps']]
@@ -130,4 +132,16 @@ def meridian():
         return 'flat' if box(p, -5.6, 8.6, .4, 11) else 'hall'
     warm = dict(lobby=(1., .84, .60), court=(1., .80, .52), signs=(.5, .8, .8), hall=(1., .86, .64), flat=(1., .82, .56), bridge=(1., .84, .60), wash=(.98, .92, .80))
     bake('meridian', list(warm), group, arg('--h', .5), arg('--rays', 96), warm, -.4, 19.1, lambda c, n: 6. if cool(c) else 2.2, rect=(-17., -43., 34., 60.), gap=(12.1, 26.1))
-if __name__ == '__main__': {'town': town, 'meridian': meridian, '_lane': lambda: town('_lane')}[sys.argv[1]]()
+def saturnino():
+    """the lamp over the street, from the bulb underneath to the top of the shade, inside and out"""
+    J = json.load(open(f'{A}/saturnino.json')); cx, cy, cz = J['ring']['c']; kx, _, kz = J['anchors']['kitchen']['p']
+    def group(p, n, c, sky):
+        r, y = np.hypot(p[0]-cx, p[2]-cz), p[1]-cy
+        if y < -.25 or r > 12.5: return 'satsign' if y > 2.9 else 'satout'
+        if r > 7.86 and y < 3.4: return 'satbooth'
+        if y > 4.6 and r > 5: return 'satceil'
+        if np.hypot(p[0]-kx, p[2]-kz) < 2.35 and (y < 2 or y > 3): return 'satoven'
+        return 'sathall'
+    warm = dict(sathall=(1., .80, .50), satbooth=(1., .78, .46), satceil=(1., .90, .72), satoven=(1., .62, .30), satout=(1., .82, .54), satsign=(1., .86, .55))
+    bake('saturnino', list(warm), group, arg('--h', .35), arg('--rays', 80), warm, cy-4.4, cy+12.2, lambda c, n: 5. if n == 'satsign' else 2.2, rect=(cx-14.2, cz-14.2, 28.4, 28.4), skymax=.30, also=('town', lambda q: (np.hypot(q[0]-cx, q[2]-cz) < 14.6) & (q[1] > cy-4.8)))
+if __name__ == '__main__': {'town': town, 'saturnino': saturnino, 'meridian': meridian, '_lane': lambda: town('_lane')}[sys.argv[1]]()

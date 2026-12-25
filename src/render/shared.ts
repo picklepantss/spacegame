@@ -25,6 +25,8 @@ export const U = {
   /** 0: the original look, everything below unused. 1: lit by the air */
   uStyle: { value: 0 },
   uAirA: { value: null as THREE.Data3DTexture | null }, uAirB: { value: null as THREE.Data3DTexture | null }, uAirO: { value: new THREE.Vector3() }, uAirS: { value: new THREE.Vector3(1, 1, 1) }, /** a height nobody goes to, left out of the file */ uAirG: { value: new THREE.Vector2(1e4, 1e4) },
+  /** a second box of light inside the first one, for a place that hangs over the street. Part of it turns: about where, by how much, and which part (inner edge, outer edge, bottom, top) */
+  uUpA: { value: null as THREE.Data3DTexture | null }, uUpB: { value: null as THREE.Data3DTexture | null }, uUpO: { value: new THREE.Vector3() }, uUpS: { value: new THREE.Vector3(0, 0, 0) }, uUpP: { value: 1 }, uTurn: { value: new THREE.Vector4(0, 0, 1, 0) }, uRing: { value: new THREE.Vector4(0, 0, 0, 0) },
   /** the habitat's own glow under open sky, and what is left of it indoors with the lamps off; the big lamp in the ribs; what shade does to a person */
   uSpark: { value: Array.from({ length: 4 }, () => new THREE.Vector4(0, -99, 0, 1)) }, uSparkC: { value: Array.from({ length: 4 }, () => new THREE.Vector3()) }, // a few that move or flicker: where and how far, then what colour
   uAmb: { value: new THREE.Vector3(0.3, 0.3, 0.3) }, uDim: { value: new THREE.Vector3(0.1, 0.1, 0.1) }, uKeyC: { value: new THREE.Vector3(0.3, 0.3, 0.3) }, uShade: { value: new THREE.Vector3(0.6, 0.64, 0.7) },
@@ -65,11 +67,15 @@ export const PARS_V = /* glsl */`
   float inkPx(float d) { return mix(uInk.x, uInk.y, smoothstep(3.0, 48.0, d)); }
 `
 
-export const LINE_V = /* glsl */`uniform highp sampler3D uAirA; uniform vec3 uAirO; uniform vec3 uAirS; uniform vec2 uAirG; uniform float uInkLit; uniform float uPower; uniform vec3 uAmb; uniform vec3 uDim; uniform vec3 uKeyC; uniform vec4 uFar; varying vec3 vInk;
+const UP = /* glsl */`uniform highp sampler3D uUpA; uniform vec3 uUpO; uniform vec3 uUpS; uniform float uUpP; uniform vec4 uTurn; uniform vec4 uRing;
+  /** where in the second box this is, and whether it's on the part that turns */
+  bool upstairs(vec3 p, out vec3 q, out float on) { on = 0.0; if (uUpS.x <= 0.0 || p.y < uUpO.y) return false; vec2 d = p.xz - uTurn.xy; float r = length(d); if (r > uRing.x && r < uRing.y && p.y > uRing.z && p.y < uRing.w) { on = 1.0; p.xz = uTurn.xy + vec2(d.x * uTurn.z - d.y * uTurn.w, d.x * uTurn.w + d.y * uTurn.z); } q = ((p - uUpO) * uUpS).zyx; vec3 e = abs(q - 0.5); return max(e.x, max(e.y, e.z)) < 0.5; }
+`
+export const LINE_V = /* glsl */`${UP}uniform highp sampler3D uAirA; uniform vec3 uAirO; uniform vec3 uAirS; uniform vec2 uAirG; uniform float uInkLit; uniform float uPower; uniform vec3 uAmb; uniform vec3 uDim; uniform vec3 uKeyC; uniform vec4 uFar; varying vec3 vInk;
   /** a painter's line isn't black: it's a dark version of whatever it goes round, in the light it sits in */
   vec3 lineIn(vec3 w, vec3 of, float d) {
-    vec3 ink = vec3(0.050, 0.040, 0.070); if (uInkLit < 0.01) return ink; float hi = step(uAirG.y, w.y), no = step(uAirG.x, w.y) * (1.0 - hi); w.y -= hi * (uAirG.y - uAirG.x); vec3 q = ((w - uAirO) * uAirS).zyx, e = abs(q - 0.5); float i = step(max(e.x, max(e.y, e.z)), 0.5) * (1.0 - no); vec4 a = textureLod(uAirA, q, 0.0) * i; float sky = mix(1.0, a.a, i);
-    vec3 s = mix(uDim, uAmb, sky) + uKeyC * sky * 0.5 + a.rgb * a.rgb * 4.0 * uPower * 0.6; vec3 c = min(pow(pow(of, vec3(2.0)) * s, vec3(0.4545)) * 0.50, vec3(0.42)); c = mix(c, uFar.rgb, uFar.a * smoothstep(14.0, 80.0, d)); return mix(ink, c, uInkLit);
+    vec3 ink = vec3(0.050, 0.040, 0.070); if (uInkLit < 0.01) return ink; vec4 a; float sky, on, pw = uPower; vec3 q; if (upstairs(w, q, on)) { a = textureLod(uUpA, q, 0.0); sky = a.a; pw = uUpP; } else { float hi = step(uAirG.y, w.y), no = step(uAirG.x, w.y) * (1.0 - hi); w.y -= hi * (uAirG.y - uAirG.x); q = ((w - uAirO) * uAirS).zyx; vec3 e = abs(q - 0.5); float i = step(max(e.x, max(e.y, e.z)), 0.5) * (1.0 - no); a = textureLod(uAirA, q, 0.0) * i; sky = mix(1.0, a.a, i); }
+    vec3 s = mix(uDim, uAmb, sky) + uKeyC * sky * 0.5 + a.rgb * a.rgb * 4.0 * pw * 0.6; vec3 c = min(pow(pow(of, vec3(2.0)) * s, vec3(0.4545)) * 0.50, vec3(0.42)); c = mix(c, uFar.rgb, uFar.a * smoothstep(14.0, 80.0, d)); return mix(ink, c, uInkLit);
   }
 `
 
@@ -88,8 +94,9 @@ export const LIGHT_F = /* glsl */`
   }
   vec4 groundTex(vec3 w) { return texture(uGround, (w.xz - uGroundRect.xy) / uGroundRect.zw); }
   uniform highp sampler3D uAirA; uniform highp sampler3D uAirB; uniform vec3 uAirO; uniform vec3 uAirS; uniform vec2 uAirG; uniform float uStyle; uniform vec3 uAmb; uniform vec3 uDim; uniform vec3 uKeyC; uniform vec3 uShade; uniform vec4 uTones; uniform vec4 uMood; uniform vec2 uWash; uniform vec4 uFace; uniform vec4 uFar; uniform vec4 uSpark[4]; uniform vec3 uSparkC[4];
+  ${UP}uniform highp sampler3D uUpB;
   struct Air { vec3 l; vec3 d; float sky; };
-  Air air(vec3 p) { float hi = step(uAirG.y, p.y), no = step(uAirG.x, p.y) * (1.0 - hi); vec3 q = ((p - vec3(0.0, hi * (uAirG.y - uAirG.x), 0.0) - uAirO) * uAirS).zyx, e = abs(q - 0.5); float i = (1.0 - smoothstep(0.47, 0.5, max(e.x, max(e.y, e.z)))) * (1.0 - no); vec4 a = texture(uAirA, q), b = texture(uAirB, q); Air r; r.l = a.rgb * a.rgb * 4.0 * i * uPower; r.sky = mix(1.0, a.a, i); r.d = (b.xyz * 2.0 - 1.0) * i;
+  Air air(vec3 p) { vec3 u; float on; if (upstairs(p, u, on)) { vec4 a = textureLod(uUpA, u, 0.0), b = textureLod(uUpB, u, 0.0); Air r; r.l = a.rgb * a.rgb * 4.0 * uUpP; r.sky = a.a; r.d = b.xyz * 2.0 - 1.0; if (on > 0.5) r.d.xz = vec2(r.d.x * uTurn.z + r.d.z * uTurn.w, r.d.z * uTurn.z - r.d.x * uTurn.w); return r; } float hi = step(uAirG.y, p.y), no = step(uAirG.x, p.y) * (1.0 - hi); vec3 q = ((p - vec3(0.0, hi * (uAirG.y - uAirG.x), 0.0) - uAirO) * uAirS).zyx, e = abs(q - 0.5); float i = (1.0 - smoothstep(0.47, 0.5, max(e.x, max(e.y, e.z)))) * (1.0 - no); vec4 a = texture(uAirA, q), b = texture(uAirB, q); Air r; r.l = a.rgb * a.rgb * 4.0 * i * uPower; r.sky = mix(1.0, a.a, i); r.d = (b.xyz * 2.0 - 1.0) * i;
     for (int k = 0; k < 4; k++) { vec3 e_ = uSpark[k].xyz - p; float s = dot(e_, e_) / (uSpark[k].w * uSpark[k].w); if (s < 1.0) { vec3 c = uSparkC[k] * (1.0 - s) * (1.0 - s) / (1.0 + s * 9.0); float a1 = dot(r.l, vec3(0.3, 0.59, 0.11)), a2 = dot(c, vec3(0.3, 0.59, 0.11)); r.d = (r.d * a1 + normalize(e_) * a2) / max(a1 + a2, 1e-4); r.l += c; } } return r; }
   float lum(vec3 c) { return dot(c, vec3(0.30, 0.59, 0.11)); }
   /** light adds up the way light does; this puts it on a screen. Bright things keep their colour instead of going white */

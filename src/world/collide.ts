@@ -3,9 +3,12 @@ import * as THREE from 'three'
 /** The walkable world as upright prisms and cylinders over a height map: cheap, stable, and you can stand on nearly anything. */
 export interface Solid { p?: number[][]; c?: number[]; y0: number; y1: number; t?: string; x: number; z: number; r: number; off?: boolean; /** last looked at in this sweep */ k?: number }
 export interface Dome { c: number[]; r: number[] }
+/** another floor, a long way up, with its own furniture. Some of which goes round */
+export interface Above { holds(p: THREE.Vector3): boolean; resolve(p: THREE.Vector3, r: number, h: number, step: number): boolean; floor(p: THREE.Vector3, step: number, r: number): number; ceiling(p: THREE.Vector3, h: number): number; sweep(a: THREE.Vector3, b: THREE.Vector3, r: number, thin: boolean): number; dodge(p: THREE.Vector3, r: number): void }
 /** squares of a map, this many metres across, each with a list of what's standing in it */
 const CELL = 4, REACH = 0.6
 export class Collide {
+  above: Above | null = null; /** whatever isn't in the map: people, buses */ get loose() { return this.solids.slice(this.fixed) }
   solids: Solid[]; private hw = 0; private hh = 0; private H!: Uint8ClampedArray; /** everything that was built where it stands. People and buses get added after these */ private fixed: number; private grid: Solid[][]; private gw: number; private gh: number; private look = 0; private found: Solid[] = []
   constructor(cols: any[], private rect: number[], private domes: Dome[]) {
     this.solids = cols.map(c => { if (c.c) return { ...c, x: c.c[0], z: c.c[1], r: c.c[2] }
@@ -39,19 +42,20 @@ export class Collide {
   private n = { x: 0, z: 0 }
   /** push a cylinder out of everything it cannot step onto; returns true if it touched */
   resolve(p: THREE.Vector3, r: number, h: number, step: number): boolean {
-    let hit = false
-    const L = this.near(p.x, p.z, r); for (let it = 0; it < 3; it++) { let any = false
+    let hit = false; const up = this.above?.holds(p); if (up) hit = this.above!.resolve(p, r, h, step)
+    const L = up ? this.loose : this.near(p.x, p.z, r); for (let it = 0; it < 3; it++) { let any = false
       for (const s of L) { if (s.off || p.y + step >= s.y1 || p.y + h <= s.y0) continue; const dx = p.x - s.x, dz = p.z - s.z, R = s.r + r; if (dx * dx + dz * dz > R * R) continue
         const d = this.side(s, p.x, p.z, this.n); if (d < r) { p.x += this.n.x * (r - d + 1e-4); p.z += this.n.z * (r - d + 1e-4); any = hit = true } }
       if (!any) break }
     return hit
   }
-  floor(p: THREE.Vector3, step: number, r = 0.1): number { let y = this.ground(p.x, p.z); for (const s of this.near(p.x, p.z, r)) { if (s.off || s.y1 > p.y + step || s.y1 <= y) continue; const dx = p.x - s.x, dz = p.z - s.z, R = s.r + r; if (dx * dx + dz * dz > R * R) continue; if (this.side(s, p.x, p.z, this.n) < r) y = s.y1 } return y }
-  ceiling(p: THREE.Vector3, h: number): number { let y = Infinity; for (const s of this.near(p.x, p.z, 0)) { if (s.off || s.y0 < p.y + h * 0.6 || s.y0 >= y) continue; const dx = p.x - s.x, dz = p.z - s.z; if (dx * dx + dz * dz > s.r * s.r) continue; if (this.side(s, p.x, p.z, this.n) < 0) y = s.y0 } return y }
+  floor(p: THREE.Vector3, step: number, r = 0.1): number { const up = this.above?.holds(p); let y = up ? this.above!.floor(p, step, r) : this.ground(p.x, p.z); for (const s of up ? this.loose : this.near(p.x, p.z, r)) { if (s.off || s.y1 > p.y + step || s.y1 <= y) continue; const dx = p.x - s.x, dz = p.z - s.z, R = s.r + r; if (dx * dx + dz * dz > R * R) continue; if (this.side(s, p.x, p.z, this.n) < r) y = s.y1 } return y }
+  ceiling(p: THREE.Vector3, h: number): number { if (this.above?.holds(p)) return this.above.ceiling(p, h); let y = Infinity; for (const s of this.near(p.x, p.z, 0)) { if (s.off || s.y0 < p.y + h * 0.6 || s.y0 >= y) continue; const dx = p.x - s.x, dz = p.z - s.z; if (dx * dx + dz * dz > s.r * s.r) continue; if (this.side(s, p.x, p.z, this.n) < 0) y = s.y0 } return y }
   /** round a lamp post instead of through it */
-  dodge(p: THREE.Vector3, r: number) { for (const s of this.near(p.x, p.z, r + 0.7)) { if (s.off || !s.c || s.r >= 0.7 || s.t === 'who' || p.y > s.y1 + 0.1 || p.y < s.y0 - 0.1) continue; const dx = p.x - s.x, dz = p.z - s.z, d = Math.hypot(dx, dz), R = s.r + r; if (d < R && d > 1e-3) { p.x = s.x + (dx / d) * R; p.z = s.z + (dz / d) * R } } }
+  dodge(p: THREE.Vector3, r: number) { if (this.above?.holds(p)) return this.above.dodge(p, r); for (const s of this.near(p.x, p.z, r + 0.7)) { if (s.off || !s.c || s.r >= 0.7 || s.t === 'who' || p.y > s.y1 + 0.1 || p.y < s.y0 - 0.1) continue; const dx = p.x - s.x, dz = p.z - s.z, d = Math.hypot(dx, dz), R = s.r + r; if (d < R && d > 1e-3) { p.x = s.x + (dx / d) * R; p.z = s.z + (dz / d) * R } } }
   /** fraction of a..b that is free for a ball of radius r (camera) */
   sweep(a: THREE.Vector3, b: THREE.Vector3, r: number, /** never mind lamp posts */ thin = true): number {
+    if (this.above?.holds(a)) return this.above.sweep(a, b, r, thin)
     const lo = Math.min(a.y, b.y); let f = 1; const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2, L = Math.hypot(dx, dz) / 2
     for (const s of this.near(mx, mz, L + r)) { if (s.off || s.t === 'who' || s.y1 < lo || (!thin && s.c && s.r < 0.7) || (s.t === 'low' && s.y1 < a.y + 0.12) || s.t?.startsWith('gate')) continue; const R = s.r + r + L; if ((mx - s.x) ** 2 + (mz - s.z) ** 2 > R * R) continue; let t0 = 0, t1 = 1, ok = true; const clip = (n: number, d: number) => { if (Math.abs(d) < 1e-8) { if (n > 0) ok = false; return } const t = -n / d; if (d < 0) t0 = Math.max(t0, t); else t1 = Math.min(t1, t) }
       clip(a.y - (s.y1 + r), dy); clip(s.y0 - r - a.y, -dy); if (!ok || t0 >= t1) continue

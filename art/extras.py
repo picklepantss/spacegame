@@ -73,6 +73,25 @@ def napkin(c, f, z, W, H, w):
     g = np.array([[u*W*(1-.35*v), -1., z-v*H] for v in np.linspace(0, 1, 5) for u in np.linspace(-1, 1, 5)]); q = project(f, g, (0, 1, 0)); q = np.where(np.isnan(q), g*V(1, 0, 1), q); N = grad(f, q); q = q+N*.010; i = np.arange(25).reshape(5, 5); T = []
     for a, b, d, e in zip(i[:-1, :-1].ravel(), i[:-1, 1:].ravel(), i[1:, 1:].ravel(), i[1:, :-1].ravel()): T += [[a, d, b], [a, e, d]]
     t = q[np.array(T)]; n = np.cross(t[:, 1]-t[:, 0], t[:, 2]-t[:, 0]); t = t[:, ::-1] if n[:, 1].mean() > 0 else t; s = Soup(t, CB, smooth=60, ink=180); acc(c, 'napkin', w, s)
+def apron(c, f, z0, z1, W0, W1, w, neck=None, sag=.0):
+    """clean this morning. z0 to z1, this wide at the top and that wide at the waist; whatever's below the body hangs"""
+    n, m = 9, 6; g = np.array([[u*(W0 if v < .22 else W1)*(1 if v < .8 else .94), -1., z0+(z1-z0)*v] for v in np.linspace(0, 1, n) for u in np.linspace(-1, 1, m)]); q = project(f, g, (0, 1, 0)).reshape(n, m, 3); G_ = g.reshape(n, m, 3); ok = ~np.isnan(q[..., 0]); N = np.zeros_like(q); N[ok] = grad(f, q[ok])
+    for i in range(n):
+        for j in range(m):
+            if not ok[i, j]: k = max([a for a in range(i) if ok[a, j]], default=None); q[i, j] = V(G_[i, j, 0], (q[k, j, 1] if k is not None else -.04)-.004*(i-(k or 0)), G_[i, j, 2]); N[i, j] = V(0, -1, 0)
+    q = (q+N*(.012+sag*np.linspace(0, 1, n)[:, None, None])).reshape(-1, 3); i = np.arange(n*m).reshape(n, m); T, C = [], []
+    for y in range(n-1):
+        for x in range(m-1): a, b, d, e = i[y, x], i[y, x+1], i[y+1, x+1], i[y+1, x]; T += [[a, d, b], [a, e, d]]; C += [IDX['satred' if y == n-2 else 'chef']]*2
+    t = q[np.array(T)]; nn = np.cross(t[:, 1]-t[:, 0], t[:, 2]-t[:, 0]); C = np.array(C); t = t[:, ::-1] if nn[:, 1].mean() > 0 else t; s = Soup(np.concatenate([t, t[:, ::-1]-V(0, -.004, 0)]), 'chef', smooth=60, ink=180); s.c = np.concatenate([C, C]); acc(c, 'apron', w, s)
+    if neck: acc(c, 'apron', 'chest', *[tube([q[i[0, j]], (q[i[0, j]]+V(g*neck[0], neck[1], neck[2]))/2+V(g*.01, -.006, 0), V(g*neck[0], neck[1], neck[2])], .008, 'satred', 4, ink=180) for j, g in ((0, -1), (m-1, 1))])
+def boat(c, p, r, w='head', tilt=(-6, 9)):
+    """folded out of paper, by somebody in a hurry"""
+    y = np.linspace(-1, 1, 7); R = lambda k, z, x: np.array([(x*r*math.sqrt(max(0, 1-(v/1.08)**2))*s, v*r*k, z*r+.10*r*v*v) for s, V_ in ((1, y), (-1, y[::-1])) for v in V_]); q = loft([R(1.0, 0, .62), R(1.06, .42, .66)], 'chef', smooth=30, ink=60); b = loft([R(1.015, .05, .645), R(1.03, .20, .660)], 'satred', smooth=30, ink=180); t = loft([R(1.0, .30, .56), R(.92, .92, .10)], 'chef', smooth=30, ink=60, caps=(False, True)); b.line = b.line*0 if hasattr(b.line, '__len__') else 0
+    acc(c, 'boat', w, *[s.rot('x', tilt[0]).rot('y', tilt[1]).move(*p) for s in (q, b, t)])
+def dicky(c, p, r, w='chest', yaw=0):
+    """a bow tie, and the opinion that goes with it"""
+    s = [loft([np.column_stack([circ(q*r, 6)[:, 0]*.45, circ(q*r, 6)[:, 1], np.full(6, z*r)]) for q, z in ((.16, 0), (.60, .70), (.50, 1.0))], 'satred', smooth=40, ink=180).rot('y', 90*g) for g in (1, -1)]+[gb(r*.24, 'satreddk', 7, 5)]; acc(c, 'dicky', w, *[q.rot('z', yaw).move(*p) for q in s])
+def bun(c, p, r, w='head'): acc(c, 'bun', w, gb(r, HB, 9, 7).move(*p), gb(r*.62, HB, 8, 6).move(p[0], p[1]+r*.25, p[2]+r*1.15), tube([(p[0]-r*1.5, p[1], p[2]+r*1.5), (p[0]+r*1.5, p[1]+.01, p[2]+r*.75)], r*.12, 'mustard', 5, ink=180))
 def done(c, h):
     if os.environ.get('PARTS'): print([len(q.P) for q, _ in c.parts])
     c.meta.update(height=h); c.save(os.path.join(A_, 'x_'+c.name+'.glb')); print('   ', c.name, sum(len(q.P) for q, _ in c.parts), '+', {k: sum(len(q.P) for q, _ in v) for k, v in c.acc.items()})
@@ -105,14 +124,14 @@ def kettle():
     hf = U(.05, ell((0, .01, 1.325), (.152, .150, .185)), cap((0, 0, 1.06), (0, 0, 1.2), .052, .07), chain([(0, -.13, 1.315), (0, -.235, 1.285), (0, -.285, 1.19), (0, -.325, 1.135)], [.046, .050, .044, .040], .02)); h = skin(hf, (-.3, -.45, 1.02), (.3, .3, 1.56), .013, 640, SK); w2 = nw(c, 1.09, 1.17); c.face = c.add(h, w2); c.add(torus(.034, .013, SD, 10, 5, smooth=80, ink=180).rot('x', 52).move(0, -.338, 1.112), 'head')
     for g in (1, -1): c.add(torus(.062, .019, SK, 12, 6, smooth=80, ink=180).scale(.9, 1.35, 1).rot('x', 90).move(g*.185, .02, 1.335), 'head'); c.eye('head', (g*.060, -.118, 1.405), (.054, .062, .044), yaw=g*8, pupil=.42, lid=SK, head=hf)
     c.mouth_on(hf, 'head', (0, 0, 1.195), .135, .08); limb(c, .028, SK, CA, 1.55, .046); paws(c, .098); pegs(c, .032, SK, SD, .75, .062); boots(c, .22, .066)
-    flatcap(c, (0, .02, 1.465), .148); bobble(c, (0, .02, 1.455), .142); party(c, (0, .01, 1.49), .11); bow(c, (0, -.115, 1.045), .085, 'chest'); curls(c, [(0, .02, 1.53, .062), (0, .03, 1.615, .042)]); napkin(c, b, 1.02, .085, .20, 'chest'); specs(c, [((g*.060, -.118, 1.405), (.054, .062, .044)) for g in (1, -1)]); tash(c, hf, (0, 0, 1.235), .11); done(c, 1.52)
+    flatcap(c, (0, .02, 1.465), .148); bobble(c, (0, .02, 1.455), .142); party(c, (0, .01, 1.49), .11); bow(c, (0, -.115, 1.045), .085, 'chest'); curls(c, [(0, .02, 1.53, .062), (0, .03, 1.615, .042)]); napkin(c, b, 1.02, .085, .20, 'chest'); apron(c, b, .98, .44, .085, .17, w, (.055, .02, 1.07)); boat(c, (0, .01, 1.485), .140); dicky(c, (0, -.110, 1.055), .058); specs(c, [((g*.060, -.118, 1.405), (.054, .062, .044)) for g in (1, -1)]); tash(c, hf, (0, 0, 1.235), .11); done(c, 1.52)
 def drip():
     """Thinks before speaking, from a great height. One eye for near and one for far"""
     c = kid('drip'); human(c, .86, .47, .09, (.125, 0, 1.27), (.225, .0, 1.02), (.255, -.07, .79), .97, 1.15, 1.35, 1.42, lx=.062, toe=False)
     b = U(.06, cone((0, 0, .82), (.112, .092), (.092, .074), .44, .03), ell((0, 0, 1.25), (.130, .088, .062)), cap((0, 0, 1.28), (0, -.005, 1.40), .062, .052)); q = skin(b, (-.25, -.2, .7), (.25, .2, 1.5), .014, 380, CA); paint(q, (lambda p: 1.335-p[:, 2], CB), (lambda p: p[:, 2]-.86, CB)); w = torso(c, .88, 1.0, 1.18, 1.33, 1.40); c.add(q, w); hem(c, b, .86, w, .3)
     hf = U(.13, ell((0, .01, 1.735), (.245, .195, .150)), cap((0, -.015, 1.455), (0, -.01, 1.62), .060, .135)); h = skin(hf, (-.35, -.35, 1.35), (.35, .35, 1.95), .015, 520, SK); [paint(h, (lambda p, a=a, r=r: np.linalg.norm(p-V(*a), axis=1)-r, SD)) for a, r in (((.17, .06, 1.84), .06), ((-.12, .12, 1.85), .045), ((.21, .10, 1.74), .035))]; c.face = c.add(h, nw(c, 1.38, 1.47))
     c.eye('head', (0, -.150, 1.765), (.082, .088, .066), pupil=.40, lid=SK, head=hf, pitch=6); c.eye('head', (0, -.133, 1.615), (.056, .060, .046), pupil=.44, lid=SK, head=hf); c.mouth_on(hf, 'head', (0, 0, 1.488), .112, .07); limb(c, .026, SK, CA, 1.70, .040); paws(c, .100, tris=200); pegs(c, .028, SK, SD, .90, .050); boots(c, .25, .064)
-    flatcap(c, (0, .02, 1.85), .175, sq=.85); bobble(c, (0, .02, 1.835), .178, sq=.85); party(c, (0, .01, 1.865), .12); bow(c, (0, -.10, 1.345), .080, 'chest'); curls(c, [(x, .02, 1.89+.02*math.cos(x*9), .052) for x in (-.13, -.045, .045, .13)]); napkin(c, b, 1.33, .07, .20, 'chest'); specs(c, [((0, -.150, 1.765), (.082, .088, .066)), ((0, -.133, 1.615), (.056, .060, .046))]); tash(c, hf, (0, 0, 1.528), .075); done(c, 1.88)
+    flatcap(c, (0, .02, 1.85), .175, sq=.85); bobble(c, (0, .02, 1.835), .178, sq=.85); party(c, (0, .01, 1.865), .12); bow(c, (0, -.10, 1.345), .080, 'chest'); curls(c, [(x, .02, 1.89+.02*math.cos(x*9), .052) for x in (-.13, -.045, .045, .13)]); napkin(c, b, 1.33, .07, .20, 'chest'); specs(c, [((0, -.150, 1.765), (.082, .088, .066)), ((0, -.133, 1.615), (.056, .060, .046))]); tash(c, hf, (0, 0, 1.528), .075); apron(c, b, 1.27, .58, .055, .105, w, (.045, .02, 1.36)); boat(c, (0, .01, 1.875), .165); dicky(c, (0, -.085, 1.375), .062); done(c, 1.88)
 def fuzz():
     """Mostly hair. Nobody has seen the rest"""
     c = kid('fuzz'); human(c, .40, .235, .07, (.27, -.01, .63), (.41, -.03, .50), (.445, -.13, .37), .46, .56, .70, .74, lx=.095, toe=False)
@@ -129,7 +148,7 @@ def fuzz():
     for i, x in enumerate(np.linspace(-.17, .17, 6)): p = project(f, V(x, -1, .915-.9*x*x)[None], (0, 1, 0))[0]; N = grad(f, p[None])[0]; fr.append(loft([np.array([p+V(-.040, .02, .05), p+V(.040, .02, .05), p+V(0, -.03, .06)]), np.array([p+V(-.034, -.036, -.035), p+V(.034, -.036, -.035), p+V(0, -.066, -.030)]), np.array([p+V(.012*(i % 2-.5)-.004, -.062, -.105), p+V(.012*(i % 2-.5)+.004, -.062, -.105), p+V(.012*(i % 2-.5), -.068, -.103)])], SD if i % 3 == 1 else SK, smooth=60, ink=180))
     [c.add(fix_out(x), 'head') for x in fr]
     c.mouth_on(f, 'head', (0, 0, .640), .26, .16); limb(c, .024, SD); paws(c, .098, SD); pegs(c, .028, SD); boots(c, .235, .074, SH, .10)
-    flatcap(c, (0, .02, .985), .155); bobble(c, (0, .02, .965), .165); party(c, (0, .02, .985), .12); bow(c, (.11, -.09, .985), .11, yaw=-12); specs(c, [((g*.088, -.185, .800), (.080, .088, .062)) for g in (1, -1)], lift=.012); napkin(c, off(f, .03), .53, .13, .16, 'chest'); done(c, 1.08)
+    flatcap(c, (0, .02, .985), .155); bobble(c, (0, .02, .965), .165); party(c, (0, .02, .985), .12); bow(c, (.11, -.09, .985), .11, yaw=-12); specs(c, [((g*.088, -.185, .800), (.080, .088, .062)) for g in (1, -1)], lift=.012); napkin(c, off(f, .03), .53, .13, .16, 'chest'); apron(c, off(f, .045), .545, .27, .12, .22, w); boat(c, (.02, .0, 1.02), .175, tilt=(-4, 15)); dicky(c, (0, -.335, .555), .075); done(c, 1.08)
 def fix_dir(s, f):
     """turn every face so that it looks away from the body"""
     n = np.cross(s.P[:, 1]-s.P[:, 0], s.P[:, 2]-s.P[:, 0]); g = grad(f, s.cen()); k = np.einsum('ij,ij->i', n, g) < 0; s.P[k] = s.P[k][:, ::-1]; return s
@@ -145,7 +164,7 @@ def stack():
     for sd, g in (('L', 1), ('R', -1)):
         A, E, H = (c.pos('b'+n+sd) for n in ('arm', 'fore', 'hand')); d1 = (E-A)/np.linalg.norm(E-A); d2 = (H-E)/np.linalg.norm(H-E); m = d1+d2; m /= np.linalg.norm(m); wf = lambda P, E=E, m=m, sd=sd: (lambda lo: {'barm'+sd: 1-lo, 'bfore'+sd: lo})(sm(-.035, .035, (P-E)@m)); c.add(tube(crom([A, (A+E)/2, E, (E+H)/2, H], 3), .032, SK, 7, smooth=80, ink=180), wf); c.add(tube(crom([A-(E-A)*.05, (A+E)/2, A+(E-A)*.75], 3), .048, CA, 8, smooth=80, ink=180), wf)
         c.bones['fore_'+sd], c.bones['hand_'+sd] = c.bones['fore'+sd], c.bones['hand'+sd]; c.bones['fore'+sd], c.bones['hand'+sd] = c.bones['bfore'+sd], c.bones['bhand'+sd]; n0 = len(c.parts); hand(c, sd, .092, SK, tris=170); c.parts[n0:] = [(q, 'bhand'+sd) for q, _ in c.parts[n0:]]; c.bones['fore'+sd], c.bones['hand'+sd] = c.bones.pop('fore_'+sd), c.bones.pop('hand_'+sd)
-    flatcap(c, (0, .01, 1.345), .150); bobble(c, (0, .01, 1.33), .152); party(c, (0, .01, 1.37), .11); bow(c, (0, -.135, 1.03), .085, 'chest'); specs(c, [((g*.070, -.132, 1.270), (.056, .062, .046)) for g in (1, -1)]); napkin(c, f, .97, .10, .22, 'chest'); tash(c, hf, (0, 0, 1.195), .12); done(c, 1.46)
+    flatcap(c, (0, .01, 1.345), .150); bobble(c, (0, .01, 1.33), .152); party(c, (0, .01, 1.37), .11); bow(c, (0, -.135, 1.03), .085, 'chest'); specs(c, [((g*.070, -.132, 1.270), (.056, .062, .046)) for g in (1, -1)]); napkin(c, f, .97, .10, .22, 'chest'); tash(c, hf, (0, 0, 1.195), .12); apron(c, f, .93, .14, .10, .19, w, (.07, .02, 1.05)); boat(c, (0, .0, 1.355), .150); dicky(c, (0, -.135, 1.035), .062); done(c, 1.46)
 def float_():
     """Not heavy enough for chairs. Ties on"""
     c = kid('float'); human(c, .66, 0, 0, (.120, -.01, .90), (.235, -.03, .77), (.27, -.13, .64), .74, .84, .97, 1.02, legs_=False)
@@ -165,7 +184,7 @@ def shell():
     hf = U(.06, ell((0, -.085, 1.235), (.128, .135, .118)), chain([(0, -.02, .84), (0, -.06, 1.0), (0, -.075, 1.14)], [.085, .066, .066], .03), ell((0, -.17, 1.205), (.085, .075, .062))); h = skin(hf, (-.25, -.35, .8), (.25, .2, 1.45), .013, 480, SK); c.face = c.add(h, nw(c, .92, 1.10))
     for s_, g in (('L', 1), ('R', -1)): p = bez([(g*.05, -.06, 1.33), (g*.06, -.07, 1.40), (g*.085, -.09, 1.435)], 4); c.bone('ant'+s_, 'head', p[0]); c.add(tube(p, .017, SK, 5, smooth=80, ink=180, rs=[1.2, 1, .9, .8]), 'ant'+s_); c.add(gb(.024, SD, 7, 5).move(*p[-1]), 'ant'+s_); c.eye('head', (g*.066, -.165, 1.275), (.047, .052, .038), yaw=g*18, pupil=.44, lid=SK, head=hf, rest=.20)
     c.mouth_on(hf, 'head', (0, -.05, 1.180), .115, .07); limb(c, .030, SK, CA, .95, .050); paws(c, .092)
-    flatcap(c, (0, -.06, 1.33), .108); bobble(c, (0, -.06, 1.318), .110); party(c, (0, -.07, 1.34), .10); bow(c, (.06, -.10, 1.355), .08); specs(c, [((g*.066, -.165, 1.275), (.047, .052, .038)) for g in (1, -1)]); beads(c, U(.03, b, hf), .86, .4, 'chest', n=11, s=.018, drop=.05); napkin(c, b, .84, .09, .20, 'chest'); done(c, 1.42)
+    flatcap(c, (0, -.06, 1.33), .108); bobble(c, (0, -.06, 1.318), .110); party(c, (0, -.07, 1.34), .10); bow(c, (.06, -.10, 1.355), .08); specs(c, [((g*.066, -.165, 1.275), (.047, .052, .038)) for g in (1, -1)]); beads(c, U(.03, b, hf), .86, .4, 'chest', n=11, s=.018, drop=.05); napkin(c, b, .84, .09, .20, 'chest'); bun(c, (0, .03, 1.365), .062); dicky(c, (0, -.115, .985), .058); done(c, 1.42)
 def flat():
     """Seen from the side, hardly there at all. Both eyes ended up on the same half of the face, and nobody has ever mentioned it"""
     c = kid('flat'); human(c, .42, .245, .08, (.275, 0, .80), (.375, -.02, .64), (.395, -.10, .49), .52, .72, .90, .98, lx=.125, toe=False)

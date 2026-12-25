@@ -22,6 +22,8 @@ export class Rig {
   resize(w: number, h: number) { this.portrait = w < h; this.fov = this.portrait ? 60 : w / h > 1.95 ? 45 : 48; this.dist = this.portrait ? 4.5 : 4.05; this.cam.aspect = w / h; this.cam.fov = this.fov; this.cam.updateProjectionMatrix() }
   snap(p: THREE.Vector3, yaw: number) { this.px.copy(p); this.yaw = yaw; this.pitch = rad(5); this.free = 1; this.first = true }
   hoist(dy: number) { this.px.y += dy }
+  /** the floor's going round, and the view goes with it */
+  turn(c: THREE.Vector3, d: number) { const p = this.px, s = Math.sin(d), k = Math.cos(d), x = p.x - c.x, z = p.z - c.z; p.x = c.x + x * k + z * s; p.z = c.z - x * s + z * k; this.yaw = wrap(this.yaw + d); if (this.focus?.yaw !== undefined) this.focus.yaw += d }
   /** flat forward, for movement */
   forward(out = new THREE.Vector3()) { return out.set(-Math.sin(this.yaw), 0, -Math.cos(this.yaw)) }
   /** a picture somebody composed: glide to it, hold it, glide back. sway is how much of a say the player gets; hide takes Ham out of the way */

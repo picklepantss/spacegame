@@ -65,6 +65,8 @@ PAL = dict(
     fig='#efb63c', figdk='#c9902a', barista='#4f827d', baristadk='#396460',
     # the verge: umbrella trees, tulip lamps, strap leaves; and the tram
     cap='#5b63b8', caplt='#8b95de', capdk='#3d437f', cap2='#4f8a81', cap2lt='#84c0ab', cap2dk='#33605c', pale='#c9a8b4', paledk='#a07f92', tulip='#d8604f', tulipmd='#f08a62', tuliplt='#ffd08a', blade='#8a9c4d', bladedk='#55653b', blade2='#697940', blade2dk='#42512f', tram='#eaa723', tramdk='#b87515', tramlt='#ffd25a', shade='#6b3f2a', edge='#4f827e', edgedk='#396461', edgelt='#6fa39c',
+    # Saturnino's, upstairs
+    satfloor='#bd9c89', satfloor2='#ab8a78', satfloordk='#957868', satstone='#a59388', satstonelt='#bda99b', satstonedk='#84736a', satteal='#205d61', sattealdk='#17434a', satteallt='#31797a', satred='#d14a35', satreddk='#a53626', satredlt='#e3624b', satseat='#1c6b6d', satseatdk='#145254', satceil='#ead4b2', satceil2='#d9bf9a', satbrass='#d8a13f', sattable='#e0c8a8', satcream='#f2e0c1', satglow='#fff1a4',
 )
 NAMES = list(PAL)
 IDX = {n: i for i, n in enumerate(NAMES)}
