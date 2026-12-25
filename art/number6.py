@@ -19,6 +19,7 @@ from homely import cold, washball, elbow, jar, jarlid, boxofbits, goggle, bunk, 
 from rooms import coats, bathroom, mobile, bowl
 from shell import partition
 from flora import mushroom, tuft
+import backs
 
 UP, ZU, ZE = 3.24, 2.92, 2.12                            # the upstairs floor; where the cabins start; where the upper hull laps over the lower one
 def home(W, F, num=6, dx=2.75, rooms=True):
@@ -34,7 +35,7 @@ def home(W, F, num=6, dx=2.75, rooms=True):
     G = lockdoor(B, B.on(1, dx-.6-.55), num=num, name='front%d' % num); W.anchor('door%d' % num, G, (0, -.55, 0))
     [B.bay(B.on(3, 3.0+i*.98), B.on(3, 3.56+i*.98), 1.22+i*.26, 1.78+i*.26, .275, lip=.06, splay=.05) for i in range(3)]; B.bay(B.on(5, 1.15), B.on(5, 2.35), 1.08, 2.28, .60)
     C.bay(C.on(7, 1.1), C.on(7, 3.1), 1.20, 2.26, .42); C.bay(C.on(5, 2.9), C.on(5, 4.45), 1.20, 2.26, .42)
-    D.bay(D.on(0, .75), D.on(2, -.70), f+.70, f+1.98, .50, 1); door2(D, D.on(7, 2.0), 1.20, 1.95, 'trimdk', 'hatch', plates=False, glass=True); D.holes.append((D.on(7, 1.3), D.on(7, 2.7), .3, 2.4))
+    D.bay(D.on(0, .75), D.on(2, -.70), f+.70, f+1.98, .50, 1); door2(D, D.on(7, 2.0), 1.20, 1.95, 'trimdk', 'hatch', plates=False, glass=True); W.anch['auto_hatch'].update(how='split', near=1.5, h=1.95); D.holes.append((D.on(7, 1.3), D.on(7, 2.7), .3, 2.4))
     P.bay(P.on(0, .85), P.on(2, -.95), f+.66, f+2.02, .52); P.bay(P.on(3, 1.2), P.on(3, 3.0), f+.86, f+1.98, .44, 2)
     E.bay(E.on(6, .5), E.on(7, 1.2), fe+.9, fe+2.0, .42, 2); E.bay(E.on(3, 1.8), E.on(3, 3.7), fe+.86, fe+1.98, .44); E.bay(E.on(5, 3.9), E.on(5, 5.2), fe+1.1, fe+1.96, .40, 3)
     # ---------------------------------------------------------------- ways through
@@ -55,8 +56,16 @@ def home(W, F, num=6, dx=2.75, rooms=True):
     for x in (1.95, 3.55): W.add(F, cyl(.19, .05, 'trim', 24, bev=.012).move(x, -3.45, ZU-.03), cyl(.135, .02, 'glowwarm', 20, glow=1, hull=0).move(x, -3.45, ZU-.042).set(line=0)); W.lamp(F, (x, -3.45, ZU-.35), 3.9, .27); W.glowat(F, (x, -3.45, ZU-.1), .26); W.disc(F, x, -3.45, .032, 1.25, .46, 'pave')
     blister(W, F.sub(3.25, -.75), 6.45)
     H = B.frm(B.on(1, 4.45-.6-.55), 1.3); H = Frame(H.o[0], H.o[1], H.yaw, 0, H.p); console(W, H, num); skin(W, F, A, B, C, D, P, E); roofdeck(W, F, A, D)
+    W.goalwall = C.frm(C.on(5, 1.0), 0); chalkgoal(C, C.on(5, 1.0))
     if rooms: fitout(W, F, num, dx, dict(A=A, B=B, C=C, D=D, P=P, E=E), dict(lb=lb, lk=lk, kb=kb, hd=hd, pd=pd, bd=bd))
     W.static.grp = 0; return dict(A=A, B=B, C=C, D=D, P=P, E=E, G=G)
+def chalkgoal(C, u):
+    """between the two kitchen windows, where a wall ought to be. The vent's in goal"""
+    L = []; keep = backs.tube, backs.front, backs.at; backs.tube = lambda P, w, *a, **k: (L.append(LineString([(u+p[0], max(p[2], .16)) for p in P]).buffer(w*1.35, join_style='round')), Soup(np.zeros((0, 3, 3)), 'bone'))[1]; backs.front = lambda p, *a, **k: Soup(np.zeros((0, 3, 3)), 'bone')
+    class T: add = lambda s, F, *q: None
+    grille(C, u, .62, 1.0, .30, 3, 'craft'); backs.goal(T(), None); backs.tube, backs.front, backs.at = keep
+    for s in (-1, 1): L.append(Point(u+s*.19+.03, 1.0).buffer(.05))
+    C.decal(unary_union(L), 'bone', .010, .22)
 def near_s(q, x, y, z=1.2):
     """how far round a room's wall you are, when you're standing at this bit of it"""
     t = np.arange(0, q.Lt, .02); P = q.inn(np.column_stack([t, np.full(len(t), z), 0*t])); return float(t[np.argmin(np.hypot(P[:, 0]-x, P[:, 1]-y))])
@@ -79,7 +88,7 @@ def fitout(W, F, num, dx, S, N):
     A.cornice(.42); C.cornice(.40); B.cornice(.40); D.cornice(.30, 3.0); P.cornice(.36); E.cornice(.34, skip=[(E.on(6, .3), E.on(7, 3.6))] if False else ())
     # ---------------------------------------------------------------- the living room
     T = G.sub(-2.35, -2.05); ringrug(W, T, 2.35, ('plusht', 'plushc', 'plushb', 'plushc', 'plusht'), z=0.); booth(W, T); tulip(W, T); supper(W, T.sub(0, 0, 0, .72), 1.0, 0, (58, 90, 121)); BK = T.sub(*ang(1.50, 121), 31, .455); W.add(BK, bevel(box(.40, .30, .055, 'enam'), .01), bevel(box(.36, .32, .05, 'enamc'), .01).rot('z', 8).move(0, 0, .057), bevel(box(.38, .30, .06, 'enamt'), .01).rot('z', -5).move(0, 0, .109)); halo(W, T, 2.84, 1.12, top=A.H-A.cl-.06-.012); [W.add(T.sub(0, 0, i*36+18), box(1.15, .020, .004, 'cabinr', hull=0, line=0).move(1.95, 0, 2.846)) for i in range(10)]
-    windowseat(W, G.sub(-2.05, -4.38, 180)); goggle(W, G.sub(-4.74, -3.88, 146), c='enamy', deep=.46, leg='trim'); W.add(G.sub(-4.74, -3.88, 146, 1.16), *[slab(rr(.44, .026, .012, 0, z), .205, .222, 'enamydk', .004) for z in (-.07, 0, .07)]); picture(W, G.sub(-5.46, -.70, 90, 1.12), 'photo3', 1.02, .74, 'trim')
+    windowseat(W, G.sub(-2.05, -4.38, 180)); ringtelly(W, G.sub(-4.74, -3.88, 146)); picture(W, G.sub(-5.46, -.70, 90, 1.12), 'photo3', 1.02, .74, 'trim')
     q = niches(W, G.sub(-3.98, .86), 2.05, 2.02, ((-.94, .10, .14, .66, 'enamt'), (.18, .94, .14, .66, 'enamy'), (-.94, -.18, .76, 1.30, 'enamb'), (-.10, .94, .76, 1.30, 'enamt'), (-.94, .94, 1.40, 1.90, 'enaml'))); stock(W, q); W.add(G.sub(-3.95, -2.95, 0), pillow(.46, .42, .13, 'plushy')); W.ccyl(G.sub(-3.95, -2.95), 0, 0, .19, 0, .11, 'low'); W.anchor('tvspot', G, (-3.95, -2.95, .12)); potted(W, G.sub(.20, -3.60, 20), .8, 'enamt')
     # ---------------------------------------------------------------- the hall
     for y in (.62,): B.hoop(y, light=False)
@@ -94,11 +103,11 @@ def fitout(W, F, num, dx, S, N):
     # ---------------------------------------------------------------- Ham's room
     berth(W, U.sub(.30, -2.15), D); bunk(W, U.sub(.30, -2.15), body=bunkbody); hamdesk(W, U.sub(-1.75, .74)); thinkbox(W, U.sub(-1.44, .84, -6, .74)); W.add(U.sub(-1.75, .12, 180), *swivel('plushy')); W.ccyl(U.sub(-1.75, .12), 0, 0, .22, 0, .46, 'low'); wardrobe(W, U.sub(.79, -.12, -90), cr=lambda a, b, c, d, r: rr(b-a, d-c, r, (a+b)/2, (c+d)/2, 6), c=('enamt', 'cabinn', 'shelfin')); treasures(W, U.sub(-2.83, -.38, 90), body=shelfbody); playset(W, U.sub(-1.02, -3.26, 180)); bean(W, U.sub(-1.42, -1.66)); W.add(U.sub(-.74, -1.92), pillow(.52, .48, .16, 'plush')); W.ccyl(U.sub(-.74, -1.92), 0, 0, .24, 0, .16, 'low'); ringrug(W, U.sub(-1.15, -2.05), 1.12, ('plushy', 'plushc', 'plush', 'plushy'), z=0.); mess(W, U); mobile(W, U.sub(.20, -2.75, 0, 2.62), .68); ceilingstars(W, U.sub(.05, -1.75), 2.665)
     pill(W, U, -.75, .25, 2.64, .60, .22, 0, .55, 4.2); [paper_(W, U.sub(x, y, a, z), 'print%d' % n, w, h, t) for n, x, y, a, z, w, h, t in ((0, .985, -2.66, -90, 1.32, .62, .86, -2), (1, .985, -1.76, -90, 1.42, .54, .74, 3), (2, -.80, 1.14, 0, 1.46, .44, .60, 4), (3, -2.46, 1.10, 40, 1.40, .42, .58, -5), (4, -1.62, 1.14, 0, 1.36, .46, .34, -3))]
-    slider(W, F, hd, 'ham', ('enamt', 'enamt'), 'split', port=.22, pz=1.50, deco=stickers)
+    slider(W, F, hd, 'ham', ('enamt', 'enamt'), 'split', port=.22, pz=1.50, deco=stickers, star=True)
     # Ham painted his ship's stripes on the inside, where he could see them. They start by the balcony, and go up when they get to the door
     stripes(D, near_s(D, -.665, 1.3), D.on(7, .55))
     # ---------------------------------------------------------------- the captain's cabin
-    bigbed(W, U.sub(4.2, -.08)); captains(W, U.sub(2.0, -2.95, 200)); q = niches(W, U.sub(1.38, -1.2, 90), 1.7, 1.9, ((-.78, .78, .14, .60, 'enaml'), (-.78, .0, .70, 1.20, 'enamt'), (.08, .78, .70, 1.20, 'enamy'), (-.78, .78, 1.30, 1.78, 'enaml'))); stock(W, q, 4); ringrug(W, U.sub(3.3, -2.35), 1.25, ('plushl', 'plushc', 'plushl'), z=0.); pill(W, U, 3.3, -1.9, 2.99, 1.1, .24, 0, .85, 5.6); potted(W, U.sub(5.0, -2.9), .7, 'enam'); slider(W, F, pd, 'captain', ('enaml', 'enaml'), 'lift', port=.20, pz=1.5)
+    bigbed(W, U.sub(4.2, -.08)); captains(W, U.sub(2.0, -2.95, 200)); q = niches(W, U.sub(1.38, -1.2, 90), 1.7, 1.9, ((-.78, .78, .14, .60, 'enaml'), (-.78, .0, .70, 1.20, 'enamt'), (.08, .78, .70, 1.20, 'enamy'), (-.78, .78, 1.30, 1.78, 'enaml'))); stock(W, q, 4); ringrug(W, U.sub(3.3, -2.35), 1.25, ('plushl', 'plushc', 'plushl'), z=0.); pill(W, U, 3.3, -1.9, 2.99, 1.1, .24, 0, .85, 5.6); potted(W, U.sub(5.0, -2.9), .7, 'enam'); slider(W, F, pd, 'captain', ('enaml', 'enaml'), 'lift')
     # ---------------------------------------------------------------- the landing, and the bathroom
     partition(W, F, 1.95, 2.95, 1.95, 6.6, UP, UP+2.66, [bd], c='cabinh'); partition(W, F, -2.6, 2.95, 1.95, 2.95, UP, UP+2.66, c='cabinh'); dado(W, U, N); handrail(W, U, [(3.52, 5.40), (3.52, 1.47), (5.05, 1.47)]); pill(W, U, 2.75, 4.2, 2.64, 1.2, .22, 90, .7, 5.2); pill(W, U, -.6, 2.1, 2.64, 1.2, .22, 0, .65, 4.6); potted(W, U.sub(-2.05, 2.25), .6, 'enamy'); heights(W, U.sub(2.04, 3.45, 90)); linen(W, U.sub(2.17, 5.86, 90)); [picture(W, U.sub(x, 2.865, 0, z), 'photo%d' % n, w, h, c) for n, x, z, w, h, c in ((0, .30, 1.24, .74, .54, 'trim'), (1, 1.14, 1.36, .40, .50, 'enamt'), (2, -.52, 1.30, .44, .44, 'enam'))]
     W.add(U, plate(sbox(-2.5, 3.04, 1.86, 6.54).intersection(E.floor_()), .006, .02, 'deckinw', ink=180, hull=0, line=0)); bathroom(W, U.sub(-.35, 6.5)); pill(W, U, -.2, 4.7, 2.64, .9, .22, 0, .8, 5.); slider(W, F, bd, 'bath', ('enamtlt', 'enamtlt'), 'single', port=.0, stripe=(1.02, .11, 'enamc')); bathwalls(W, E)
@@ -165,7 +174,8 @@ def blister(W, F, z):
     T = F.sub(-.1, -.1, -28, zc-.05); W.add(T, *[tube([(.0, .0, .62), (x, y, 0)], .035, 'trimdk', 7) for x, y in ((.34, .2), (-.34, .2), (0, -.4))], tube([(0, .42, .52), (0, -.62, 1.02)], .13, 'enamc', 16, rs=[.10, .16], smooth=60, ink=180), gball(.10, 'glowwarm', 12, 9, glow=1, hull=.3).move(.62, .45, .32).set(line=0), cyl(.03, .3, 'trimdk', 8).move(.62, .45, 0)); W.lamp(F, (0, 0, zc+.5), 3.2, .5); W.ccyl(F, 0, 0, r, z-.2, z+2.4, 'roof')
 def console(W, H, num):
     """who lives here, and somewhere to press"""
-    q = rrect(.46, .74, .11, 5); W.add(H, slab(q+V(0, 1.27), -.09, .06, 'craftdk', .025), slab(rrect(.38, .66, .08, 5)+V(0, 1.27), -.115, -.07, 'seal', .012), front(rrect(.28, .20, .035, 4)+V(0, 1.43), -.122, -.10, 'cabinn', ink=180, hull=0), *[front(rrect(.20-.05*i, .014, .006, 2)+V(-.025*i, 1.475-.036*i), -.126, -.12, 'glowteal', glow=1, ink=180, hull=0).set(line=0) for i in range(3)], *[box(.20, .012, .012, 'craftdk', hull=0).move(0, -.12, 1.24+i*.032).set(line=0) for i in range(3)], lathe([(.062, 0), (.062, .02), (.046, .036), (0, .04)], 'enamy', 20, smooth=60, ink=180).rot('x', 90).move(-.07, -.112, 1.07), lathe([(.080, 0), (.080, .012), (.062, .014)], 'trim', 20, caps=(False, False), smooth=40, ink=180).rot('x', 90).move(-.07, -.112, 1.07), cyl(.026, .02, 'enam', 12).rot('x', 90).move(.09, -.112, 1.07))
+    q = rrect(.46, .74, .11, 5); W.add(H, slab(q+V(0, 1.27), -.09, .06, 'craftdk', .025), slab(rrect(.38, .66, .08, 5)+V(0, 1.27), -.115, -.07, 'seal', .012), front(rrect(.28, .20, .035, 4)+V(0, 1.43), -.122, -.10, 'cabinn', ink=180, hull=0), *[box(.20, .012, .012, 'craftdk', hull=0).move(0, -.12, 1.24+i*.032).set(line=0) for i in range(3)], lathe([(.062, 0), (.062, .02), (.046, .036), (0, .04)], 'enamy', 20, smooth=60, ink=180).rot('x', 90).move(-.07, -.112, 1.07), lathe([(.080, 0), (.080, .012), (.062, .014)], 'trim', 20, caps=(False, False), smooth=40, ink=180).rot('x', 90).move(-.07, -.112, 1.07), cyl(.026, .02, 'enam', 12).rot('x', 90).move(.09, -.112, 1.07))
+    n_ = 'front%d' % num; W.node(n_+'_idb', H, torus(.079, .0085, 'glowwarm', 26, 7, glow=1, hull=0).rot('x', 90).move(-.07, -.120, 1.07).set(line=0)); W.anchor('bell%d' % num, H, (-.07, -.16, 1.07)); W.anchor('step%d' % num, H, (-.46, -1.02, .13)); W.anchor('houseeye', H, (0, -.126, 1.43), w=.27, h=.193)
     P_ = H.sub(0, 0, 0, 1.98); W.add(P_, slab(rrect(.60, .50, .16, 6), -.10, .06, 'trim', .025), front(rrect(.50, .40, .12, 6), -.112, -.08, 'glowwarm', glow=1, ink=180, hull=0).set(line=0), *[q.move(0, -.118, 0) for q in number(num, .27, 'seal', .024)]); W.lamp(P_, (0, -.7, 0), 2.6, .22); W.glowat(P_, (0, -.2, 0), .34)
 
 def skin(W, F, A, B, C, D, P, E):
@@ -184,7 +194,7 @@ def rail_(W, F, pts, z, h=.88):
     """a wooden handrail on thin posts, because you hold on to it"""
     P = crom([(*p, z+h) for p in pts], 6); m = crom([(*p, z+h*.5) for p in pts], 6); L = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; W.add(F, tube(P, .044, 'shelfin', 10, smooth=80, ink=180), tube(m, .018, 'trim', 7, smooth=80, ink=180)); n = max(2, int(round(L[-1]/.95)))
     for s in np.linspace(0, L[-1], n+1): c = [np.interp(s, L, P[:, j]) for j in range(2)]; W.add(F, cyl(.026, h, 'trim', 9).move(*c, z), lathe([(.07, 0), (.06, .03), (.03, .05)], 'trimdk', 12, smooth=60, ink=180).move(*c, z))
-    for a, b in zip(pts[:-1], pts[1:]): a, b = V(*a), V(*b); d = (b-a)/np.linalg.norm(b-a); n_ = V(-d[1], d[0])*.05; W.col(F, [a-n_, b-n_, b+n_, a+n_], z, z+h, 'low')
+    for a, b in zip(pts[:-1], pts[1:]): a, b = V(*a), V(*b); d = (b-a)/np.linalg.norm(b-a); n_ = V(-d[1], d[0])*.05; W.col(F, [a-n_, b-n_, b+n_, a+n_], z, z+h, 'rail')
 SLIDE = []
 def slide(W, F, P):
     """in the unlikely event of an emergency. Ham has one most mornings"""

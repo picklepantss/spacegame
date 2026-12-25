@@ -33,6 +33,14 @@ export class Sound {
   star() { [523, 659, 784, 1047, 1319].forEach((f, i) => this.tone(f, f, 0.32, 'triangle', 0.13, undefined, i * 0.075)) }
   fanfare() { [[392, 0], [523, 0.13], [659, 0.26], [784, 0.39], [659, 0.55], [784, 0.66], [1047, 0.8]].forEach(([f, d]) => { this.tone(f, f, 0.42, 'triangle', 0.13, undefined, d); this.tone(f / 2, f / 2, 0.3, 'square', 0.03, undefined, d) }) }
   door(p: THREE.Vector3) { this.puff(1800, 0.7, 0.34, 0.5, p); this.tone(620, 930, 0.10, 'sine', 0.10, p, 0.02) ; this.tone(930, 1240, 0.12, 'sine', 0.08, p, 0.12) }
+  /** a door with some weight to it: the seal lets go, it breathes, and something soft catches it. Nothing beeps. k: how much door there is */
+  hatchway(what: 'unlatch' | 'go' | 'stop' | 'back' | 'shut' | 'stick' | 'free' | 'hello' | 'no' | 'thanks', p: THREE.Vector3, k = 1) {
+    if (what === 'unlatch') { this.tone(96, 56, 0.09, 'sine', 0.15 * k, p); this.puff(420, 1.6, 0.06, 0.5 * k, p) } else if (what === 'go') { this.puff(2500, 0.7, 0.20, 0.36, p); this.puff(1250, 0.8, 0.46, 0.26, p, 'bandpass', 0.04); this.tone(66, 98, 0.5, 'triangle', 0.030 * k, p, 0, 0.12) }
+    else if (what === 'stop') { this.puff(480, 1.2, 0.08, 0.45 * k, p); this.tone(104, 66, 0.09, 'sine', 0.085 * k, p) } else if (what === 'back') { this.puff(1500, 0.6, 0.55, 0.17, p); this.tone(92, 64, 0.8, 'triangle', 0.024 * k, p, 0, 0.16) }
+    else if (what === 'shut') { this.tone(82, 45, 0.15, 'sine', 0.19 * k, p); this.puff(300, 1.2, 0.11, 0.6 * k, p); this.puff(1900, 0.9, 0.14, 0.13, p, 'bandpass', 0.05) } else if (what === 'stick') { this.tone(170, 118, 0.16, 'sawtooth', 0.026, p); this.puff(900, 3, 0.10, 0.5, p); for (const d of [0.14, 0.23, 0.31]) this.puff(640, 3, 0.04, 0.3, p, 'bandpass', d) }
+    else if (what === 'free') { this.tone(150, 70, 0.12, 'triangle', 0.13, p); this.puff(700, 1.4, 0.10, 0.7, p) } else if (what === 'no') { this.tone(196, 185, 0.28, 'sine', 0.07, p, 0, 0.03) }
+    else for (const [f, d] of what === 'hello' ? [[587, 0], [880, 0.16]] : [[587, 0], [740, 0.12], [880, 0.24], [1175, 0.40]]) { this.tone(f, f * 0.999, 0.75, 'sine', 0.055, p, d, 0.02); this.tone(f * 2, f * 2, 0.30, 'sine', 0.012, p, d, 0.02) }
+  }
   bell(p?: THREE.Vector3) { this.tone(784, 780, 0.6, 'sine', 0.16, p); this.tone(622, 618, 0.8, 'sine', 0.16, p, 0.3) }
   // --- the Yoohoo. Its noises go through their own small speaker, so they can be cut off
   private tin: GainNode | null = null; private speaker() { const c = this.ctx!; if (!this.tin) { const g = c.createGain(), b = c.createBiquadFilter(); b.type = 'highpass'; b.frequency.value = 260; g.connect(b); b.connect(this.sfx); this.tin = g } return this.tin }

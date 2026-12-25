@@ -49,6 +49,7 @@ export class Household {
     this.mum = new Resident(KIN.mum, 0.25, 1.8, { size: 1.22, pad: 0.09, pace: 1.35, headH: 1.7, hello: 'nod' }); this.dad = new Resident(KIN.dad, 0.33, 1.8, { size: 1.32, pad: 0.085, pace: 1.0, headH: 1.7, hello: 'nod' }); this.nib = new Resident(KIN.nib, 0.17, 0.85, { size: 0.52, pad: 0.06, pace: 1.5, headH: 0.75, hello: 'bounce' })
   }
   get all() { return [this.mum, this.dad, this.nib] }
+  /** and everybody who's in and on their feet, whoever they belong to */ up() { const L = this.L; return [...this.all, L.street?.early, L.guests?.plunk, L.guests?.iris].filter(r => r && !r.away && !r.seated && this.within(r.pos)).map(r => r!.pos) }
   at(n: string, r = 0, u = 0, f = 0) { const T = this.L.town, y = T.yaw(n); return T.at(n).add(V(Math.cos(y) * r + Math.sin(y) * f, u, -Math.sin(y) * r + Math.cos(y) * f)) }
   always(f: (dt: number) => void) { this.each.push(f) }
 

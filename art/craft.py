@@ -188,7 +188,8 @@ def lockdoor(sh, q, w=1.9, h=2.24, name='front6', c=('enam', 'enam', 'enamdk'), 
     # the light in the thickness of it
     u = grow2(O, -.006)[1:]; W.add(G, inward(Soup(_q(np.array([np.column_stack([u[:, 0], np.full(len(u), y), u[:, 1]]) for y in (-.19, -.105)]), close=False), 'glowwarm', glow=1, ink=180, hull=0), O).set(line=0))
     W.lamp(G, (0, -.12, h-.35), 3.0, .30); W.add(G, bevel(box(w+.06, out+.60, .06, 'trimdk'), .02).move(0, -out*.5+.02, -.045), *[box(w-.24, .035, .012, 'seal', hull=0).move(0, -out+.10+i*.09, .012).set(line=0) for i in range(4)])
-    leafs(W, G, w, h, name, c, R, deep, stripe=stripe, lock=lock, **anch); return G
+    zi = h+wide*.52; W.add(G, slab(rwin(-.27, .27, zi-.062, zi+.062, .062, .062, 6), -out-.030, -out+.02, 'trimdk', .012)); W.node(name+'_id', G, front(rwin(-.225, .225, zi-.028, zi+.028, .028, .028, 6), -out-.038, -out-.01, 'glowwarm', glow=1, ink=180, hull=0).set(line=0))
+    leafs(W, G, w, h, name, c, R, deep, stripe=stripe, lock=lock, near=2.0, **anch); return G
 def grow2(O, g): e = np.roll(O, -1, 0)-O; e /= np.maximum(np.linalg.norm(e, axis=1, keepdims=True), 1e-9); n = np.stack([e[:, 1], -e[:, 0]], 1); m = np.roll(n, 1, 0); return O+(n+m)/np.maximum(1+(n*m).sum(1, keepdims=True), .3)*g
 def toward2(q, O, in_):
     """a band round an outline: facing the middle of it, or away, and never backwards"""
@@ -205,7 +206,7 @@ def leafs(W, G, w, h, name, c=('enam', 'enamlt', 'enamdk'), R=.46, y=.10, th=.11
         if port:
             for y0, y1, s in ((a-.05, a+.01, -1), (b-.01, b+.05, 1)): q += [slab(half(hc(port+.075), sx), y0, y1, 'trim', .014), front(half(hc(port), sx), y0+(-.006 if s < 0 else .02), y1+(.006 if s > 0 else -.02), 'glowdoor', glow=1, ink=180, hull=0)]
         W.node(name+n, G, q+(deco(sx, a, b) if deco else []), pivot=(0, (a+b)/2, 0))
-    W.anchor('auto_'+name, G, (0, (a+b)/2, 0), w=w, how=how, **({'lock': 1} if lock else {}), **anch)
+    W.anchor('auto_'+name, G, (0, (a+b)/2, 0), w=w, h=h, how=how, **({'lock': 1} if lock else {}), **anch)
 
 def runlight(sh, q, z, c='glowred', r=.055):
     """port is red and starboard is green, and they've never been switched off, because nobody knows where the switch is"""

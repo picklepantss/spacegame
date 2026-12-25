@@ -32,9 +32,9 @@ export class Doorbell {
   private get L() { return this.S.L } private get g() { return this.S.g } private get T() { return this.L.town } private get K() { return this.L.kin } private get H() { return this.L.home } private get you() { return this.S.you }
   get D() { return this.T.autos.get('front6')! } get f() { return this.T.facing('auto_front6') }
   /** by the bell, and not quite in the way */
-  step() { const y = this.T.yaw('auto_front6'); return this.D.p.clone().addScaledVector(this.f, 1.02).add(V(Math.cos(y) * 0.64, 0, -Math.sin(y) * 0.64)).setY(0.13) }
+  step() { if (this.T.data.anchors.step6) return this.T.at('step6'); const y = this.T.yaw('auto_front6'); return this.D.p.clone().addScaledVector(this.f, 1.02).add(V(Math.cos(y) * 0.64, 0, -Math.sin(y) * 0.64)).setY(0.13) }
   /** where the button is */
-  private button() { const y = this.T.yaw('auto_front6'); return this.D.p.clone().addScaledVector(this.f, 0.32).add(V(Math.cos(y) * 1.02, 1.12, -Math.sin(y) * 1.02)) }
+  private button() { if (this.T.data.anchors.bell6) return this.T.at('bell6'); const y = this.T.yaw('auto_front6'); return this.D.p.clone().addScaledVector(this.f, 0.32).add(V(Math.cos(y) * 1.02, 1.12, -Math.sin(y) * 1.02)) }
   /** can you have a word with them? */ get chatty() { return !!this.who && (this.state === 'open' || this.state === 'holding') && this.D.open > 0.5 }
   /** is the door in between? */ get between() { return this.D.open < 0.5 }
   private near() { return this.H.in && this.D.open > 0.55 && this.you.pos.y < 1 && flat(this.you.pos, this.D.p) < 2.5 }

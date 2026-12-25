@@ -17,6 +17,7 @@ import { comicPages, DEN, POSTERS, thumb, view } from './prints'
 import { Telly } from './telly'
 import { six, un } from './six'
 import { natter } from './overture'
+import { HouseMind } from './ship'
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
 /** shuffle bag: nothing twice until everything once */
@@ -44,14 +45,16 @@ export class Home {
   /** so far to its right, so far up, so far out in front */
   private at(n: string, r = 0, u = 0, f = 0) { const y = this.T.yaw(n); return this.T.at(n).add(V(Math.cos(y) * r + Math.sin(y) * f, u, -Math.sin(y) * r + Math.cos(y) * f)) }
   private bit(n: string) { const o = this.bits.get(n)!.clone(); o.position.set(0, 0, 0); return o }
-  private hang(s: Sheet, n: string, r = 0.01, dim = 0xf4e8d4, bulge = 0, out = 0.004) { const a = this.T.data.anchors[n], m = s.hang(a.w, a.h, r, dim, bulge); m.position.copy(this.at(n, 0, 0, out)); m.rotation.set(0, a.yaw, rad(-(a.tilt ?? 0)), 'YXZ'); this.g.add(m); return m }
+  private hang(s: Sheet, n: string, r = 0.01, dim = 0xf4e8d4, bulge = 0, out = 0.004) { const a = this.T.data.anchors[n], m = s.hang(a.w, a.h, r, dim, bulge); m.position.copy(this.at(n, 0, 0, out)); if (a.both) (m.material as THREE.Material).side = THREE.DoubleSide; m.rotation.set(0, a.yaw, rad(-(a.tilt ?? 0)), 'YXZ'); this.g.add(m); return m }
 
   // ------------------------------------------------------------------ putting it all where it goes
   /** what has to be there before anybody looks */
+  /** and the house itself, if it's the sort that has opinions */ mind: HouseMind | null = null
   async ready() {
     const G = this.G, T = this.T; const [b] = await Promise.all([track(loadGLB('homebits.glb')), fonts()]); this.bits = dress(b, 'world'); const slice = G.bits.get('slice'); if (slice) this.bits.set('slice', slice); this.L.g.add(this.g); /* the stairs, the rail and the den are one piece of set */ { const a = six(-17.75, 0.1, -0.85), b = six(-12.98, 3.3, 0.80); G.open.piece(a.x, a.z, b.x, b.z, a.y, b.y) }
     POSTERS.forEach((f, i) => { const a = T.data.anchors['print' + i], s = new Sheet(i === 0 ? 496 : i === 4 ? 460 : 440, Math.round((i === 0 ? 496 : i === 4 ? 460 : 440) * a.h / a.w), 5); f(s.pen); s.done(); this.night.push(this.hang(s, 'print' + i, 0.006)) }); { const s = new Sheet(592, 432, 5); view(s.pen); s.done(); this.view0 = this.hang(s, 'photo0') } { const s = new Sheet(366, 280, 5); DEN(s.pen); s.done(); this.hang(s, 'densign') } { const s = new Sheet(440, 440, 5); thumb(s.pen); s.done(); this.hang(s, 'photo2') }
     this.hang(this.telly.sheet, 'tv6', 0.27, 0xffffff, 0.05); this.hang(this.bumper.sheet, 'playtv', 0.12, 0xffffff, 0.02); this.hang(this.think, 'think', 0.10, 0xffffff, 0.012); this.bumper.insert(this.D.get('bumper', 0)); this.bumper.draw(); this.telly.update(0.1, true); this.screen()
+    if (T.data.anchors.houseeye) this.mind = new HouseMind(this.L, G, (s, n) => this.hang(s, n, 0.045, 0xffffff))
     this.elbow = new Elbow(T); this.elbow.mum = () => { const m = this.L.cast.mum; return m.what === 'cook' ? m.head() : null }; this.elbow.onSound = (w, p) => { if (G.mode !== 'title' && p.distanceTo(this.P.pos) < 8) w === 'tap' ? G.sound.act('tick', p) : G.sound.act('drip', p) }; this.elbow.stolen = Math.min(6, this.D.times('biscuit'))
     this.norm = new Norm(T.at('under'), T.yaw('under'), this.bit('underarm')); this.g.add(this.norm.g); this.node('duvetin').visible = false; this.cold.s0 = this.node('coldshut').rotation.y; this.cold.r0 = this.node('coldring').rotation.y; this.win = T.paneAt(this.at('homewin', 0, 1.5, 0.2)); T.held.add(this.win); T.setPane(this.win, 0, 0.45)
     this.comic = this.bit('comic'); this.comic.position.copy(this.at('homecush', 0.32, 0.012, -0.55)); this.comic.rotation.y = 0.5; this.g.add(this.comic); this.tin = this.bit('tin'); this.lid = this.bit('tinlid'); this.tin.visible = this.lid.visible = false; this.g.add(this.tin, this.lid); for (const n of ['wardL', 'wardR', 'earL', 'earR']) this.node(n).userData.y0 = this.node(n).rotation.y
@@ -119,6 +122,7 @@ export class Home {
   story() {
     const { G, T, D } = this, { ui, sound: S, rig } = G, P = this.P, { mum, dad, nib } = this.L.cast, up = (n: string, h = 0) => T.at(n).add(V(0, h, 0)), wait = (s: number) => G.wait(s)
     const look = (id: string, p: THREE.Vector3, verb: string, r: number, from: THREE.Vector3, to: THREE.Vector3, lines: string[], o: { fov?: number; wide?: number; fx?: () => void } = {}) => { const next = bag(lines); let n = 0; G.spot({ id, kind: 'look', verb, r, at: () => p, act: async () => { G.face(to); rig.frame(from, to, { fov: o.fov ?? 34, secs: 0.7, wide: o.wide ?? 1.1, sway: 0.1, hide: true }); o.fx?.(); await wait(0.45); await ui.note(n++ ? next() : lines[0]) } }) }
+    this.mind?.story()
     // --- bed
     G.spot({ id: 'homebed', kind: 'use', verb: 'Lie down', r: 1.6, at: () => up('bed', 0.35).lerp(up('bedside', 0.9), 0.55), act: async () => {
       this.lie(); S.act('creak', P.pos); this.bedShot(0.9); await wait(1.5); rig.frame(this.at('bed', 0.0, 0.36, -0.66), this.at('bed', -0.10, 1.65, -0.02), { fov: 62, secs: 1.1, wide: 1.3, sway: 0.5, hide: true }); G.power = 0.16; await wait(0.9); if (D.did('lay down') === 1) await ui.note('Dad stuck those up there when you were three. He\u2019d looked up the real positions. He\u2019d looked them up upside down.')
@@ -237,7 +241,7 @@ export class Home {
     if (this.meal && (this.meal.t -= dt) <= 0) { const m = this.meal; this.meal = null; this.eating = ''; P.drop(); m.done?.() }
     if (this.jelly > 0) { this.jelly -= dt; P.spring = 3.4 * smooth(0, 3, this.jelly); if (!P.grounded && this.fly <= 0) { this.fly = 1; this.hops++; G.sound.boing(p); if (this.hops === 4 && this.in && !this.said.has('hops')) { this.said.add('hops'); this.voice('mum', p.y > 2.6 ? 'NO JELLY UPSTAIRS!' : 'NOT ON THE FURNITURE!') } } if (P.grounded) { if (this.fly > 0) P.a.squash.v -= 3; this.fly = 0 } } else P.spring = 0
     if (P.doze > 0.7 && P.seat?.how === 'lie' && (this.zed -= dt) < 0) { this.zed = 1.5; const h = P.a.bonePos('head'); h.y += 0.24; G.fx.snore(h, clamp(h.distanceTo(G.rig.cam.position) * 0.011, 0.05, 0.27)) }
-    this.fashion(); this.view0.rotation.z = damp(this.view0.rotation.z, this.crooked, 9, dt); if (d > 22) return
+    this.mind?.update(dt); this.fashion(); this.view0.rotation.z = damp(this.view0.rotation.z, this.crooked, 9, dt); if (d > 22) return
     const inside = this.in, low = p.y < 2.4, room = this.room(); this.slow -= dt
     // downstairs
     const tv = T.at('tv6'), nearTv = Math.abs(p.y - 0.18) < 2 && d < 16; if (this.telly.update(dt, nearTv) && inside && low) this.ears = 0.6; void tv

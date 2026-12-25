@@ -4,11 +4,11 @@ import { U } from '../render/shared'
 import { Space, SPACE } from '../world/space'
 import { Block } from '../world/block'
 import { Lane, Town } from '../world/town'
-import { maps } from '../world/drawn'
+import { DRAWINGS, maps, type Drawing } from '../world/drawn'
 import { setLook } from '../render/look'
 const q = new URLSearchParams(location.search), v = (k: string, d: string) => new THREE.Vector3(...((q.get(k) ?? d).split(',').map(Number) as [number, number, number]))
 THREE.ColorManagement.enabled = false; const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.outputColorSpace = THREE.LinearSRGBColorSpace; r.setSize(innerWidth, innerHeight); document.body.style.margin = '0'; document.body.append(r.domElement); r.setClearColor(SPACE)
-const scene = new THREE.Scene(), id = q.get('d') ?? 'town', town = await (id === 'town' || id === 'roomy' ? new Lane().load(id, ...maps(id)) : id === 'meridian' ? new Block().load(id) : new Town().load(id)), space = await new Space().load(); scene.add(town.g, space.g); space.quiet(!!town.data.quiet); U.uTime.value = Number(q.get('t') ?? 12)
+const scene = new THREE.Scene(), id = q.get('d') ?? 'town', town = await (DRAWINGS.includes(id as Drawing) ? new Lane().load(id, ...maps(id as Drawing)) : id === 'meridian' ? new Block().load(id) : new Town().load(id)), space = await new Space().load(); scene.add(town.g, space.g); space.quiet(!!town.data.quiet); U.uTime.value = Number(q.get('t') ?? 12)
 const fov = Number(q.get('fov') ?? 45), cam = new THREE.PerspectiveCamera(fov, innerWidth / innerHeight, 0.1, 2500); cam.position.copy(v('eye', '0.6,1.62,4.3')); cam.lookAt(v('at', '0.6,1.80,-5'))
 U.uInk.value.z = (2 * Math.tan(THREE.MathUtils.degToRad(fov / 2))) / 1080; U.uRes.value.set(innerWidth, innerHeight); const flat = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); flat.needsUpdate = true; U.uShadow.value = flat; U.uShadowOn.value = 0
 if (q.has('look')) await setLook(q.get('look')!, town.air)

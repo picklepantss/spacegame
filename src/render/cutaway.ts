@@ -17,6 +17,8 @@ export function cuttable<T extends THREE.ShaderMaterial>(m: T, line = true): T {
   for (const k of NEEDS) m.uniforms[k] = U[k]; if (!m.transparent) soft.add(m); m.fragmentShader = wired(m.fragmentShader, line, soft.has(m)); return enrol(m)
 }
 function enrol<T extends THREE.Material>(m: T): T { if (cutting) { m.defines = { ...m.defines, CUT: 1 }; m.alphaToCoverage = soft.has(m) } all.add(m); m.addEventListener('dispose', () => all.delete(m)); return m }
+/** a version of something that can already be cut, with a change to it: it still has to be told */
+export function recut(was: THREE.ShaderMaterial, m: THREE.ShaderMaterial) { if (soft.has(was)) soft.add(m); return enrol(m) }
 /** the same for something printed and stuck to a wall */
 export function cuttablePrint<T extends THREE.Material>(m: T): T { m.onBeforeCompile = sh => { for (const k of NEEDS) sh.uniforms[k] = U[k]; sh.fragmentShader = wired(sh.fragmentShader, false, false) }; return enrol(m) }
 /** but not this. It may hang from the ceiling, but it's one of the cast */
@@ -73,15 +75,15 @@ export class Cutaway {
   }
   private holds(r: Room, p: THREE.Vector3) { if (p.y < r.y0 || p.y > r.y1) return -1; let d = 1e9; for (const s of r.sides) d = Math.min(d, s.o - s.n.x * p.x - s.n.z * p.z); return d }
   private room(p: THREE.Vector3, was: Room | null = null) { let b: Room | null = null, w = 0; for (const r of this.rooms) { const d = this.holds(r, p) + (r === was ? 0.25 : 0); if (d > w && this.holds(r, p) > 0) { w = d; b = r } } return b }
-  /** him: where he's standing. eye: where the camera is. way: how clear it is between two places */
-  update(dt: number, him: THREE.Vector3, eye: THREE.Vector3, want: boolean, way: Way) {
+  /** him: where he's standing. eye: where the camera is. way: how clear it is between two places. walls: may they go? If not it's only the furniture that gets out of the way */
+  update(dt: number, him: THREE.Vector3, eye: THREE.Vector3, want: boolean, way: Way, walls = true) {
     for (const c of this.cuts) c.on = false
     if (this.side) { const s = this.side, r = this.room(s.in); setCut(true); this.on = true; this.off = 0; this.at = null; this.floor = this.col.floor(s.in, 0.3); /* the washing's out of the way as well */ if (r) { const b = r.box, n = s.n, g = 5; this.box = [b[0] + Math.min(0, n.x * g), b[1] + Math.min(0, n.z * g), b[2] + Math.max(0, n.x * g), b[3] + Math.max(0, n.z * g)] } this.outs = []; const c = this.put(s.n, s.d, 'side'); this.fade(dt); c.d = s.d; return }
     /* on the stairs, he belongs to whichever floor his knees are on */ const y = him.y + (this.at && this.at.y0 > him.y ? 0.86 : 0.72), mine = this.room(V(him.x, y, him.z), this.at), its = this.room(V(eye.x, y, eye.z)); this.at = mine
     this.on = this.rooms.length > 0 && (!!mine || (this.on && !!its)); this.off = this.on ? 0 : this.off + dt; if (this.on) setCut(true); else if (this.off > 1.5) setCut(false)
     const under = this.col.floor(V(him.x, him.y + 0.1, him.z), 0.3), here = mine ?? its; this.floor = this.off > 0.5 ? under : damp(this.floor, under, 12, dt); if (here) this.box = here.box; if (!this.on || !want) for (const o of this.outs) o.on = false
     if (this.on && want) {
-      const look = (this.T -= dt) < 0; if (look) { this.T = 0.07; this.look(him, eye, way); if (mine?.sides.some(s => s.deep > 0.2 && s.n.x * eye.x + s.n.z * eye.z > s.s - s.deep)) this.need = 1 } const v = Math.hypot(him.x - this.was.x, him.z - this.was.z) / Math.max(dt, 1e-3); this.was.copy(him); /* don't go putting walls back while everybody's standing still */ this.clear = this.need ? 0 : this.clear + (v > 0.4 || this.clear < 0.1 ? dt : 0)
+      const look = (this.T -= dt) < 0; if (look) { this.T = 0.07; this.look(him, eye, way); if (mine?.sides.some(s => s.deep > 0.2 && s.n.x * eye.x + s.n.z * eye.z > s.s - s.deep)) this.need = 1 } const v = Math.hypot(him.x - this.was.x, him.z - this.was.z) / Math.max(dt, 1e-3); this.was.copy(him); /* don't go putting walls back while everybody's standing still */ if (!walls) { this.need = 0; this.clear = 9 } this.clear = this.need ? 0 : this.clear + (v > 0.4 || this.clear < 0.1 ? dt : 0)
       if (this.clear < 1.4) {
         const dir = V(eye.x - him.x, 0, eye.z - him.z).normalize(), L: Cut[] = []
         if (mine) for (const s of mine.sides) { const e = s.n.x * eye.x + s.n.z * eye.z, d = s.s - s.deep; if (e > d + 0.04) L.push(this.put(s.n, d, undefined, s.deep - 0.13)) }
@@ -90,7 +92,7 @@ export class Cutaway {
         // and whatever's standing against that wall, on this side of it
         if (this.hit) { let b: Cut | null = null, w = 0.55; for (const c of L) { const k = c.n.dot(dir); if (k > w) { w = k; b = c } } const n = b ? b.n : dir, d = n.x * this.hit.x + n.z * this.hit.z - 0.03; /* well clear of it: steps have a rail, and a rail cut down the middle is two black balls and a stick */ if (b) b.to = Math.min(b.to, Math.min(d, Math.max(d - 0.18, n.x * him.x + n.z * him.z + 0.45))); else this.put(n.clone(), d, 'near') }
       }
-      const r = mine ?? its; if (r && eye.y > r.lid - 0.1) this.put(V(0, 1, 0), r.lid, 'top'); if (look) this.furniture(him, eye)
+      const r = mine ?? its; if (walls && r && eye.y > r.lid - 0.1) this.put(V(0, 1, 0), r.lid, 'top'); if (look) this.furniture(him, eye, walls)
     }
     this.fade(dt)
   }
@@ -127,10 +129,10 @@ export class Cutaway {
   /** head, both ends of it, and chest */
   private from(him: THREE.Vector3, eye: THREE.Vector3) { const r = V(eye.z - him.z, 0, him.x - eye.x).normalize(); return [[0, 1.16, 2], [-0.36, 1.14, 1], [0.36, 1.14, 1], [0, 0.78, 1]].map(([x, y, w]) => ({ a: V(him.x + r.x * x, him.y + y, him.z + r.z * x), w })) }
   /** tall things: right in front of him, or about to be left standing there in half. (Not the fridge, unless it fills the picture. It's got an inside, and that's worth seeing) */
-  private furniture(him: THREE.Vector3, eye: THREE.Vector3) {
+  private furniture(him: THREE.Vector3, eye: THREE.Vector3, sets: boolean) {
     const from = this.from(him, eye); for (const o of this.outs) o.on = false
     for (const s of this.tall) {
-      const set = s.t === 'set'; if (set && Math.abs(him.x - s.x) < this.reach(s, V(1))[1] - s.x + 0.05 && Math.abs(him.z - s.z) < this.reach(s, V(0, 0, 1))[1] - s.z + 0.05) continue
+      const set = s.t === 'set'; if (set && !sets) continue; if (set && Math.abs(him.x - s.x) < this.reach(s, V(1))[1] - s.x + 0.05 && Math.abs(him.z - s.z) < this.reach(s, V(0, 0, 1))[1] - s.z + 0.05) continue
       if (s.off || s.y1 < him.y + 0.9 || s.y0 > him.y + 1.4 || Math.hypot(s.x - him.x, s.z - him.z) > 6) continue
       const half = !set && (s.p || Math.hypot(s.x - eye.x, s.z - eye.z) < s.r + (this.outs.some(o => o.s === s) ? 1.1 : 0.9)) && this.cuts.some(c => { if (!c.on || c.n.y) return false; const [lo, hi] = this.reach(s, c.n); return lo < c.to - 0.06 && hi > c.to + 0.02 }); const inWay = from.reduce((k, f) => k + (this.through(s, f.a, eye) ? f.w : 0), 0); if (half || inWay > (set ? 0 : 1)) this.wheel(s, (set ? 60 : inWay > 1 ? 10 : 0) - Math.hypot(s.x - eye.x, s.z - eye.z))
     }

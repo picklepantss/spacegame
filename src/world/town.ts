@@ -10,6 +10,7 @@ import { Collide } from './collide'
 import { Plants } from './plants'
 import { SHADOWS } from './shadows'
 import { pools, spill } from './spill'
+import { Door, Lamp, type How, type Noise } from './doors'
 
 export interface Anchor { p: number[]; yaw: number; w?: number; d?: number }
 /** The scenery of one district: baked geometry, windows, glass, halos, and where everything is. */
@@ -24,7 +25,8 @@ export class Town {
   protected soft = 0
   protected irises = [0.42, 0.42, 1, 0, 0.7]
   /** doors that open for you; a locked one waits to be asked */
-  autos = new Map<string, { p: THREE.Vector3; w: number; open: number; want: number; locked: boolean; hold: number; leaves: [THREE.Object3D, THREE.Vector3, number][] }>(); onDoor: (p: THREE.Vector3) => void = () => {}
+  /** gaps that work like a doorway, only there's no door: the top of the stairs, and the bottom */ ways: { p: THREE.Vector3; yaw: number; w: number; how: 'way'; locked: false }[] = []
+  autos = new Map<string, Door>(); /** n: only the ones with some weight to them say what they're doing */ onDoor: (p: THREE.Vector3, d?: Door, n?: Noise) => void = () => {}
   private rooms: { p: THREE.Vector3; o: THREE.Object3D[]; ink: THREE.Object3D[] }[] = []
   at(n: string): THREE.Vector3 { const a = this.data.anchors[n]; if (!a) throw new Error('no anchor ' + n); return new THREE.Vector3(...(a.p as [number, number, number])) }
   yaw(n: string): number { return this.data.anchors[n].yaw }
@@ -44,7 +46,7 @@ export class Town {
   activate() { this.air?.use(); setLook(look.id, this.air); U.uGround.value = this.light; U.uGroundRect.value.fromArray(this.data.rect); U.uSoft.value = this.soft }
   /** give the graphics card all of it back. It can't be shown again */
   /** glass and light, which come with their own ways of being drawn */ private sheer = new Set<THREE.ShaderMaterial>()
-  free() { this.g.removeFromParent(); this.g.traverse(o => (o as THREE.Mesh).geometry?.dispose()); this.light.dispose(); this.state.dispose(); this.air?.free(); for (const m of this.sheer) m.dispose() }
+  free() { this.g.removeFromParent(); this.g.traverse(o => (o as THREE.Mesh).geometry?.dispose()); this.light.dispose(); this.state.dispose(); this.air?.free(); for (const m of [...this.sheer, ...this.pockets]) m.dispose() }
   /** hang whatever moves */
   protected fit() {}
   private windows() {
@@ -139,24 +141,36 @@ export class Town {
     const R = this.sight, q = new THREE.Vector3(), l = eye.distanceTo(p); if (l < 0.5) return true; R.origin.copy(eye); R.direction.subVectors(p, eye).divideScalar(l); for (const o of this.outlooks) { if (o.b.distanceToPoint(p) > near || !R.intersectBox(o.b, q) || q.distanceTo(eye) > l) continue; const s = this.pane[o.i]; if (s.x < 0.5 && s.y > 0.4) return true } return false
   }
   private doors() {
+    for (const k of Object.keys(this.data.anchors)) if (k.startsWith('way_')) this.ways.push({ p: this.at(k), yaw: this.yaw(k), w: (this.data.anchors[k] as { w?: number }).w ?? 1.3, how: 'way', locked: false })
     for (const k of Object.keys(this.data.anchors)) if (k.startsWith('auto_')) {
-      const n = k.slice(5), y = this.yaw(k), w = this.data.anchors[k].w as number, leaves: [THREE.Object3D, THREE.Vector3, number][] = []
-      for (const [s, d] of [['L', -1], ['R', 1]] as const) { const o = this.nodes.get(n + s); if (!o) continue; const gl = this.nodes.get(n + s + '_glass'); if (gl) { gl.position.set(0, 0, 0); gl.rotation.set(0, 0, 0); o.add(gl) } leaves.push([o, o.position.clone(), d]) }
-      this.autos.set(n, { p: this.at(k), w, open: 0, want: 0, locked: !!this.data.anchors[k].lock, hold: 0, leaves }); void y
+      const n = k.slice(5), a = this.data.anchors[k], how = (a.how as How | undefined) ?? null, d = new Door(n, this.at(k), this.yaw(k), a.w, !!a.lock, how, a.h, how ? a.near ?? 2 : 2, !!a.sticks), leaf = (id: string, dir: number, i = 0) => { const o = this.nodes.get(n + id); if (!o) return; const gl = this.nodes.get(n + id + '_glass'); if (gl) { gl.position.set(0, 0, 0); gl.rotation.set(0, 0, 0); o.add(gl) } d.leaves.push({ o, h: o.position.clone(), d: dir, i }) }
+      leaf('L', -1); leaf('R', 1); for (let i = 0; i < 6; i++) leaf('U' + i, 0, i); if (how) { d.onNoise = (q, w) => this.onDoor(q.p, q, w); for (const id of ['_id', '_idb']) { const o = this.nodes.get(n + id) as THREE.Mesh | undefined; if (o) { d.lamp ??= new Lamp(a.who ?? 'rest'); o.material = d.lamp.mat; for (const h of o.children) if (h.name === 'hull') h.visible = false } } if (d.lamp) this.sheer.add(d.lamp.mat); for (const m of d.pocket()) this.pockets.add(m) } this.autos.set(n, d)
     }
     for (const [k, o] of this.nodes) if (/^room_\d+$/.test(k)) { const a = this.data.anchors['room' + k.slice(5)]; if (a) this.rooms.push({ p: new THREE.Vector3(...(a.p as [number, number, number])), o: [o], ink: o.children.filter(c => c.name === 'hull') }) }
   }
+  /** somebody at p, going that way at that speed: the door he'll be through in a moment, if he keeps on. Also for a step or so after */
+  doorway(p: THREE.Vector3, heading: number, speed: number) {
+    const hx = Math.sin(heading), hz = Math.cos(heading); let best = 0.95 + speed * 0.55, to: { p: THREE.Vector3; yaw: number } | null = null
+    for (const q of [...this.autos.values(), ...this.ways]) {
+      if (!q.how || q.locked || Math.abs(p.y - 1.3 - q.p.y) > 0.9) continue; let nx = Math.sin(q.yaw), nz = Math.cos(q.yaw), k = hx * nx + hz * nz; if (k < 0) { nx = -nx; nz = -nz; k = -k } if (k < 0.26) continue
+      const d = (q.p.x - p.x) * nx + (q.p.z - p.z) * nz, t = d / k, u = (p.x + hx * t - q.p.x) * nz - (p.z + hz * t - q.p.z) * nx, off = (p.x - q.p.x) * nz - (p.z - q.p.z) * nx; if (d < -0.75 || t > best || Math.abs(d > 0 ? u : off) > q.w * 0.5 - 0.06) continue
+      best = t; to = { p: new THREE.Vector3(q.p.x + nx * 0.45, 0, q.p.z + nz * 0.45), yaw: Math.atan2(nx, nz) }
+    } return to
+  }
   /** how far from a to b before the nose meets a closed door */
   shut(a: THREE.Vector3, b: THREE.Vector3) {
-    let k = 1; for (const [n, q] of this.autos) { if (q.open > 0.45 || Math.abs(q.p.x - a.x) + Math.abs(q.p.z - a.z) > 9 || a.y < q.p.y - 0.5 || a.y > q.p.y + 3) continue; const y = this.yaw('auto_' + n), sx = Math.sin(y), cz = Math.cos(y), da = (a.x - q.p.x) * sx + (a.z - q.p.z) * cz, db = (b.x - q.p.x) * sx + (b.z - q.p.z) * cz; if (da * db > 0 && Math.abs(db) > 0.25) continue; const l = Math.abs(da) + (da * db > 0 ? -Math.abs(db) : Math.abs(db)); if (l < 1e-3) continue; const t = Math.max(0, (Math.abs(da) - 0.3) / l), x = a.x + (b.x - a.x) * t - q.p.x, z = a.z + (b.z - a.z) * t - q.p.z; if (Math.abs(x * cz - z * sx) < q.w * 0.62) k = Math.min(k, t) } return k
+    let k = 1; for (const q of this.autos.values()) { if (q.open > 0.45 || Math.abs(q.p.x - a.x) + Math.abs(q.p.z - a.z) > 9 || a.y < q.p.y - 0.5 || a.y > q.p.y + 3) continue; const y = q.yaw, sx = Math.sin(y), cz = Math.cos(y), da = (a.x - q.p.x) * sx + (a.z - q.p.z) * cz, db = (b.x - q.p.x) * sx + (b.z - q.p.z) * cz; if (da * db > 0 && Math.abs(db) > 0.25) continue; const l = Math.abs(da) + (da * db > 0 ? -Math.abs(db) : Math.abs(db)); if (l < 1e-3) continue; const t = Math.max(0, (Math.abs(da) - 0.3) / l), x = a.x + (b.x - a.x) * t - q.p.x, z = a.z + (b.z - a.z) * t - q.p.z; if (Math.abs(x * cz - z * sx) < q.w * 0.62) k = Math.min(k, t) } return k
   }
   /** never shut a door between somebody and whoever is watching them */
   private between(d: THREE.Vector3, p: THREE.Vector3, e: THREE.Vector3) { const x = e.x - p.x, z = e.z - p.z, l = x * x + z * z, t = l > 1e-4 ? Math.min(1, Math.max(0, ((d.x - p.x) * x + (d.z - p.z) * z) / l)) : 0; return Math.hypot(p.x + x * t - d.x, p.z + z * t - d.z) < 1.3 && Math.abs(e.y - d.y - 1.4) < 2 }
   setWindow(i: number, on: boolean) { this.winGoal[i] = on ? 1 : 0 }
-  update(dt: number, near: THREE.Vector3[] = [], eye?: THREE.Vector3) {
+  private pockets = new Set<THREE.Material>(); private went: THREE.Vector3[] = []; private speed: THREE.Vector3[] = []
+  /** near: whoever's out and about, starting with you. inn: and anybody at home, who only opens what's indoors */
+  update(dt: number, near: THREE.Vector3[] = [], eye?: THREE.Vector3, inn: THREE.Vector3[] = []) {
+    const all = [...near, ...inn]; { const same = this.went.length === all.length; all.forEach((p, i) => { const w = (this.went[i] ??= p.clone()), v = (this.speed[i] ??= new THREE.Vector3()); if (same && dt > 0 && w.distanceTo(p) < 0.5) v.lerp(w.subVectors(p, w).divideScalar(dt), 0.4); else v.set(0, 0, 0); w.copy(p) }); this.went.length = this.speed.length = all.length }
     for (const [n, a] of this.autos) { const lift = n.startsWith('lift') // which has its own ideas
-      a.hold = Math.max(0, a.hold - dt); const want = a.hold > 0 || (!lift && (near.some(p => Math.hypot(p.x - a.p.x, p.z - a.p.z) < (a.locked ? (a.open > 0.3 ? 0.8 : 0) : 2.0) && Math.abs(p.y - a.p.y) < 1.4) || (a.open > 0.2 && eye && near[0] && this.between(a.p, near[0], eye)))) ? 1 : 0; if (want !== a.want) { a.want = want; this.onDoor(a.p) }
-      a.open = damp(a.open, a.want, 7, dt); for (const [o, h, s] of a.leaves) o.position.set(h.x + Math.cos(o.rotation.y) * s * a.open * a.w * 0.44, h.y, h.z - Math.sin(o.rotation.y) * s * a.open * a.w * 0.44)
+      a.hold = Math.max(0, a.hold - dt); const seen = a.how ? all.some((p, i) => (i < near.length || !n.startsWith('front')) && (a.locked ? a.open > 0.3 && Math.hypot(p.x - a.p.x, p.z - a.p.z) < 0.8 : a.sees(p, this.speed[i].x, this.speed[i].z))) : near.some(p => Math.hypot(p.x - a.p.x, p.z - a.p.z) < (a.locked ? (a.open > 0.3 ? 0.8 : 0) : 2.0) && Math.abs(p.y - a.p.y) < 1.4)
+      const was = a.want; a.ask(a.hold > 0 || (!lift && (seen || (a.open > 0.2 && !!eye && !!near[0] && this.between(a.p, near[0], eye)))), dt); if (!a.how && was !== a.want) this.onDoor(a.p); a.update(dt); a.lamp?.update(dt)
     }
     if (eye) for (const r of this.rooms) { const d = r.p.distanceTo(eye); for (const o of r.o) { o.visible = d < this.reach.value + 5; for (const h of r.ink) h.visible = d < 17 } }
     this.paneT -= dt; if (this.paneT < 0 && this.kinds.length) { this.paneT = rnd(2.5, 6); const i = Math.floor(rnd(this.kinds.length)), g = this.paneGoal[i], k = this.held.has(i) ? -1 : this.kinds[i]; if (k === 0) g.x = g.x > 0.5 ? 0 : rnd(1) < 0.12 ? 1 : 0; if (k === 1) g.y = choose(this.irises); if (k === 2) g.y = choose([1, 0.75, 0.55, 0.1]) }
@@ -182,8 +196,8 @@ export class Lane extends Town {
     b.computeBoundingSphere(); this.g.add(b)
   }
   private chase(dt: number) { const t = U.uTime.value, c = new THREE.Color(), b = this.bulbs; for (let k = 0; k < 2; k++) { this.vendT[k] = Math.max(0, this.vendT[k] - dt); for (let i = 0; i < 9; i++) { const on = this.vendT[k] > 0 ? Math.sin(t * 26 + i * Math.PI) > 0 : (i - Math.floor(t * 4.5) * (k ? -1 : 1) + 9000) % 3 === 0; on ? c.setRGB(1, k ? 0.62 : 0.93, k ? 0.82 : 0.55) : c.setRGB(0.36, 0.26, 0.40); b.setColorAt(k * 9 + i, c) } } b.instanceColor!.needsUpdate = true }
-  update(dt: number, near: THREE.Vector3[], eye?: THREE.Vector3) {
-    super.update(dt, near, eye); this.chase(dt)
+  update(dt: number, near: THREE.Vector3[], eye?: THREE.Vector3, inn: THREE.Vector3[] = []) {
+    super.update(dt, near, eye, inn); this.chase(dt)
     const t = U.uTime.value; const tilt = this.sign.children[0]; tilt.children[0].rotation.y = t * 0.45; tilt.children[1].rotation.z = Math.sin(t * 0.3) * 0.02; this.sign.position.y = this.at('sign').y + Math.sin(t * 0.8) * 0.03
     const dp = this.at('shopdoor'); this.door.want = near.some(p => Math.hypot(p.x - dp.x, p.z - dp.z) < 2.3 && p.y < 2) ? 1 : 0; this.door.open = damp(this.door.open, this.door.want, 6, dt); this.gate.open = damp(this.gate.open, this.gate.want, 1.6, dt)
     for (const [s, k] of [['L', -1], ['R', 1]] as const) { const d = this.nodes.get('shopdoor' + s)!; d.position.copy(d.userData.home).add(new THREE.Vector3(k * this.door.open * 0.93, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), d.rotation.y)); const g = this.nodes.get('gate' + s)!; g.position.copy(g.userData.home).add(new THREE.Vector3(k * this.gate.open * 2.9, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), g.rotation.y)) }

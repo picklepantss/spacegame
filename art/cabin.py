@@ -47,9 +47,10 @@ class Pass(Way):
 def face_(q, sg):
     """turn it to face -y (sg 1) or +y (sg -1), as seen by somebody in the room"""
     n = q.fn(); d = -n[:, 1]*sg+.02*np.sign(-n[:, 1]*sg+1e-9); q.P[d < 0] = q.P[d < 0][:, ::-1]; return q
-def slider(W, F, p, name, c=('enam', 'enamlt'), how='split', port=.0, pz=1.42, deco=None, near=1.35, th=.075, stripe=None, **k):
+def slider(W, F, p, name, c=('enam', 'enamlt'), how='split', port=.0, pz=1.42, deco=None, near=1.35, th=.075, stripe=None, star=False, **k):
     """a door that lives in the thickness of a bulkhead. how: split, single (all one way), lift (straight up), so that whoever is on the other side, however they're made, can get through one of them"""
-    G = F.sub(p.x, p.y, p.yaw, p.z)
+    G = F.sub(p.x, p.y, p.yaw, p.z); lens(W, G, name, p.h+.062, .147, star)
+    if how == 'lift': return telescope(W, G, p, name, c, th, near, **k)
     if how == 'split': leafs(W, G, p.w, p.h, name, (c[0], c[1], c[0]), p.r, -th/2, th, stripe, port, pz, deco=deco, how=how, near=near, **k); return G
     O = grow2(p.out(), -.012); I_ = grow2(O, -.13); q = [slab(O, -th/2, th/2, c[0], .018)]
     for y0, y1, s in ((-th/2-.018, 0, -1), (0, th/2+.018, 1)):
@@ -58,7 +59,18 @@ def slider(W, F, p, name, c=('enam', 'enamlt'), how='split', port=.0, pz=1.42, d
         else: q.append(slab(o, y0, y1, c[1], .014))
         if port: q += [frame2(circ(port+.075, 28)+V(0, pz), circ(port, 28)+V(0, pz), y0-.018, y1+.018, 'trim', back=True, smooth=40, ink=180), front(circ(port+.01, 28)+V(0, pz), y0-.004 if s < 0 else .01, y1+.004 if s > 0 else -.01, 'glowdoor', glow=1, ink=180, hull=0)]
     if stripe: q += [box(p.w-.10, .010, stripe[1], stripe[2] if len(stripe) > 2 else 'enamc', hull=0).move(0, y, stripe[0]).set(line=0) for y in (-th/2-.022, th/2+.022)]
-    W.node(name+('U' if how == 'lift' else 'L'), G, q+(deco(0, -th/2-.018, th/2+.018) if deco else []), pivot=(0, 0, 0)); W.anchor('auto_'+name, G, (0, 0, 0), w=p.w, h=p.h, how=how, near=near, **k); return G
+    W.node(name+'L', G, q+(deco(0, -th/2-.018, th/2+.018) if deco else []), pivot=(0, 0, 0)); W.anchor('auto_'+name, G, (0, 0, 0), w=p.w, h=p.h, how=how, near=near, **k); return G
+def lens(W, G, name, z, y, star=False, sides=(1, -1), w=.17, h=.036):
+    """it lights up when the door's thinking about you"""
+    o = star2p(.062) if star else rr(w, h, h/2, 0, 0, 6); W.add(G, *[slab(rr(w+.05, h+.044, h/2+.02, 0, z), *sorted((s*-(y+.004), s*-(y-.03))), 'trimdk', .007) for s in sides if not star])
+    W.node(name+'_id', G, *[front(np.asarray(o)*V(s, 1)+V(0, z), *sorted((s*-(y+.010), s*-(y-.02))), 'glowwarm', glow=1, ink=180, hull=0).set(line=0) for s in sides])
+def telescope(W, G, p, name, c, th, near, n=4, **k):
+    """straight up, in slices, each picking up the next. It's for people with no particular width"""
+    O = Polygon(grow2(p.out(), -.012)); hs = p.h/n
+    for i in range(n):
+        g = polys(O.intersection(sbox(-p.w, max(.02, i*hs+.004), p.w, (i+1)*hs-.004)))[0]; I_ = polys(g.buffer(-.065, join_style='round', quad_segs=4))[0]; f = lambda g_: (lambda o: o if g_.exterior.is_ccw else o[::-1])(np.array(g_.simplify(.003).exterior.coords)[:-1])
+        W.node(f'{name}U{i}', G, slab(f(g), -th/2, th/2, c[0], .014), *[slab(f(I_), y0, y1, c[1], .012) for y0, y1 in ((-th/2-.018, 0), (0, th/2+.018))], *[slab(rr(.30, .030, .014, 0, i*hs+hs*.5), y0, y1, 'trim', .006) for y0, y1 in ((-th/2-.030, 0), (0, th/2+.030)) if i == 1], pivot=(0, 0, 0))
+    W.anchor('auto_'+name, G, (0, 0, 0), w=p.w, h=p.h, how='lift', near=near, **k); return G
 def plate_y(g, y0, y1, c):
     """a flat shape standing up, thick from y0 to y1"""
     q = plate(g, 0, y1-y0, c, bottom=True, smooth=40, ink=180, tol=.002); return q.map(lambda P: np.column_stack([P[:, 0], y1-P[:, 2], P[:, 1]]))
@@ -80,7 +92,8 @@ def snap(W, F, w=.34, h=.30, who=(('skin', 0, 1.),), back='cabinll', fr='trim', 
     G = F.sub(0, 0, 0, 0); W.add(G, *[x.rot('y', a) for x in (slab(rr(w+.07, h+.07, .05), -.035, .0, fr, .010), front(rr(w, h, .03), -.040, -.034, back, ink=180, hull=0), *[front(headshape(.46*w*s)+V(x*w, .02*h), -.045-.002*i, -.041, k, ink=180, hull=0, smooth=40) for i, (k, x, s) in enumerate(who)], *[cyl(.018*s, .004, 'white', 9, hull=0).rot('x', 90).move(x*w+sx*.19*w*s, -.046-.002*i, -.02*h) for i, (k, x, s) in enumerate(who) for sx in (-1, 1)])])
 def terminal(W, F, w=.62, h=.86):
     """the house, if you want to talk to it. It mostly does the shopping. F on the wall, at the height of its middle"""
-    W.add(F, slab(rr(w, h, .15, 0, 0, 7), -.10, .03, 'enamc', .03), slab(rr(w-.12, .40, .10, 0, .15, 6), -.120, -.08, 'seal', .012), front(rr(w-.19, .33, .07, 0, .15, 6), -.127, -.11, 'cabinn', ink=180, hull=0), lathe([(.095, 0), (.095, .02), (.082, .028)], 'trim', 28, caps=(False, False), smooth=40, ink=180).rot('x', 90).move(0, -.108, .15), *[front(rr(.012, zz, .005, x, .15, 2), -.131, -.128, 'glowteal', glow=1, ink=180, hull=0).set(line=0) for x, zz in zip(np.linspace(-.17, .17, 12), (.03, .06, .10, .05, .13, .16, .09, .14, .06, .11, .05, .03))])
+    W.add(F, slab(rr(w, h, .15, 0, 0, 7), -.10, .03, 'enamc', .03), slab(rr(w-.12, .40, .10, 0, .15, 6), -.120, -.08, 'seal', .012), front(rr(w-.19, .33, .07, 0, .15, 6), -.127, -.11, 'cabinn', ink=180, hull=0), lathe([(.095, 0), (.095, .02), (.082, .028)], 'trim', 28, caps=(False, False), smooth=40, ink=180).rot('x', 90).move(0, -.108, .15))
+    W.anchor('houseface', F, (0, -.131, .15), w=w-.20, h=.32)
     W.add(F, *[lathe([(.030, 0), (.030, .018), (.020, .03), (0, .032)], k, 14, smooth=60, ink=180).rot('x', 90).move(x, -.10, -.14) for x, k in ((-.17, 'enam'), (-.08, 'enamy'), (.01, 'enamt'))], *[box(.15, .010, .010, 'enamcdk', hull=0).move(.16, -.104, -.155+i*.026).set(line=0) for i in range(3)])
     W.add(F, slab(rr(.30, .085, .042, -.08, -.29, 6), -.155, -.105, 'seal', .02), *[gball(1, 'seal', 12, 9, sq=(.055, .045, .055)).move(-.08+x, -.135, -.29).set(line=0) for x in (-.115, .115)], tube(bez([(.08, -.12, -.30), (.18, -.14, -.40), (.21, -.12, -.30), (.17, -.10, -.22)], 10), .011, 'enam', 6, smooth=80, ink=180), gball(.020, 'glowteal', 9, 7, glow=1).move(w/2-.08, -.104, .385).set(line=0)); W.lamp(F, (0, -.45, .1), 1.6, .26); W.anchor('terminal', F, (0, -.13, .15))
 def coat(c, k=1., long=1., y=0.):
@@ -102,7 +115,7 @@ def satchel(): return [pillow(.34, .16, .26, 'enamt', .05), slab(rr(.30, .15, .0
 def stair(W, F, n=12, rise=.265, run=.33, w=1.26, c='enamc'):
     """treads out of the wall, each with a light under its nose. F at the foot, going up towards +y"""
     for i in range(n):
-        z = (i+1)*rise; W.add(F, puck(rr(w, run+.11, .10, 0, run*(i+.5)), z-.115, z, c, .035), plate(Polygon(rr(w-.18, run-.05, .06, 0, run*(i+.5)+.01)), z, z+.008, 'plusht', ink=180, hull=0, line=0)); glowbar(W, F, (-w/2+.16, run*i-.015, z-.105), (w/2-.16, run*i-.015, z-.105), .022); W.cbox(F, 0, run*(i+.5), w, run+.02, max(0, z-.40), z, 'low')
+        z = (i+1)*rise; W.add(F, puck(rr(w, run+.11, .10, 0, run*(i+.5)), z-.115, z, c, .035), plate(Polygon(rr(w-.18, run-.05, .06, 0, run*(i+.5)+.01)), z, z+.008, 'plusht', ink=180, hull=0, line=0)); glowbar(W, F, (-w/2+.16, run*i-.015, z-.105), (w/2-.16, run*i-.015, z-.105), .022); W.cbox(F, 0, run*(i+.5), w, run+.02, max(0, z-.40), z, 'rail')
         if i % 3 == 1: W.lamp(F, (0, run*i-.10, z-.22), 1.5, .24)
         if i: W.pool(F, [[(q, run*(i-1)+y, z-rise+.012) for q in np.linspace(-w/2+.10, w/2-.10, 4)] for y in (.02, .14, .26, .36)], [.05, .16, .34, .42], 'plusht')
     P = crom([(-w/2+.05, -.16, .86), (-w/2+.05, run*.3, rise+.88), (-w/2+.05, run*(n-1.2), (n-.7)*rise+.88), (-w/2+.05, run*(n-.3), n*rise+.90), (-w/2+.05, run*(n+.2), n*rise+.90)], 7); W.add(F, tube(P, .040, 'shelfin', 10, smooth=80, ink=180), tube([(-w/2+.05, -.16, 0), (-w/2+.05, -.16, .87)], .032, 'trim', 10, smooth=80, ink=180), lathe([(.085, 0), (.07, .035), (.03, .05)], 'trimdk', 14, smooth=60, ink=180).move(-w/2+.05, -.16, 0), *[cyl(.018, .90, 'trim', 8).move(-w/2+.05, run*(i+.5), (i+1)*rise-.01) for i in range(1, n, 2)])
@@ -188,7 +201,7 @@ def handrail(W, F, pts, z=0., h=.92, col=True, glass=None):
     P = crom([(*p, z+h) for p in pts], 7); L = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; W.add(F, tube(P, .042, 'shelfin', 10, smooth=80, ink=180), *[tube(crom([(*p, z+q) for p in pts], 7), .015, 'trim', 7, smooth=80, ink=180) for q in (.32, .60)]); n = max(2, int(round(L[-1]/.75)))
     for s in np.linspace(0, L[-1], n+1): c = [np.interp(s, L, P[:, j]) for j in range(2)]; W.add(F, cyl(.022, h, 'trim', 9).move(*c, z), lathe([(.06, 0), (.05, .025), (.025, .04)], 'trimdk', 12, smooth=60, ink=180).move(*c, z))
     if col:
-        for a, b in zip(pts[:-1], pts[1:]): d = V(*b)-V(*a); d /= np.linalg.norm(d); n_ = V(-d[1], d[0])*.05; W.col(F, [V(*a)-n_, V(*b)-n_, V(*b)+n_, V(*a)+n_], z, z+h, 'low')
+        for a, b in zip(pts[:-1], pts[1:]): d = V(*b)-V(*a); d /= np.linalg.norm(d); n_ = V(-d[1], d[0])*.05; W.col(F, [V(*a)-n_, V(*b)-n_, V(*b)+n_, V(*a)+n_], z, z+h, 'rail')
 def bigbed(W, F, w=1.7, l=2.1, c='plushl', c2='plushc'):
     """theirs. The ceiling light goes off if you both sigh"""
     W.add(F, puck(rr(w+.12, l+.10, .26, 0, 0, 7), 0, .10, 'seal', .01), puck(rr(w+.30, l+.24, .32, 0, 0, 8), .10, .34, 'enamc', .06), pillow(w, l, .24, 'white', .09).move(0, 0, .30)); W.lamp(F, (0, -l/2-.15, .08), 1.8, .18); W.lamp(F, (-w/2-.2, 0, .08), 1.6, .15)
@@ -199,3 +212,13 @@ def captains(W, F, c='plush'):
     """the captain's chair. It still turns. Mum reads in it, and gives orders"""
     W.add(F, lathe([(.40, 0), (.39, .02), (.20, .06), (.07, .12), (.06, .30), (.16, .36)], 'trimdk', 28, smooth=60, ink=180), pillow(.66, .62, .18, c, .08).move(0, -.02, .34), pillow(.64, .20, .74, c, .09).rot('x', -9).move(0, .30, .42), pillow(.46, .15, .24, c, .07).rot('x', -9).move(0, .42, 1.12)); [W.add(F, pillow(.13, .56, .11, 'enamc', .05).move(sx*.40, 0, .60), cyl(.028, .30, 'trimdk', 9).move(sx*.40, .08, .33)) for sx in (-1, 1)]
     W.add(F, *[gball(.020, k, 9, 7, glow=g).move(-.40+x, -.18+y, .715).set(line=0) for x, y, k, g in ((-.02, 0, 'glowred', 1), (.025, .06, 'glowteal', 1), (-.02, .11, 'enamy', 0))]); W.ccyl(F, 0, .05, .42, 0, .46, 'low')
+def looped(p2, y, r, c, sq=(1., 1.), n=12, **k):
+    """a fat round edge, all the way round a shape stood on its side. sq: how fat across, and how fat from front to back"""
+    p = np.array(p2, float); t = np.roll(p, -1, 0)-np.roll(p, 1, 0); t /= np.linalg.norm(t, axis=1, keepdims=True)+1e-9; o = np.column_stack([t[:, 1], -t[:, 0]]); o = o if ((p-p.mean(0))*o).sum() > 0 else -o; a = np.linspace(0, TAU, n, endpoint=False)
+    R = [np.column_stack([p[i, 0]+o[i, 0]*r*sq[0]*np.cos(a), y+r*sq[1]*np.sin(a), p[i, 1]+o[i, 1]*r*sq[0]*np.cos(a)]) for i in range(len(p))]; return fix_out(loft(R+[R[0]], c, caps=(False, False), smooth=80, ink=180, **k))
+def ringtelly(W, F, w=1.24, h=.86, c='enamy'):
+    """the television. It listens for the word 'boring'. There's no back to it: the picture comes out both sides, so the whole lane knows what's on"""
+    z = 1.16; G = F.sub(0, 0, 0, z); o = np.array(rrect(w+.13, h+.13, .33, 9)); b = -h/2-.065
+    W.add(F, lathe([(.34, 0), (.33, .035), (.20, .06), (.06, .10), (.045, .20), (.045, z+b-.10), (.11, z+b-.02)], 'trim', 24, smooth=60, ink=60)); W.add(G, looped(o, 0, .078, c, (1., 1.25)), looped(np.array(rrect(w-.01, h-.01, .27, 9)), -.03, .022, 'seal', n=6))
+    W.add(G, *[gball(1, k, 10, 7, sq=(.030, .022, .030)).move(x, -.098, b).set(line=0) for x, k in ((.24, 'enam'), (.33, 'enamt'), (.42, 'enamc'))], slab(rr(.34, .022, .011, -.18, b), -.104, -.09, 'enamydk', .004)); W.anchor('tv6', G, (0, -.028, 0), w=w-.03, h=h-.03, both=1); W.lamp(G, (0, -.6, 0), 2.4, .20); W.ccyl(F, 0, .04, .38, 0, 1.6, 'low')
+    for s, n in ((-1, 'earL'), (1, 'earR')): W.node(n, G.sub(s*.20, 0, 0, h/2+.12), tube(bez([(0, 0, 0), (s*.05, 0, .16), (s*.16, 0, .30)], 6), .014, 'trim', 6, smooth=70, ink=180), gball(.040, 'glowamber', 9, 7, glow=1).move(s*.16, 0, .31).set(line=0), gball(.032, 'trim', 8, 6).set(line=0))
