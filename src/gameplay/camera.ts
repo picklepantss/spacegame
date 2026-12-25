@@ -24,7 +24,21 @@ export class Rig {
   hoist(dy: number) { this.px.y += dy }
   /** flat forward, for movement */
   forward(out = new THREE.Vector3()) { return out.set(-Math.sin(this.yaw), 0, -Math.cos(this.yaw)) }
+  /** a picture somebody composed: glide to it, hold it, glide back. sway is how much of a say the player gets; hide takes Ham out of the way */
+  shot: { from: THREE.Vector3; at: THREE.Vector3; fov: number; sway: number; hide: boolean; /** how wide the subject is, so upright screens can step back */ wide: number } | null = null; private was = { p: new THREE.Vector3(), q: new THREE.Quaternion(), f: 48 }; private bt = 1; private bs = 1
+  frame(from: THREE.Vector3, at: THREE.Vector3, o: { fov?: number; secs?: number; sway?: number; hide?: boolean; wide?: number } = {}) { this.keep(o.secs ?? 0.75); if (!this.shot) this.oy = this.op = 0; this.shot = { from: from.clone(), at: at.clone(), fov: o.fov ?? 42, sway: o.sway ?? 0, hide: !!o.hide, wide: o.wide ?? 1.25 } }
+  release(secs = 0.6) { if (this.shot) { this.keep(secs); this.shot = null; this.first = true; const d = this.cam.getWorldDirection(new THREE.Vector3()); if (Math.abs(d.y) < 0.8) this.yaw = Math.atan2(-d.x, -d.z); this.pitch = rad(9); this.idle = 0 } }
+  /** doors that are closed: how far along here you'd get before walking into one */ shut: (a: THREE.Vector3, b: THREE.Vector3) => number = () => 1
+  private keep(secs: number) { this.was.p.copy(this.cam.position); this.was.q.copy(this.cam.quaternion); this.was.f = this.cam.fov; this.bt = secs > 0 ? 0 : 1; this.bs = secs }
   update(dt: number, target: THREE.Vector3, look: { x: number; y: number }, heading: number, speed: number, eyeH = 1.30) {
+    this.aim(dt, target, look, heading, speed, eyeH); if (this.bt >= 1) return; this.bt = Math.min(1, this.bt + dt / this.bs); const k = smooth(0, 1, this.bt), c = this.cam; c.position.lerpVectors(this.was.p, c.position, k); c.quaternion.copy(this.was.q.clone().slerp(c.quaternion, k)); c.fov = lerp(this.was.f, c.fov, k); c.updateProjectionMatrix(); c.updateMatrixWorld()
+  }
+  private aim(dt: number, target: THREE.Vector3, look: { x: number; y: number }, heading: number, speed: number, eyeH = 1.30) {
+    if (this.shot) {
+      const s = this.shot, c = this.cam, k = Math.max(1, s.wide / c.aspect); this.oy = clamp(this.oy - look.x * 0.45, -s.sway, s.sway); this.op = clamp(this.op + look.y * 0.45, -s.sway * 0.6, s.sway * 0.6); this.idle = 0; this.px.copy(target); this.free = 1; const d = s.from.clone().sub(s.at), l = d.length(); this.pull = s.hide ? 0 : Math.max(l, 1)
+      const e = new THREE.Euler(-this.op, this.oy, 0, 'YXZ'); if (s.hide || l < 0.4) { c.position.copy(s.from); c.lookAt(s.at); c.quaternion.premultiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, this.oy * 1.6, 0))).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-this.op * 1.6, 0, 0))) } else { c.position.copy(s.at).add(d.applyEuler(e)); c.lookAt(s.at) }
+      c.fov = 2 * Math.atan(Math.tan(rad(s.fov / 2)) * k) * 180 / Math.PI; c.updateProjectionMatrix(); c.updateMatrixWorld(); return
+    }
     if (this.orbit) { // a cut, then a slow drift, with a little say in it
       const o = this.orbit; this.oy = clamp(this.oy - look.x * 0.6, -o.sway, o.sway); this.op = clamp(this.op + look.y * 0.6, -0.35, 0.5); const y = o.yaw + this.oy, t = 0.17 + this.op, r = o.r * (this.portrait ? 1.22 : 1); this.yaw = wrap(y); this.pitch = rad(5); this.px.copy(target); this.free = 1; this.pull = r
       if (o.from) { const f = o.from, d = Math.hypot(f.x - o.p.x, f.z - o.p.z); this.cam.position.copy(f); this.cam.rotation.set(Math.atan2(o.p.y + o.h - f.y, d) - this.op * 0.5, y, 0, 'YXZ'); this.cam.fov = this.fov + (this.portrait ? 12 : 8); this.cam.updateProjectionMatrix(); this.cam.updateMatrixWorld(); return }
@@ -46,8 +60,8 @@ export class Rig {
     const cp = Math.cos(this.pitch), back = new THREE.Vector3(Math.sin(this.yaw) * cp, Math.sin(this.pitch), Math.cos(this.yaw) * cp); let want = base * lerp(1, 0.72, up)
     // never under the pavement: slide in along the view line instead
     const gy = this.col.ground(pv.x + back.x * want, pv.z + back.z * want) + 0.26; if (back.y < 0) want = Math.min(want, Math.max(0.9, (pv.y - Math.max(gy, this.px.y - 0.3)) / -back.y))
-    const end = pv.clone().addScaledVector(back, want), k = Math.max(0.12, this.col.sweep(pv, end, 0.21)); this.free = k < this.free ? damp(this.free, k, 26, dt) : damp(this.free, k, 3.2, dt); if (this.free > k + 0.12) this.free = k + 0.12
-    if (this.tw > 0.5 && !f && this.idle > 0.35) { if ((this.seekT -= dt) < 0) { this.seekT = 0.12; let best = want * k + 0.55, turn = 0; for (const o of [0.45, -0.45, 0.9, -0.9, 1.4, -1.4]) { const y = this.yaw + o, d = new THREE.Vector3(Math.sin(y) * cp, Math.sin(this.pitch), Math.cos(y) * cp), s = want * this.col.sweep(pv, pv.clone().addScaledVector(d, want), 0.21) - Math.abs(o) * 0.35; if (s > best) { best = s; turn = o } } this.seek = turn } this.yaw = wrap(this.yaw + clamp(this.seek * 1.6, -1.5, 1.5) * dt) } else this.seek = 0
+    const end = pv.clone().addScaledVector(back, want), k = Math.max(0.12, Math.min(this.col.sweep(pv, end, 0.21), this.shut(pv, end))); this.free = k < this.free ? damp(this.free, k, 26, dt) : damp(this.free, k, 3.2, dt); if (this.free > k + 0.12) this.free = k + 0.12
+    if (this.tw > 0.5 && !f && this.idle > 0.35) { if ((this.seekT -= dt) < 0) { this.seekT = 0.12; let best = want * k + 0.55, turn = 0; for (const o of [0.45, -0.45, 0.9, -0.9, 1.4, -1.4]) { const y = this.yaw + o, d = new THREE.Vector3(Math.sin(y) * cp, Math.sin(this.pitch), Math.cos(y) * cp), e = pv.clone().addScaledVector(d, want), s = want * Math.min(this.col.sweep(pv, e, 0.21), this.shut(pv, e)) - Math.abs(o) * 0.35; if (s > best) { best = s; turn = o } } this.seek = turn } this.yaw = wrap(this.yaw + clamp(this.seek * 1.6, -1.5, 1.5) * dt) } else this.seek = 0
     this.pull = want * this.free; const pos = pv.clone().addScaledVector(back, this.pull); pos.y = Math.max(pos.y, this.col.ground(pos.x, pos.z) + 0.2)
     const tilt = rad(this.portrait ? 2.5 : 5.2) * Math.cos(clamp(this.pitch * 1.5, -1.5, 1.5)) * (1 - this.fw * 0.7), lp = -this.pitch + tilt
     this.scopeW = damp(this.scopeW, this.scope ? 1 : 0, 7, dt); this.zoom = damp(this.zoom, speed > 3.6 ? 1.045 : 1, 3, dt)

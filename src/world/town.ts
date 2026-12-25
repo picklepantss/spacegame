@@ -91,6 +91,9 @@ export class Town {
   /** fog a pane over, or work its shutter */
   /** in somebody's rooms, on this floor? */
   indoor(p: THREE.Vector3) { return (this.data.indoors as { p: number[][]; y0: number; y1: number }[] | undefined)?.some(r => { if (p.y < r.y0 || p.y > r.y1) return false; let c = false; for (let i = 0, j = r.p.length - 1; i < r.p.length; j = i++) { const [xi, zi] = r.p[i], [xj, zj] = r.p[j]; if (zi > p.z !== zj > p.z && p.x < ((xj - xi) * (p.z - zi)) / (zj - zi) + xi) c = !c } return c }) ?? false }
+  /** windows that are being used, thank you */ held = new Set<number>()
+  /** which pane is this one? */
+  paneAt(p: THREE.Vector3) { const m = this.nodes.get('panes') as THREE.Mesh | undefined; if (!m) return -1; const c = m.geometry.getAttribute('color'), q = m.geometry.getAttribute('position'); let b = 1e9, k = -1; const v = new THREE.Vector3(); for (let i = 0; i < q.count; i++) { const d = v.fromBufferAttribute(q, i).applyMatrix4(m.matrixWorld).distanceToSquared(p); if (d < b) { b = d; k = Math.round(c.getX(i) * 255) } } return k }
   setPane(i: number, fog: number, open = this.paneGoal[i].y) { this.paneGoal[i].set(fog, open) }
   private doors() {
     for (const k of Object.keys(this.data.anchors)) if (k.startsWith('auto_')) {
@@ -99,6 +102,10 @@ export class Town {
       this.autos.set(n, { p: this.at(k), w, open: 0, want: 0, locked: !!this.data.anchors[k].lock, hold: 0, leaves }); void y
     }
     for (const [k, o] of this.nodes) if (/^room_\d+$/.test(k)) { const a = this.data.anchors['room' + k.slice(5)]; if (a) this.rooms.push({ p: new THREE.Vector3(...(a.p as [number, number, number])), o: [o], ink: o.children.filter(c => c.name === 'hull') }) }
+  }
+  /** how far from a to b before the nose meets a closed door */
+  shut(a: THREE.Vector3, b: THREE.Vector3) {
+    let k = 1; for (const [n, q] of this.autos) { if (q.open > 0.45 || Math.abs(q.p.x - a.x) + Math.abs(q.p.z - a.z) > 9 || a.y < q.p.y - 0.5 || a.y > q.p.y + 3) continue; const y = this.yaw('auto_' + n), sx = Math.sin(y), cz = Math.cos(y), da = (a.x - q.p.x) * sx + (a.z - q.p.z) * cz, db = (b.x - q.p.x) * sx + (b.z - q.p.z) * cz; if (da * db > 0 && Math.abs(db) > 0.25) continue; const l = Math.abs(da) + (da * db > 0 ? -Math.abs(db) : Math.abs(db)); if (l < 1e-3) continue; const t = Math.max(0, (Math.abs(da) - 0.3) / l), x = a.x + (b.x - a.x) * t - q.p.x, z = a.z + (b.z - a.z) * t - q.p.z; if (Math.abs(x * cz - z * sx) < q.w * 0.62) k = Math.min(k, t) } return k
   }
   /** never shut a door between somebody and whoever is watching them */
   private between(d: THREE.Vector3, p: THREE.Vector3, e: THREE.Vector3) { const x = e.x - p.x, z = e.z - p.z, l = x * x + z * z, t = l > 1e-4 ? Math.min(1, Math.max(0, ((d.x - p.x) * x + (d.z - p.z) * z) / l)) : 0; return Math.hypot(p.x + x * t - d.x, p.z + z * t - d.z) < 1.3 && Math.abs(e.y - d.y - 1.4) < 2 }
@@ -109,7 +116,7 @@ export class Town {
       a.open = damp(a.open, a.want, 7, dt); for (const [o, h, s] of a.leaves) o.position.set(h.x + Math.cos(o.rotation.y) * s * a.open * a.w * 0.44, h.y, h.z - Math.sin(o.rotation.y) * s * a.open * a.w * 0.44)
     }
     if (eye) for (const r of this.rooms) { const d = r.p.distanceTo(eye); for (const o of r.o) { o.visible = d < this.reach.value + 5; for (const h of r.ink) h.visible = d < 17 } }
-    this.paneT -= dt; if (this.paneT < 0 && this.kinds.length) { this.paneT = rnd(2.5, 6); const i = Math.floor(rnd(this.kinds.length)), g = this.paneGoal[i], k = this.kinds[i]; if (k === 0) g.x = g.x > 0.5 ? 0 : rnd(1) < 0.12 ? 1 : 0; if (k === 1) g.y = choose(this.irises); if (k === 2) g.y = choose([1, 0.75, 0.55, 0.1]) }
+    this.paneT -= dt; if (this.paneT < 0 && this.kinds.length) { this.paneT = rnd(2.5, 6); const i = Math.floor(rnd(this.kinds.length)), g = this.paneGoal[i], k = this.held.has(i) ? -1 : this.kinds[i]; if (k === 0) g.x = g.x > 0.5 ? 0 : rnd(1) < 0.12 ? 1 : 0; if (k === 1) g.y = choose(this.irises); if (k === 2) g.y = choose([1, 0.75, 0.55, 0.1]) }
     for (let i = 0; i < this.kinds.length; i++) { const p = this.pane[i], g = this.paneGoal[i]; p.x = damp(p.x, g.x, 3, dt); const v = dt * (this.kinds[i] === 5 ? 5.5 : 0.5); p.y += Math.max(-v, Math.min(v, g.y - p.y)) }
     this.winT -= dt; if (this.winT < 0) { this.winT = rnd(3.5, 9); const i = Math.floor(rnd(this.data.windows)); this.winGoal[i] = this.winGoal[i] > 0.5 && this.winGoal.slice(0, this.data.windows).reduce((a, b) => a + b, 0) > this.data.windows * 0.72 ? 0 : 1 }
     for (let i = 0; i < this.win.length; i++) this.win[i] = damp(this.win[i], this.winGoal[i], 14, dt)

@@ -55,7 +55,7 @@ export class Meridian extends Place {
   }
   item(n: string) { const o = this.bits.get(n)!.clone(); casts(o); return o }
   story() { this.words() } words: () => void = () => {}; goal: () => string = () => ''
-  arrive() { this.warm = 0 }
+  arrive() { this.warm = 0; this.game.diary.did('towers') }
   leave() { this.game.player.a.warm = 0; this.game.player.box = null; this.game.rig.orbit = null; LATE.value = 0; this.game.dir.cancel() }
   /** it does like to be asked */
   announce(k: number) { const S = [['Ground floor. Lobby, post, buns.', 'Down is just up, done politely.'], ['Gallery level. One hundred to one-oh-four. Mostly slippers.'], ['Floor eight. Mind the gap. There is no gap. I\u2019m proud of that.', 'Floor eight. We stop being cross about noise at ten.']][k]; const v = voice('lift', 'Lift', BUILDING.voice, () => this.lift.c.clone().setY(this.lift.y + 1.9), 'triangle'); this.game.bark(v.npc, S[Math.floor(rnd(S.length))], 3.4) }

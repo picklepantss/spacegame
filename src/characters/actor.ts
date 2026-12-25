@@ -45,10 +45,14 @@ export class Actor {
 const FWD = V(0, 0, 1), tmpQ = Q(), tmpQ2 = Q(), a1 = V(), a2 = V(), a3 = V()
 const qE = (x: number, y: number, z: number, o: THREE.EulerOrder = 'YXZ') => Q().setFromEuler(new THREE.Euler(x, y, z, o))
 
+/** outfits, once each */
+const hung = new Map<string, Promise<THREE.Object3D>>()
+export const wardrobe = (name: string) => { let p = hung.get(name); if (!p) { p = loadGLB(name + '.glb').then(s => { dress(s, 'actor', { unique: true }); return s }); hung.set(name, p) } return p }
+
 /** Two-legged rig driven by procedural gait: planted feet through IK, everything else layered on springs. */
 export class Biped extends Actor {
   // inputs
-  speed = 0; turn = 0; grounded = true; vy = 0; sit = 0; runAt = 3.1; walkStride = 1.02; runStride = 1.95
+  speed = 0; turn = 0; grounded = true; vy = 0; sit = 0; /** flat on his back, this high up */ lie = 0; bed = { h: 0.66, z: 0.62 }; runAt = 3.1; walkStride = 1.02; runStride = 1.95
   headYaw = 0; headPitch = 0; headRoll = 0; armL = ARM(); armR = ARM(); armBlend = 0; posture = { lean: 0, chest: 0, neck: 0, hip: 0, side: 0 }
   reach: Reach = {} // chest-space hand targets
   seat = { h: 0.5, z: 0, knee: 0.0, spread: 0.1, feet: 0.0, swing: 0 }
@@ -67,6 +71,12 @@ export class Biped extends Actor {
     if (r.armL) this.armRest = side.map(s => this.bones['arm' + s].position.clone()); this.act.measure(); this.update(0.001)
     return this
   }
+  /** change clothes: the same bones, eyes and mouth in somebody else's jumper */
+  async wear(name: string) { this.swap(await wardrobe(name)) }
+  swap(o: THREE.Object3D) {
+    const get = (r: THREE.Object3D, hull: boolean) => { let m: THREE.SkinnedMesh | null = null; r.traverse(q => { const k = q as THREE.SkinnedMesh; if (k.isSkinnedMesh && (hull ? k.name === 'hull' : /^body/.test(k.name))) m = k }); return m as THREE.SkinnedMesh | null }
+    for (const h of [false, true]) { const a = get(this.model, h), b = get(o, h); if (a && b) a.geometry = b.geometry }
+  }
   land(v: number) { this.squash.v -= clamp(v * 0.55, 0.6, 4.2); this.bob.v -= v * 0.12 }
   hop() { this.squash.v += 2.4 }
   update(dt: number) {
@@ -82,7 +92,7 @@ export class Biped extends Actor {
     const acc = dt > 0 ? (this.vy - this.pv) / dt : 0; this.pv = this.vy; const sq = clamp(this.squash.step(X.sq, dt), -0.34, 0.30) + clamp(this.vy * 0.018, -0.06, 0.09) * air
     const hy = this.rest.hips.y * (1 + sq * 0.55) + (lerp(bobW, bobR, run) * move + breathe * 0.0035 * idle - 0.012 * idle * (1 - sitw)) * this.scaleBody + this.posture.hip + X.hip + F.hip
     const hipsY = lerp(hy, this.seat.h, sitw), hipsZ = lerp(0, this.seat.z, sitw)
-    this.model.position.y = Math.max(0, X.up); B.hips.position.set(this.idleShift + X.shift + jit * 0.5 + this.rest.hips.x + lerp(0.014, 0.004, run) * s2 * move * G.sway, hipsY, this.rest.hips.z + hipsZ); const tw = s2 * lerp(0.13, 0.20, run) * move
+    this.model.position.set(0, Math.max(0, X.up), 0); if (this.lie > 0 || this.model.rotation.x) { const k = this.lie; this.model.rotation.x = -k * Math.PI / 2; this.model.position.y += k * this.bed.h; this.model.position.z = k * this.bed.z } B.hips.position.set(this.idleShift + X.shift + jit * 0.5 + this.rest.hips.x + lerp(0.014, 0.004, run) * s2 * move * G.sway, hipsY, this.rest.hips.z + hipsZ); const tw = s2 * lerp(0.13, 0.20, run) * move
     const qH = qE(this.lean.x * 0.45 - air * 0.10, tw, this.roll.x + c2 * 0.035 * move * G.sway - (this.idleShift + X.shift) * 1.6, 'YXZ'); B.hips.quaternion.copy(qH)
     const sd = rad(this.posture.side + X.side + F.side), cp = rad(this.posture.chest + X.chest + F.chest + G.stoop), nk = rad(this.posture.neck + X.neck + F.neck), wv = rad(X.twist); B.spine.quaternion.copy(qE(this.lean.x * 0.40 + breathe * 0.008, -tw * 0.9 + wv * 0.4, -c2 * 0.02 * move * G.sway + (this.idleShift + X.shift) * 1.2 + sd * 0.5)); B.chest.quaternion.copy(qE(this.lean.x * 0.15 + cp + breathe * 0.012, -tw * 0.9 + wv * 0.6 + jit, (this.idleShift + X.shift) * 0.9 + sd * 0.5 - c2 * 0.03 * move * (G.sway - 1)))
     const k = 1 + breathe * 0.011 + sq * -0.35; B.chest.scale.set(k, 1 + sq * 0.3, k + breathe * 0.008)

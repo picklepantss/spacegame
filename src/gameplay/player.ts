@@ -3,6 +3,7 @@ import type { Emotion } from '../acting/expressions'
 import { Performer, Target } from '../acting/performer'
 import { ARM, Biped } from '../characters/actor'
 import { choose, clamp, damp, dampAngle, lerp, rad, rnd, sat, smooth, wrap } from '../core/math'
+import type { Wear } from '../life/diary'
 import type { Collide } from '../world/collide'
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
@@ -14,7 +15,7 @@ const RADIUS = 0.27, TALL = 1.35, STEP = 0.34
 export class Player {
   a = new Biped(); pos = V(); vel = V(); yaw = Math.PI; grounded = true; frozen = false; heading = 0
   private coyote = 0; private fallV = 0; private still = 0; private ges: Gesture | null = null; private last = ''; private yRender = 0; private slope = 0; lookAt: THREE.Vector3 | null = null; private wasYaw = 0; private skid = 0
-  seat: { p: THREE.Vector3; yaw: number; h: number; from: THREE.Vector3; t: number; out: boolean } | null = null; onLand = (_: number) => {}; onJump = () => {}; onLost = () => {}; carry = 0; private carryV = 0; hold: THREE.Object3D | null = null; private holdKind = ''; private holdT = 0
+  seat: { p: THREE.Vector3; yaw: number; h: number; from: THREE.Vector3; t: number; out: boolean; how?: 'lie' | 'lean'; to?: THREE.Vector3 } | null = null; onLand = (_: number) => {}; onJump = () => {}; onLost = () => {}; carry = 0; private carryV = 0; hold: THREE.Object3D | null = null; private holdKind = ''; private holdT = 0
   col!: Collide; perf!: Performer; /** something worth a second look is in reach */ interest = false; private felt: Emotion | null = null
   async load() { await this.a.load('ham'); this.a.runAt = 3.3; const P = (this.perf = new Performer(this.a, 'ham')); P.fidget = false; P.p = { ...P.p, rest: ['neutral', 0] }; P.settle(); return this }
   /** wear a feeling for as long as the reason for it lasts */
@@ -25,8 +26,15 @@ export class Player {
   answer(text: string) { const p = this.perf, t = Math.min(1.1, 0.25 + text.length * 0.022); p.unlook(); p.say(text, /\?$/.test(text) ? 'curious' : /!/.test(text) ? 'excited' : 'happy', 0.8); this.a.talking = t; p.after(t, () => { p.hush(); if (!this.felt) p.settle() }); return t }
   place(p: THREE.Vector3, yaw: number) { this.pos.copy(p); this.pos.y = this.col.floor(V(p.x, p.y + 0.5, p.z), 0.6, 0.1); this.yRender = this.pos.y; this.yaw = this.wasYaw = yaw; this.vel.set(0, 0, 0); this.sync() }
   private sync() { this.a.root.position.set(this.pos.x, this.yRender, this.pos.z); this.a.root.rotation.y = this.yaw }
+  /** what he's got on */ wear: Wear = 'day'
+  async dress(w: Wear) { await this.a.wear(w === 'day' ? 'ham' : 'ham_' + w); this.wear = w }
+  /** jelly legs: how much higher than usual he goes */ spring = 0
+  /** flat on his back, feet the way he's facing. h is the top of the mattress */
+  lieDown(p: THREE.Vector3, yaw: number, h: number, to: THREE.Vector3, now = false) { this.sit(p, yaw, h); this.seat!.how = 'lie'; this.seat!.to = to.clone(); this.a.bed.h = h + 0.085; if (now) { this.seat!.t = 1; this.a.lie = 1; this.yaw = yaw; this.pos.copy(p) } }
+  /** elbows on something, looking out */
+  lean(p: THREE.Vector3, yaw: number) { this.sit(p, yaw, 0); this.seat!.how = 'lean' }
   sit(p: THREE.Vector3, yaw: number, h: number) { this.seat = { p: p.clone(), yaw, h, from: this.pos.clone(), t: 0, out: false }; this.vel.set(0, 0, 0); this.ges = null }
-  stand() { if (this.seat && !this.seat.out) { this.seat.out = true; this.seat.t = 1; const f = V(Math.sin(this.seat.yaw), 0, Math.cos(this.seat.yaw)); this.seat.from = this.seat.p.clone().addScaledVector(f, 0.62); this.seat.from.y = this.col.floor(this.seat.from.clone().setY(this.pos.y + 0.5), 0.6) } }
+  stand() { if (this.seat && !this.seat.out) { this.seat.out = true; this.seat.t = 1; if (this.seat.how === 'lean') { this.seat.from.copy(this.seat.p); return } if (this.seat.to) { this.seat.from = this.seat.to; this.a.hop(); return } const f = V(Math.sin(this.seat.yaw), 0, Math.cos(this.seat.yaw)); this.seat.from = this.seat.p.clone().addScaledVector(f, 0.62); this.seat.from.y = this.col.floor(this.seat.from.clone().setY(this.pos.y + 0.5), 0.6) } }
   get seated() { return !!this.seat }
   /** down a chute, feet first */ private rail: { line: THREE.Vector3[]; d: number[]; s: number; v: number; i: number; out: THREE.Vector3; done: () => void } | null = null
   slide(line: THREE.Vector3[], out: THREE.Vector3, done: () => void) { const d = [0]; for (let k = 1; k < line.length; k++) d.push(d[k - 1] + line[k].distanceTo(line[k - 1])); this.rail = { line, d, s: 0, v: 1.6, i: 0, out, done }; this.vel.set(0, 0, 0); this.ges = null; this.mien('delighted', 1.2) }
@@ -43,11 +51,12 @@ export class Player {
   /** the floor went up, or down, and took him with it */
   hoist(dy: number) { this.pos.y += dy; this.yRender += dy }
   /** put something in the right hand and use it: 'eat' or 'drink' */
-  take(o: THREE.Object3D, kind: string) { this.drop(); this.hold = o; this.holdKind = kind; this.holdT = 0; this.a.bones.handR.add(o); o.position.set(-0.01, -0.09, 0.05); o.visible = true }
+  take(o: THREE.Object3D, kind: string) { this.drop(); this.hold = o; this.holdKind = kind; this.holdT = 0; o.visible = true; if (kind === 'pad') { this.a.bones.chest.add(o); o.position.set(0, -0.13, 0.27); o.rotation.set(0.55, 0, 0); return } if (kind === 'bowl') { this.a.bones.chest.add(o); o.position.set(0.04, -0.165, 0.245); o.rotation.set(0, 0, 0); return } this.a.bones.handR.add(o); o.position.set(-0.01, -0.09, 0.05) }
   drop() { if (this.hold) { this.hold.removeFromParent(); this.hold = null; this.a.reach = {} } }
   /** something flat and wide, in both arms */ lugged: THREE.Object3D | null = null; private lugT = 0
   lug(o: THREE.Object3D) { this.drop(); this.lugged = o; this.lugT = 0; this.a.bones.chest.add(o); o.position.set(0, -0.08, 0.37); o.quaternion.identity(); this.a.hop(); this.ges = null; return this }
   unlug() { const o = this.lugged; if (o) { o.updateWorldMatrix(true, false); o.removeFromParent(); this.lugged = null; this.a.reach = {} } return o }
+  /** how busy his thumbs are */ fiddle = 0; /** head turned on the pillow */ nestle = 0; /** eyes shut: 1 is properly asleep */ doze = 0
   play(n: string, dur = 1.6) { this.ges = { n, t: 0, dur }; this.still = 0 }
 
   update(dt: number, wish: THREE.Vector3, run: boolean, jump: () => boolean, camFwd: THREE.Vector3) {
@@ -59,7 +68,7 @@ export class Player {
     if (this.lookAt) { const d = this.lookAt.clone().sub(eye), l = Math.hypot(d.x, d.z); hy = wrap(Math.atan2(d.x, d.z) - this.yaw); hp = -Math.atan2(d.y, Math.max(l, 0.5)); if (Math.abs(hy) > 2.0) { hy = 0; hp = 0 } gz = clamp(hy, -1.3, 1.3) * 0.25; hy = clamp(hy, -1.05, 1.05) * 0.85; gp = -hp * 0.35 }
     else { const c = wrap(Math.atan2(camFwd.x, camFwd.z) - this.yaw); if (Math.abs(c) < 1.9) hy = clamp(c, -0.9, 0.9) * (sp > 0.4 ? 0.45 : 0.6); hy += clamp(a.turn * 0.10, -0.35, 0.35) }
     a.posture.lean = 0; a.posture.side = 0; a.posture.hip = 0; a.posture.chest = 0; a.headRoll = damp(a.headRoll, 0, 6, dt); let arm = 0; if (!this.hold) a.reach = {}; if (this.lugged) { this.lugT += dt; const w = smooth(0, 0.16, this.lugT), y = -0.10 + Math.sin(this.a.phase * Math.PI * 4) * 0.012 * Math.min(1, sp); this.lugged.position.y = y + 0.03; for (const [s, k] of [['L', 1], ['R', -1]] as const) a.reach[s] = { p: V(k * 0.17, y, 0.27), w, pole: V(k, -0.9, -0.3) }; a.posture.lean = -3 } if (this.rail) this.riding(dt); else if (this.leap) this.leaping(dt)
-    a.mood.mouth = 'smile'
+    a.mood.mouth = 'smile'; const lying = this.seat?.how; if (lying === 'lie') { const w = a.lie; hy = clamp(hy, -0.3, 0.3) * 0.4 + this.nestle; hp = 0.10 * w; gz *= 0.4; gp = -0.1; a.posture.neck = 14 * w; for (const [q, k] of [['L', 1], ['R', -1]] as const) if (!this.hold) a.reach[q] = { p: V(k * 0.105, 0.075, 0.20), w: w * 0.98, pole: V(k, -0.9, -0.1) } } else if (lying === 'lean') { const w = smooth(0, 1, this.seat!.t); a.posture.lean = 15 * w; a.posture.neck = -9 * w; a.posture.hip = -0.03 * w; hp -= 0.02; for (const [q, k] of [['L', 1], ['R', -1]] as const) if (!this.hold) a.reach[q] = { p: V(k * 0.12, -0.04, 0.36), w, pole: V(k, -0.1, -0.5) } }
     this.still = sp > 0.15 || !this.grounded || this.frozen || this.seat || this.lugged ? 0 : this.still + dt; if (this.still > 5.5 && !this.ges) { let n = this.last; while (n === this.last) n = choose(['look', 'scratch', 'stretch', 'bounce', 'pack', 'kick', 'sky', 'yawn']); this.last = n; this.ges = { n, t: 0, dur: { look: 2.8, scratch: 1.8, stretch: 2.7, bounce: 1.5, pack: 1.6, kick: 1.8, sky: 3.6, yawn: 2.9 }[n]! }; this.still = rnd(0, 2.5); if (n === 'scratch' || n === 'stretch' || n === 'bounce' || n === 'yawn') this.perf.do(n); const f = ({ look: 'curious', scratch: 'confused', sky: 'amazement', kick: 'bored', pack: 'happy', bounce: 'happy', stretch: 'relief' } as Partial<Record<string, Emotion>>)[n]; if (f) this.mien(f, n === 'sky' ? 0.7 : 0.85) }
     if (this.ges) { const g = this.ges; g.t += dt; if (sp > 0.3 || !this.grounded || g.t > g.dur) { this.ges = null; this.mien(null) } else { const q = g.t / g.dur, w = smooth(0, 0.18, q) * smooth(1, 0.8, q), T = g.t
       if (g.n === 'look') { hy = Math.sin(q * Math.PI * 2) * 0.95; hp = -0.05; gz = Math.sin(q * Math.PI * 2 + 0.5) * 0.4 }
@@ -70,8 +79,8 @@ export class Player {
       if (g.n === 'cheer') { for (const [s, k] of [['L', 1], ['R', -1]] as const) a.reach[s] = { p: V(k * 0.30, 0.25 + Math.sin(T * 15) * 0.07, 0.33), w, pole: V(k, -0.9, -0.1) }; a.posture.chest = -6 * w; this.mien('delighted', 1) }
       if (g.n === 'bag') { a.reach.R = { p: V(-0.14, 0.20, -0.10), w, pole: V(-1, 0.2, 0) }; hy = -0.7 * w } } }
     if (!this.ges && !this.frozen && this.grounded) this.mien(this.interest && sp < 3 ? 'curious' : null, 0.6)
-    a.mood.open = damp(a.mood.open, sp > 3.5 ? 0.92 : 0.86, 5, dt)
-    if (this.hold) { this.holdT += dt; const T = this.holdT, up = this.holdKind === 'drink' ? smooth(0.5, 0.9, T) * smooth(2.7, 2.2, T) : (0.5 - 0.5 * Math.cos(Math.max(0, T - 0.5) * 2.6)) * smooth(0.4, 0.8, T); a.reach = { R: { p: V(-0.10, 0.02, 0.24).lerp(V(-0.045, 0.235, 0.235), up), w: smooth(0, 0.4, T), pole: V(-1, -0.6, -0.1) } }; hp += this.holdKind === 'drink' ? -0.35 * up : 0.05; a.face.mouthful = up > 0.8 ? (this.holdKind === 'drink' ? 'oh' : 'ah') : this.holdKind === 'eat' && T > 1.8 && up < 0.45 ? (Math.sin(T * 15) > 0 ? 'mm' : 'press') : null } else a.face.mouthful = null
+    a.mood.open = damp(a.mood.open, (sp > 3.5 ? 0.92 : 0.86) * (1 - this.doze), 5, dt); if (this.doze > 0.5) a.mood.mouth = 'flat'
+    if (this.hold && this.holdKind === 'pad') { const w = smooth(0, 0.3, (this.holdT += dt)); for (const [q, k] of [['L', 1], ['R', -1]] as const) a.reach[q] = { p: V(k * 0.085, -0.12 + Math.max(0, Math.sin(this.a.time * (k > 0 ? 9 : 13))) * this.fiddle * 0.014, 0.26), w, pole: V(k, -0.8, -0.2) }; hp += 0.10; a.face.mouthful = null } else if (this.hold && this.holdKind === 'bowl') { const T = (this.holdT += dt), w = smooth(0, 0.35, T), up = (0.5 - 0.5 * Math.cos(Math.max(0, T - 0.7) * 2.5)) * smooth(0.6, 1, T); a.reach = { L: { p: V(0.10, -0.145, 0.235), w, pole: V(1, -0.7, -0.2) }, R: { p: V(-0.055, -0.07, 0.27).lerp(V(-0.05, 0.225, 0.225), up), w, pole: V(-1, -0.5, -0.1) } }; hp += 0.16 * (1 - up); a.face.mouthful = up > 0.8 ? 'ah' : T > 2 && up < 0.5 ? (Math.sin(T * 16) > 0 ? 'mm' : 'press') : null } else if (this.hold) { this.holdT += dt; const T = this.holdT, up = this.holdKind === 'drink' ? smooth(0.5, 0.9, T) * smooth(2.7, 2.2, T) : (0.5 - 0.5 * Math.cos(Math.max(0, T - 0.5) * 2.6)) * smooth(0.4, 0.8, T); a.reach = { R: { p: V(-0.10, 0.02, 0.24).lerp(V(-0.045, 0.235, 0.235), up), w: smooth(0, 0.4, T), pole: V(-1, -0.6, -0.1) } }; hp += this.holdKind === 'drink' ? -0.35 * up : 0.05; a.face.mouthful = up > 0.8 ? (this.holdKind === 'drink' ? 'oh' : 'ah') : this.holdKind === 'eat' && T > 1.8 && up < 0.45 ? (Math.sin(T * 15) > 0 ? 'mm' : 'press') : null } else a.face.mouthful = null
     if (!this.grounded && this.vel.y < -3) this.mien('shocked', 0.8); else if (this.felt === 'shocked') this.mien(null); else if (sp > 4.2 && a.talking <= 0) a.mood.mouth = 'grin'
     a.armBlend = damp(a.armBlend, arm, 14, dt); a.headYaw = hy; a.headPitch = hp; a.gaze.yaw = gz; a.gaze.pitch = gp
     if (this.carry > 0) { this.carryV += dt; const w = Math.max(0, Math.sin(this.carryV * 5.3) - 0.93) * 6 * Math.min(1, this.carry); a.bones.pack.scale.setScalar(1 + 0.035 * this.carry + w * 0.10) } else a.bones.pack.scale.setScalar(1)
@@ -80,6 +89,8 @@ export class Player {
   }
   private sitting(dt: number) {
     const s = this.seat!; s.t = clamp(s.t + (s.out ? -dt : dt) / 0.42, 0, 1); const k = smooth(0, 1, s.t); this.pos.lerpVectors(s.from, s.p, k); this.pos.y = lerp(s.from.y, s.p.y, k); this.yRender = this.pos.y; this.yaw = dampAngle(this.yaw, s.yaw, 12, dt); this.grounded = true; this.vel.set(0, 0, 0)
+    if (s.how === 'lie') { this.a.sit = 0; this.a.lie = s.out ? smooth(0.25, 1, s.t) : smooth(0, 0.8, s.t); this.pos.y = lerp(s.from.y, s.p.y, k); if (s.out && s.t <= 0) { this.seat = null; this.a.lie = 0 } return }
+    if (s.how === 'lean') { this.a.sit = 0; if (s.out && s.t <= 0) this.seat = null; return }
     this.a.sit = k; this.a.seat = { h: s.h + 0.075, z: 0, knee: 0, spread: 0.07, feet: Math.max(0, s.h - 0.42), swing: s.h > 0.42 ? 0.9 : 0 }; if (s.out && s.t <= 0) { this.seat = null; this.a.sit = 0 }
   }
   private moving(dt: number, wish: THREE.Vector3, run: boolean, jump: () => boolean) {
@@ -88,7 +99,7 @@ export class Player {
     const k = !g ? 3.2 : goal > cur * 0.98 ? (cur < 1 ? 9 : 6.5) : m > 0.02 ? 7 : 10.5; this.vel.x = damp(this.vel.x, tx, k, dt); this.vel.z = damp(this.vel.z, tz, k, dt)
     if (goal > 0.05) { this.heading = Math.atan2(tx, tz); this.yaw = dampAngle(this.yaw, this.heading, g ? (cur > 3.4 ? 9 : 12.5) : 5, dt) }
     // --- jump
-    this.coyote = g ? 0.11 : this.coyote - dt; if (this.coyote > 0 && !this.frozen && jump()) { this.vel.y = 5.75; this.grounded = false; this.coyote = 0; this.a.hop(); this.onJump() }
+    this.coyote = g ? 0.11 : this.coyote - dt; if (this.coyote > 0 && !this.frozen && jump()) { this.vel.y = 5.75 + this.spring; this.grounded = false; this.coyote = 0; this.a.hop(); this.onJump() }
     if (!this.grounded) { this.vel.y -= (this.vel.y < 0.6 ? 19 : 14.5) * dt; this.vel.y = Math.max(this.vel.y, -14) }
     // --- move in small slices so nothing thin is skipped
     const n = Math.max(1, Math.ceil((Math.hypot(this.vel.x, this.vel.z) * dt) / 0.12)), h = dt / n, p = this.pos

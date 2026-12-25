@@ -1,0 +1,40 @@
+/** Elbow: the kitchen's arm. It came with the ceiling, it does the washing-up, and it counts the biscuits. */
+import * as THREE from 'three'
+import { choose, clamp, damp, rnd, smooth } from '../core/math'
+import type { Town } from '../world/town'
+
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), DOWN = V(0, -1, 0), UP = 0.76, LOW = 0.72
+type Job = 'stir' | 'drum' | 'wipe' | 'wave' | 'guard' | 'wag' | 'pat' | 'think' | 'give'
+export class Elbow {
+  private n: Record<'base' | 'arm' | 'fore' | 'hand' | 'spoon', THREE.Object3D>; private o: THREE.Vector3; private rt: THREE.Vector3; private fr: THREE.Vector3; private yaw: number; private lim: [number, number]; private x = 0; private vx = 0; private p = V(); private q = new THREE.Quaternion(); private T = 0; private left = 4; private seen = 0; private greet = 0
+  job: Job = 'stir'; private jar: THREE.Vector3; private pot: THREE.Vector3; private spot = V(); /** is it on to him? */ onto = 0; /** how many it knows about */ stolen = 0; private grudge = 0; /** a tap, a slosh */ onSound = (_w: string, _p: THREE.Vector3) => {}; private lastTap = 0
+  /** somebody whose head could do with a pat */ mum: (() => THREE.Vector3 | null) = () => null; private lid: THREE.Object3D | undefined; private lidHome = V(); /** lid off, 0 to 1 */ ajar = 0
+  constructor(T: Town) {
+    const g = (k: string) => T.nodes.get('el' + k)!; this.n = { base: g('base'), arm: g('arm'), fore: g('fore'), hand: g('hand'), spoon: g('spoon') }; const a = T.data.anchors.elbow; this.o = T.at('elbow'); this.yaw = T.yaw('elbow'); this.rt = V(Math.cos(this.yaw), 0, -Math.sin(this.yaw)); this.fr = V(Math.sin(this.yaw), 0, Math.cos(this.yaw)); this.lim = [a.x0, a.x1]; this.jar = T.at('jar'); this.pot = T.at('pot')
+    this.n.hand.add(this.n.spoon); this.n.spoon.position.set(0, -0.06, 0); this.n.spoon.rotation.set(0, 0, 0); for (const k of ['base', 'arm', 'fore', 'hand'] as const) this.n[k].matrixAutoUpdate = true; this.lid = T.nodes.get('jarlid'); if (this.lid) this.lidHome.copy(this.lid.position); this.p.copy(this.pot).add(V(0, 0.4, 0)); this.x = this.along(this.pot)
+  }
+  get hand() { return this.p } get near() { return this.job === 'guard' && this.p.distanceTo(this.jar) < 0.75 }
+  private along(p: THREE.Vector3) { return p.clone().sub(this.o).dot(this.rt) }
+  private counter(x: number, y = 0.40, out = 0.10) { return this.o.clone().addScaledVector(this.rt, x).addScaledVector(this.fr, -out).setY(this.jar.y + y) }
+  /** a new thing to be getting on with */
+  start(j: Job, secs = 5) { if (j === 'drum' || j === 'think') this.spot = this.counter(rnd(this.lim[0] + 0.2, this.lim[1] - 0.3)); this.job = j; this.left = secs; this.T = 0 }
+  update(dt: number, you: THREE.Vector3, indoors: boolean, eye?: THREE.Vector3) {
+    this.T += dt; this.left -= dt; const T = this.T, d = Math.hypot(you.x - this.jar.x, you.z - this.jar.z), close = indoors && d < 1.55 && Math.abs(you.y - this.jar.y + 0.94) < 1.2, dk = Math.hypot(you.x - this.o.x, you.z - this.o.z)
+    // the biscuits
+    this.seen = close ? this.seen + dt : Math.max(0, this.seen - dt * 0.7); this.grudge = Math.max(0, this.grudge - dt / 120); if (close && this.seen > Math.max(0.12, 0.85 - this.stolen * 0.16) && this.job !== 'guard' && this.job !== 'wag' && this.job !== 'give') this.start('guard', 1e9); if (this.job === 'guard' && !close && this.seen <= 0) this.start('drum', 3)
+    if (indoors && dk < 3.4 && this.greet <= 0 && this.job !== 'guard') { this.greet = 90; this.start('wave', 2.6) } if (dk > 7) this.greet -= dt
+    if (this.left < 0) { const m = this.mum(); this.start(m && Math.random() < 0.3 ? 'pat' : choose<Job>(['stir', 'stir', 'drum', 'wipe', 'think']), rnd(4, 9)) }
+    const spoon = this.job === 'stir'; this.n.spoon.visible = spoon && this.p.distanceTo(this.pot) < 0.9; let g = V(), rot = this.yaw, tip = 0, roll = 0, fast = 5
+    if (this.job === 'stir') { g = this.pot.clone().add(V(Math.cos(T * 2.7) * 0.065, 0.36, Math.sin(T * 2.7) * 0.065)).addScaledVector(this.fr, 0.12); tip = 0.22 + Math.sin(T * 2.7) * 0.06; roll = Math.cos(T * 2.7) * 0.10; if (Math.floor(T * 0.43) !== this.lastTap) { this.lastTap = Math.floor(T * 0.43); this.onSound('slosh', this.p) } }
+    else if (this.job === 'drum') { const b = T * 7, k = Math.floor(b) % 8 < 4; g = this.spot.clone().add(V(0, -0.22 + (k ? Math.abs(Math.sin(b * Math.PI)) * 0.030 : 0), 0)); roll = k ? Math.sin(b * Math.PI) * 0.16 : 0; if (k && Math.floor(b) !== this.lastTap && this.p.distanceTo(g) < 0.1) { this.lastTap = Math.floor(b); this.onSound('tap', this.p) } }
+    else if (this.job === 'wipe') { g = this.counter(-0.75 + Math.sin(T * 1.5) * 0.42, 0.185, 0.02 + Math.sin(T * 3) * 0.06); rot += Math.sin(T * 3) * 0.3 }
+    else if (this.job === 'think') { g = this.spot.clone().add(V(0, 0.45 + Math.sin(T * 1.1) * 0.03, 0)).addScaledVector(this.fr, 0.12); tip = -1.5; roll = Math.sin(T * 0.9) * 0.25; rot = this.yaw + Math.sin(T * 0.6) * 0.5 }
+    else if (this.job === 'pat') { const m = this.mum(); if (!m) this.left = 0; else { const b = Math.max(0, Math.sin(T * 6)); g = m.clone().add(V(0, 0.30 + b * 0.09, 0)); fast = 7; if (T > 2.6) this.left = 0 } }
+    else { const to = Math.atan2(you.x - this.p.x, you.z - this.p.z); rot = to; if (this.job === 'wave') { g = this.o.clone().addScaledVector(this.rt, clamp(this.along(you), this.lim[0], this.lim[1])).addScaledVector(this.fr, 0.42).add(V(0, -0.92, 0)); tip = -2.6; roll = Math.sin(T * 11) * 0.45 * smooth(0.2, 0.5, T) } else if (this.job === 'guard') { g = this.jar.clone().add(V(0, 0.435, 0)); fast = 4.4 + this.stolen; if (this.p.distanceTo(g) < 0.12) { const f = Math.floor(T * 5); if (f % 6 < 3) g.y += Math.abs(Math.sin(T * 5 * Math.PI)) * 0.018 } } else if (this.job === 'wag') { g = this.jar.clone().add(V(0, 0.80, 0)).addScaledVector(this.fr, 0.30); tip = -2.75; roll = Math.sin(T * 12) * 0.55; fast = 9; if (T > 1.5) this.start('guard', 1e9) } else { g = you.clone().add(V(0, 1.45, 0)).sub(this.o.clone().setY(0)); g = this.o.clone().setY(you.y + 1.62).addScaledVector(this.rt, clamp(this.along(you), this.lim[0], this.lim[1])).addScaledVector(this.fr, 0.62); tip = -0.9; fast = 6; if (T > 3) this.start('drum', 4) } }
+    g.y = Math.min(g.y, this.o.y - 0.78); if (eye && indoors && this.job !== 'guard' && this.job !== 'give') { const e = this.along(eye), d = this.along(g) - e; if (Math.abs(d) < 1.15 && Math.abs(eye.clone().sub(this.o).dot(this.fr)) < 1.6) g.addScaledVector(this.rt, (d >= 0 ? 1 : -1) * (1.15 - Math.abs(d))) }
+    // the rail follows the hand, the hand follows its idea, and nobody stops dead
+    const want = clamp(this.along(g), this.lim[0], this.lim[1]); this.vx = damp(this.vx, clamp((want - this.x) * 5, -2.6 - this.stolen * 0.4, 2.6 + this.stolen * 0.4), 9, dt); this.x += this.vx * dt; const S = this.o.clone().addScaledVector(this.rt, this.x).add(V(0, -0.13, 0)); this.p.lerp(g, 1 - Math.exp(-fast * dt)); const v = this.p.clone().sub(S), L = v.length(), max = (UP + LOW) * 0.995; if (L > max) this.p.copy(S).addScaledVector(v, max / L)
+    { const dir = this.p.clone().sub(S), D = clamp(dir.length(), 0.12, max); dir.normalize(); const a = (UP * UP - LOW * LOW + D * D) / (2 * D), h = Math.sqrt(Math.max(0, UP * UP - a * a)), pole = this.fr.clone().multiplyScalar(1).addScaledVector(this.rt, -clamp(this.vx * 0.5, -0.7, 0.7) + 0.25).add(V(0, -0.7, 0)); pole.addScaledVector(dir, -pole.dot(dir)).normalize(); const K = S.clone().addScaledVector(dir, a).addScaledVector(pole, h), N = this.n; N.base.position.copy(this.o).addScaledVector(this.rt, this.x); N.arm.position.copy(S); N.arm.quaternion.setFromUnitVectors(DOWN, K.clone().sub(S).normalize()); N.fore.position.copy(K); N.fore.quaternion.setFromUnitVectors(DOWN, this.p.clone().sub(K).normalize()); N.hand.position.copy(this.p); this.q.slerp(new THREE.Quaternion().setFromEuler(new THREE.Euler(tip, rot, roll, 'YXZ')), 1 - Math.exp(-14 * dt)); N.hand.quaternion.copy(this.q) }
+    if (this.lid) { this.lid.position.copy(this.lidHome).add(V(0, this.ajar * 0.22, 0)).addScaledVector(this.rt, this.ajar * 0.14); this.lid.rotation.z = -this.ajar * 0.6 }
+  }
+}

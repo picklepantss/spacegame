@@ -36,6 +36,8 @@ export abstract class Place {
   interrupt(_n: Npc, _also?: Npc) {}
   /** something is going on, and it isn't about them: idle remarks can wait */
   hushed(_n: Npc) { return false }
+  /** put things back how the record says they were left */
+  recall() {}
   /** just before and just after you're here */
   arrive() {}
   leave() {}

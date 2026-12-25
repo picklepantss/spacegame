@@ -72,4 +72,14 @@ Everybody's state is plain data: a profile, a temperament, memories, relationshi
 
 ## Where it has got to
 
-Nothing yet. The list below is filled in as things ship.
+**1. A home you can touch: done.** You wake up in number six, in your pyjamas, because the clock says so and then because Mum does.
+
+- *Bedroom:* the bed (lie down, five more minutes), the window, the shelf that fills up with what you've done, the posters, the comic, the wardrobe (hoodie, pyjamas, the jumper), the computer with "What I Did On Saturday" that writes itself out of what you really did, Bumper Moon with four opponents in order of difficulty (Nib, Dad, Early, Mum), and Norm.
+- *Downstairs:* the television with its five programmes and one lot of static, the washing, the fridge with its going-round shelves, cereal, a seat at the table with the family, the biscuit jar, and Elbow, who guards it.
+- *Landing:* the photographs. They are photographs of the actual characters.
+- *Saving:* one save, in the browser. "Carry on" on the title, "Start Saturday over" in the pause menu.
+- *Where the code is:* `src/home/` (one file per thing), `src/life/diary.ts` (what has happened, and the save), `art/homely.py` (the small objects), `art/player.py` (Ham's other clothes).
+
+*Checked by walking a grid over every floor of the house, facing eight ways, and listing what can be used from where: everything can.*
+
+**2 to 6: not started.** What happens downstairs is still the family's old evening routine. That's next.

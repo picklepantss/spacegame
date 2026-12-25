@@ -1160,6 +1160,8 @@ The towers are the first place where nobody stands on a mark waiting for the pla
 
 The street has its own evening. Most of the time it's quiet. Every so often something happens to somebody, whether or not you're looking, and the people near it notice. The direction for this is in [ALIVENESS.md](ALIVENESS.md).
 
+The phase after that is about living here: Ham's home first, then the family, then a friend. The direction is in [A_LIFE_OF_YOUR_OWN.md](A_LIFE_OF_YOUR_OWN.md); the plan and how far it has got are in [SATURDAY.md](SATURDAY.md).
+
 | File | What it does |
 | --- | --- |
 | `src/life/incidents.ts` | `Incidents`: decides whether now is a good moment. Every incident says who it needs, how good a moment this is, and how long before it may happen again. Small, medium and big ones have separate quiet times; anything can be interrupted, and everybody is put back |

@@ -1,0 +1,20 @@
+/** What I Did On Saturday, by Ham. The computer writes it up as he goes along, and only from things that actually happened. */
+import type { Diary } from '../life/diary'
+const some = (n: number, a: string, b: (n: number) => string) => (n === 1 ? a : b(n))
+const LINES: Record<string, (n: number, d: Diary) => string> = {
+  'got up': (_, d) => some(d.times('five more') + 1, 'I got up straight away.', n => (n > 3 ? 'I got up. I had help.' : 'I got up, eventually.')),
+  'breakfast': n => some(n, 'I had breakfast. It was looking at me.', k => `I had breakfast ${k} times. It is the most important meal, so I had it the most.`),
+  'jelly': n => some(n, 'I had some jelly and for a while I was very good at jumping.', () => 'I had more jelly. It was for science.'),
+  'banana': () => 'I ate a blue banana. It tasted of Tuesday.', 'cake': n => some(n, 'I touched the cake. The cake has a force field.', () => 'I touched the cake again. It still has a force field.'),
+  'sandwich': () => 'Somebody ate Dad\u2019s sandwich. We may never know who.', 'milk': () => 'I drank some milk from a cone. It was a round cow.', 'lettuce': () => 'I said good morning to the lettuce.',
+  'biscuit': n => some(n, 'I had one biscuit. The arm did not see.', k => `I had ${k} biscuits. The arm says it knows about all of them.`), 'no biscuit': () => 'The arm told me no.',
+  'norm': () => 'I met Norm. He lives under my bed. He has lovely manners.', 'norm biscuit': () => 'I gave Norm a biscuit. He said nobody had ever.', 'tin': () => 'I looked in my tin. It is private so I will not say.',
+  'comic': n => some(n, 'I read Captain Mop number 44. I did not cry.', () => 'I read Captain Mop number 44 again. I still did not cry.'), 'window': () => 'I looked out of the window. Everybody was out there being busy.', 'lay down': n => some(n, 'I had a lie down.', k => `I had ${k} lie downs.`),
+  'beat NIB': () => 'I beat Nib at Bumper Moon. She says she let me.', 'beat DAD': () => 'I beat Dad at Bumper Moon. He was very nice about it.', 'beat EARLY': () => 'I beat Early\u2019s ghost at Bumper Moon. I am going to tell everybody.', 'beat MUM': () => 'I BEAT MUM. AT BUMPER MOON. I HAVE BEATEN MUM.', 'lost': n => some(n, 'I lost at Bumper Moon. The paddle is sticky.', k => `I lost at Bumper Moon ${k} times. The paddle is very sticky.`),
+  'telly': () => 'I watched the television. I am fairly sure it wasn\u2019t soup.', 'pyjamas out': () => 'I went outside in my pyjamas. It is not against the law. I checked with a scooter.', 'jumper out': () => 'I wore Gran\u2019s jumper in public. People were brave about it.', 'homework': () => 'I did some homework. This is also homework, so that is two.',
+  'dough 1': () => 'I found a bit of bread that was having a thought.', 'dough 2': () => 'I found some more of the bread.', 'dough 3': () => 'I found the last of the bread.', 'dolores': () => 'I took Dolores home. Nino gave me a slice and cried on it.', 'hummed': () => 'I hummed at a door. It hummed back.',
+  'caught pizza': n => some(n, 'I caught a falling pizza. With my HANDS.', k => `I caught ${k} falling pizzas. I am basically staff.`), 'caught melon': () => 'I caught Mr. Dreel\u2019s melon. It was going quite fast.', 'raced early': () => 'I raced Early. We don\u2019t need to talk about who won.', 'beat early': () => 'I beat Early in a race. An actual one.', 'hoop': n => some(n, 'I got it in the hoop. Nobody saw.', k => `I got it in the hoop ${k} times. Nobody saw any of them.`), 'telescope': () => 'I looked through the telescope. Space is still there.', 'can': n => some(n, 'I had a can.', k => `I had ${k} cans.`), 'towers': () => 'I went to Meridian Towers, where it is always night. They don\u2019t mind.', 'gerald': () => 'I patted Gerald. All of him. It took a while.',
+}
+export function essay(d: Diary): string[] { const l = d.list.filter(([k]) => LINES[k]).map(([k, n]) => LINES[k](n, d)); return l }
+export const verdict = (n: number) => (n < 3 ? 'SO FAR: NOT MUCH. GO OUTSIDE.' : n < 7 ? 'SO FAR: PROMISING. NEEDS MORE VERBS.' : n < 13 ? 'SO FAR: A PROPER SATURDAY.' : 'SO FAR: NOBODY WILL BELIEVE THIS.')
+export const known = (k: string) => k in LINES
