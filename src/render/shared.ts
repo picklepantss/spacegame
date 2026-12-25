@@ -14,16 +14,21 @@ export const U = {
   uInk: { value: new THREE.Vector4(3.4, 1.0, 0.001, 0.62) },
   uRes: { value: new THREE.Vector2(1, 1) },
   uPower: { value: 1 }, // station lighting level
+  /** things that make plants lean out of the way: x, z, how hard, how far. First is whoever is playing */
+  uShy: { value: [new THREE.Vector4(0, 0, 0, 1), new THREE.Vector4(0, 0, 0, 1)] },
   uSoft: { value: 0 }, // 0: orange street lamps, 1: the calmer light indoors
 }
 
 export const PARS_V = /* glsl */`
-  uniform float uTime; uniform vec4 uInk;
+  uniform float uTime; uniform vec4 uInk; uniform vec4 uShy[2];
   vec3 swayed(vec3 p, float s) {
     if (s <= 0.0) return p;
     float t = uTime * 1.15 + p.x * 0.7 + p.z * 0.9;
     p.x += (sin(t) + 0.45 * sin(t * 2.3 + 1.0)) * 0.055 * s;
     p.z += (cos(t * 0.83) + 0.4 * sin(t * 1.9)) * 0.055 * s;
+    #ifndef ACTOR
+    for (int i = 0; i < 2; i++) { vec2 d = p.xz - uShy[i].xy; float l = length(d), k = uShy[i].z * s * smoothstep(0.25, 0.5, l) * (1.0 - smoothstep(0.5, 0.5 + uShy[i].w, l)); if (k > 0.0) { p.xz += d / l * k * 0.42; p.y -= k * 0.10; } }
+    #endif
     return p;
   }
   float inkPx(float d) { return mix(uInk.x, uInk.y, smoothstep(3.0, 48.0, d)); }

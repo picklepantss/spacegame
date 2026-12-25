@@ -5,6 +5,7 @@ import { Bench, Dough, Dreel, Fenn, Gerald, Nino, Oort, Rope, Vander } from '../
 import { Diner, Mum } from '../characters/family'
 import { Ctx, Npc, Path } from '../characters/npc'
 import { story } from '../gameplay/story'
+import { Street } from '../gameplay/street'
 import { booth } from '../gameplay/travel'
 import { casts } from '../render/shadow'
 import { Crew } from '../world/crew'
@@ -19,7 +20,7 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
 /** Perigee Lane: eight houses, one pizza place, a bus that never quite leaves. */
 export class Perigee extends Place {
   readonly id = 'perigee'; readonly title = 'Perigee Lane'; readonly sub = 'Saturday, probably'
-  declare town: Lane; gear = new Gear(); robots = new Robots(); shuttle!: Shuttle; private rope = new Rope(); private lastDoor = 0
+  declare town: Lane; gear = new Gear(); robots = new Robots(); shuttle!: Shuttle; private rope = new Rope(); private lastDoor = 0; /** everything that happens here without being asked */ street!: Street; /** keep the shop doors open for somebody with their arms full */ shopHold = 0
   cast!: { bench: Bench; dreel: Dreel; vander: Vander; gerald: Gerald; fenn: Fenn; nino: Nino; oort: Oort; dough: Dough[]; scooter: Scooter; mum: Mum; dad: Diner; nib: Diner }
   /** a pizza box that is definitely not his */ private box = new THREE.Group(); private lid(open: boolean) { this.box.children[0].visible = open; this.box.children[1].visible = !open } private boxHome = V(); private boxHid = V(); private boxDone = false; boxSeen = false; private benchT = 9; private benchN = 0
   start() { return { p: V(-0.15, 0.2, 4.2), yaw: Math.PI } }
@@ -42,9 +43,14 @@ export class Perigee extends Place {
     this.shuttle = new Shuttle(new Path([[60, -34.7], [44, -34.6], ...circuit(road, 2, road.length - 3, 1.5, 4.25), [44, -31.6], [60, -31.4], [66, -33]], true), mv.get('shuttle')!, T, T.at('busstop'), crew); { const w = mv.get('shuttle_glass') as THREE.Mesh; w.material = (T.nodes.get('bubbles') as THREE.Mesh).material; w.position.set(0, 0, 0); mv.get('shuttle')!.add(w) } for (let i = 0; i < 4; i++) { const o = this.robots.item('paperplane'); o.visible = false; this.g.add(o); crew.planes.push({ o, v: V(), t: 0 }) } crew.onChat = (h, w, p) => { if (G.mode !== 'title') G.sound.chat(h, w, p) }; this.g.add(this.shuttle.g); col.solids.push(this.shuttle.solid); c.fenn.bus = this.shuttle.pos
     { const P = this.shuttle.path; let best = 1e9; for (let s = P.len * 0.5; s < P.len; s += 0.5) { const q = P.at(s), d = Math.hypot(q.x - 3.4, q.z + 17.5); if (d < best) { best = d; this.shuttle.s = s } } this.shuttle.yaw = Math.PI }
     { const set = dress(await track(loadGLB('comedy.glb')), 'world'), y = T.yaw('bench1'), l = V(Math.cos(y), 0, -Math.sin(y)), f = V(Math.sin(y), 0, Math.cos(y)), at = (a: number, b: number) => { const p = b1.clone().addScaledVector(l, a).addScaledVector(f, b); p.y = col.ground(p.x, p.z) + 0.015; return p }; const o = this.box; for (const n of ['boxopen', 'boxshut']) { const b = set.get(n)!; b.removeFromParent(); b.position.set(0, 0, 0); casts(b); o.add(b) } this.lid(true); this.boxHome.copy(at(-1.10, 0.80)); this.boxHid.copy(at(-0.42, -0.02)); o.position.copy(this.boxHome); o.rotation.y = y - 0.25; this.g.add(o) }
-    c.scooter.s = 66; return this
+    c.scooter.s = 66
+    for (const n of [c.dreel, c.vander, c.fenn, c.nino, c.oort, c.mum, c.dad, c.nib]) n.personality(); for (const p of [c.dad.perf!, c.nib.perf!]) p.turn = 0.8; c.scooter.pip.personality(); c.dreel.a.act.busy.L = c.dreel.a.act.busy.R = c.vander.a.act.busy.R = c.scooter.pip.a.act.busy.L = c.scooter.pip.a.act.busy.R = c.oort.a.act.busy.L = true
+    this.street = new Street(this.game, this); await this.street.load(); this.npcs.push(this.street.early, this.street.presto); this.settle(this.street.early, this.street.presto); return this
   }
-  story() { story(this.game, this); booth(this.game, this) }
+  story() { story(this.game, this); booth(this.game, this); for (const f of this.street.talks) f() }
+  interrupt(n: Npc, also?: Npc) { this.street.interrupt(n, also) }
+  leave() { this.street.leave(); super.leave() }
+  hushed(n: Npc) { return this.street.hushed(n) }
   async drink(v: string) { const G = this.game; const c = G.bits.get('can')!.clone(); c.scale.setScalar(1.15); const p = this.town.at(v + 'can'); this.town.vendT[v === 'vend1' ? 0 : 1] = 1.6; G.sound.clunk(p); G.player.take(c, 'drink'); await G.wait(1.5) }
   goal() { const q = this.game.quest; return q.hummed ? 'Nothing needs doing. Something behind the hatch knows the tune.' : q.done ? 'Dolores is home. She mentioned a round door at the end of the alley.' : q.found === 3 ? 'All of Dolores is in your backpack. Take her back to Nino at Saturnino\u2019s.' : q.met ? `Find Nino\u2019s runaway sourdough (${q.found} of 3). She likes a view, a swing and her programmes.` : 'Nothing much on. Somebody is shouting at a jar in Saturnino\u2019s.' }
   inside() { const s = this.town.at('shop'), y = this.town.yaw('shop'), d = this.game.player.pos.clone().sub(s), x = d.x * Math.cos(y) - d.z * Math.sin(y), z = d.x * Math.sin(y) + d.z * Math.cos(y); return Math.abs(x) < 5.4 && Math.abs(z) < 4.3 }
@@ -53,22 +59,22 @@ export class Perigee extends Place {
   movers(): Mover[] { return [{ p: this.cast.scooter.pos, r: 0.5 }] }
   ignores(n: Npc, p: THREE.Vector3) { const c = this.cast; return n === c.gerald || (n === c.vander && p === c.gerald.pos) }
   asleep(n: Npc) { if (n instanceof Dough && n.state === 'gone') { n.solid.off = true; return true } return false }
-  visible(n: Npc, d: number) { if (n instanceof Diner) return d < this.town.reach.value; return n instanceof Dough || d < 62 }
+  visible(n: Npc, d: number) { if (n.away) return false; if (n instanceof Diner) return d < this.town.reach.value; return n instanceof Dough || d < 62 }
   update(x: Ctx, movers: Mover[]) {
     const G = this.game, c = this.cast, P = G.player, dt = x.dt, bus = this.shuttle
-    x.movers = movers.filter(m => m.p !== c.scooter.pos); if (bus.g.visible) { const s = Math.sin(bus.yaw), k = Math.cos(bus.yaw); for (const o of [-2, 0, 2]) x.movers.push({ p: bus.pos.clone().add(V(s * o, 0, k * o)), r: 1.1 }) } c.scooter.update(x); if (c.scooter.bell) G.sound.ding(c.scooter.pos)
-    x.movers = movers; this.robots.update(x); bus.update(x); if (bus.blocked > 0.35 && bus.honk <= 0 && bus.g.visible) { bus.honk = 4; G.sound.honk(bus.pos) } bus.honk -= dt
+    x.movers = movers.filter(m => m.p !== c.scooter.pos); if (bus.g.visible) { const s = Math.sin(bus.yaw), k = Math.cos(bus.yaw); for (const o of [-2, 0, 2]) x.movers.push({ p: bus.pos.clone().add(V(s * o, 0, k * o)), r: 1.1 }) } c.scooter.update(x); if (c.scooter.bell) { G.sound.ding(c.scooter.pos); this.street.tell({ what: 'bell', at: c.scooter.pos.clone(), tone: 'loud', size: 0.35, reach: 7, heard: true, by: [c.scooter.pip] }) }
+    x.movers = movers; this.robots.update(x); bus.update(x); if (bus.blocked > 0.35 && bus.honk <= 0 && bus.g.visible) { bus.honk = 4; G.sound.honk(bus.pos); this.street.tell({ what: 'honk', at: bus.pos.clone(), tone: 'loud', size: 0.6, reach: 16, heard: true }) } bus.honk -= dt
     this.rope.mesh.visible = c.vander.a.root.visible; if (this.rope.mesh.visible) this.rope.set(c.vander.a.bonePos('handR').add(V(0, -0.05, 0)), c.gerald.a.bonePos('neck').add(V(0, 0.05, 0)), 1.9, c.gerald.pos.y)
-    this.town.update(dt, c.mum.what === 'door' ? [P.pos, c.dreel.pos, c.mum.pos] : [P.pos, c.dreel.pos], G.rig.cam.position); if (this.town.door.want !== this.lastDoor) { this.lastDoor = this.town.door.want; G.sound.door(this.town.at('shopdoor')) }
-    this.gear.update(dt, P.pos, G.rig.cam.position); this.benchLife(dt)
+    this.shopHold -= dt; { const o = c.mum.what === 'door' ? [P.pos, c.dreel.pos, c.mum.pos] : [P.pos, c.dreel.pos]; if (this.shopHold > 0) o.push(this.town.at('shopdoor')); this.town.update(dt, o, G.rig.cam.position) } if (this.town.door.want !== this.lastDoor) { this.lastDoor = this.town.door.want; G.sound.door(this.town.at('shopdoor')) }
+    this.gear.update(dt, P.pos, G.rig.cam.position); this.street.update(x, movers); this.benchLife(dt)
   }
   /** what Plunk and Iris get up to when nobody has started a conversation */
   private benchLife(dt: number) {
     const G = this.game, B = this.cast.bench, P = B.plunk.perf!, I = B.iris.perf!, d = B.plunk.near; if (d > 26 && this.boxDone) { this.boxDone = false; this.lid(true); this.box.position.copy(this.boxHome); this.box.rotation.y = this.town.yaw('bench1') - 0.25 }
-    if (G.mode !== 'play' || G.dir.busy || B.plunk.talking) return; const me = G.player, seen = () => me.a.bonePos('head').add(V(0, 0.15, 0))
+    if (G.mode !== 'play' || G.dir.busy || B.plunk.talking || B.plunk.hold || !P.free) return; const me = G.player, seen = () => me.a.bonePos('head').add(V(0, 0.15, 0))
     // you've seen the box. He's seen you see the box
     if (!this.boxDone && d < 5.2 && Math.cos(Math.atan2(me.pos.x - B.plunk.pos.x, me.pos.z - B.plunk.pos.z) - B.plunk.yaw) > 0.1) { this.boxDone = true; void G.dir.run('box', guiltyPlunk(G.stage, P, seen, this.box, this.boxHid, { side: -1, quiet: this.boxSeen, shut: () => { this.lid(false); G.sound.act('clap', this.box.position) } })); this.boxSeen = true; this.benchT = 12; return }
-    if (d > 15) return; this.benchT -= dt; if (this.benchT > 0) return; this.benchT = 13 + Math.random() * 14; const n = this.benchN++ % 3; void G.dir.run('bench', n === 0 ? sideEye(G.stage, P, I) : n === 1 ? oldStory(G.stage, P, I) : yawns(G.stage, d < 4.5 && me.vel.length() < 0.2 && !me.seated ? [P, I, me.perf] : [P, I]))
+    if (d > 15) return; this.benchT -= dt; if (this.benchT > 0) return; this.benchT = 20 + Math.random() * 22; const n = this.benchN++ % 3; void G.dir.run('bench', n === 0 ? sideEye(G.stage, P, I) : n === 1 ? oldStory(G.stage, P, I) : yawns(G.stage, d < 4.5 && me.vel.length() < 0.2 && !me.seated ? [P, I, me.perf] : [P, I]))
   }
   mix() { const T = this.town; return { music: T.at('jukebox'), inside: this.inside(), open: T.door.open, engine: { p: this.shuttle.pos, v: this.shuttle.sound }, hum: T.at('hatch'), awake: this.game.quest.done, water: null } }
 }

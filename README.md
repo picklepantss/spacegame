@@ -52,6 +52,8 @@ python art/player.py         # Ham
 python art/npcs.py plunk     # one neighbour, or no name for all of them
 python art/family.py mum     # Ham's mum, dad or little sister
 python art/lot.py tank --draft --as tank   # one home on an empty lot: open look.html?d=_lottank
+python art/early.py          # Early, always late
+python art/presto.py         # Presto the pizza robot, the melon, and props for incidents
 python art/bits.py           # fries, pizza slice, drinks can
 python art/comedy.py         # pizza boxes, the stage, and other props for scenes
 ```

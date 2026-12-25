@@ -18,6 +18,7 @@ export class FaceRig {
   /** the numbers on screen right now */
   now: Feel = { ...CALM }; private v: Feel = FEEL_KEYS.reduce((o, k) => { o[k] = 0; return o }, {} as Feel); m: MouthShape = { ...SHAPES.smile }
   /** a mouth with something in it does what eating needs, whatever the rest of the face is feeling */ mouthful: Mouth | null = null
+  /** how shut the eyes are this instant, for faces drawn some other way */ shut = 0; get gx() { return this.lx } get gy() { return this.ly }
   /** a loud voice opens wider */ volume = 1; /** set to pose the whole thing by hand (the studio does) */ over: Partial<Feel> | null = null
   private from: Look | null = null; private to: Look | null = null; private k = 0; private want = 0; private left = Infinity; private speed = 1; private snap = 1
   private blinkT = rnd(1, 4); private blink = 0; private slow = 0.17; private flap = 0; private say: Partial<MouthShape> | null = null; private sayK = 0; private lx = 0; private ly = 0; private sacT = 0; private sacX = 0; private sacY = 0; private mould: Moulds | null = null; private size = 0.1; private t = rnd(50); private wink = 0; private winkS = 1
@@ -32,6 +33,7 @@ export class FaceRig {
   blinkNow(secs = 0.17) { this.blink = 1; this.slow = secs; this.blinkT = rnd(1.2, 4) }
   winkNow(side = 1) { this.wink = 1; this.winkS = side }
 
+  /** no cheeks to speak of */ stiff() { this.mould = null }
   /** find the cheeks and the chin from the shape of the head, so every species can puff and gape */
   fit(mouth: THREE.SkinnedMesh, body: THREE.SkinnedMesh | null, u: Moulds) {
     const P = mouth.geometry.getAttribute('position'), n = P.count, c = V(), b = new THREE.Box3(), p = V(); for (let i = 0; i < n; i++) { p.fromBufferAttribute(P, i); b.expandByPoint(p); c.add(p) } c.divideScalar(n); const w = b.max.x - b.min.x, h = Math.hypot(b.max.y - b.min.y, b.max.z - b.min.z) * 0.98, s = this.a.meta.mouthScale ?? 1, W = w / s; this.mould = u; this.size = W
@@ -55,7 +57,7 @@ export class FaceRig {
     const mr = talk ? 42 : 20 * Math.max(0.6, L); for (const q of MOUTH_KEYS) this.m[q] = damp(this.m[q], g[q], q === 'grit' ? 1e3 : mr, dt); this.m.grit = K > 0.3 ? 0 : gk
     if (a.mouthMat) setMouth(a.mouthMat, this.m, this.t)
     // --- blinking, at the pace of the feeling
-    this.blinkT -= dt * Math.max(0, n.blink); if (this.blinkT < 0) { this.blink = 1; this.slow = n.open < 0.55 ? 0.24 : 0.17; this.blinkT = Math.random() < 0.18 ? 0.22 : rnd(1.6, 5.5) } this.blink = Math.max(0, this.blink - dt / this.slow); const q0 = 1 - this.blink, b = this.blink > 0 ? smooth(0, 0.35, q0) * smooth(1, 0.55, q0) : 0; this.wink = Math.max(0, this.wink - dt / 0.55); const wk = smooth(0, 0.2, this.wink) * smooth(1, 0.8, this.wink)
+    this.blinkT -= dt * Math.max(0, n.blink); if (this.blinkT < 0) { this.blink = 1; this.slow = n.open < 0.55 ? 0.24 : 0.17; this.blinkT = Math.random() < 0.18 ? 0.22 : rnd(1.6, 5.5) } this.blink = Math.max(0, this.blink - dt / this.slow); const q0 = 1 - this.blink, b = this.blink > 0 ? smooth(0, 0.35, q0) * smooth(1, 0.55, q0) : 0; this.wink = Math.max(0, this.wink - dt / 0.55); const wk = smooth(0, 0.2, this.wink) * smooth(1, 0.8, this.wink); this.shut = sat(b)
     // --- eyes are never quite still
     this.sacT -= dt * lerp(0.4, 1, sat(n.dart)); if (this.sacT < 0) { this.sacT = n.dart > 1.4 ? rnd(0.12, 0.6) : rnd(0.5, 2.4); const r = n.dart; this.sacX = rnd(-0.12, 0.12) * r; this.sacY = rnd(-0.07, 0.07) * r } const tr = n.shake * 0.02
     this.lx = damp(this.lx, clamp(a.gaze.yaw + this.sacX + n.lookX + a.glance.x, -0.72, 0.72), 30, dt); this.ly = damp(this.ly, clamp(a.gaze.pitch + this.sacY + n.lookY + a.glance.y, -0.52, 0.52), 30, dt)

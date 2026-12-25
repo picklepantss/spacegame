@@ -128,10 +128,12 @@ export function* yawns(s: Stage, line: Performer[]): Script {
 export function* sideEye(s: Stage, P: Performer, I: Performer): Script {
   I.free = false; try { I.glance(face(P), 60); I.feel('disbelief', 0.9); yield 1.5; I.unlook(); I.look(face(P)); yield 1.1; P.look(face(I), 2.6); yield 0.8; P.feel('innocent', 1); yield 1.0; I.blink(0.6); yield 0.7; I.unlook(); I.do('eyeroll'); yield 1.8; P.settle() } finally { release([I]); P.unlook() } void s
 }
-/** The one about the vending machine. She has heard it. Her mouth knows the words. */
+/** He has five stories. She has heard all of them. Her mouth knows the words. */
+const TALES: [string, string][] = [['So I said, \u201Ckeep the change!\u201D', 'To a vending machine.'], ['The captain looks at me. I look at the captain\u2014', 'It was a mirror.'], ['And THAT is why I\u2019m not allowed near the fountain.', 'It was a puddle.'], ['It was THIS big, and it was after ME.', 'It was a moth.'], ['And I\u2019ve still got the shoe!', 'You\u2019re wearing it.']]
+let tale = Math.floor(Math.random() * TALES.length)
 export function* oldStory(s: Stage, P: Performer, I: Performer): Script {
-  cast([P, I]); try {
-    P.look(face(I)); I.glance(face(P), 60); I.feel('bored', 1); const n = s.line(P, 'So I said, \u201Ckeep the change!\u201D', 'delighted', 1); P.do('thisbig', { size: 0.9 }); yield n * 0.45; I.b.talking = n * 0.5; yield n * 0.55 + 0.2; P.hush()
-    P.feel('proud', 1); yield 1.1; I.unlook(); I.look(face(P)); s.line(I, 'To a vending machine.', 'sarcastic', 1); yield 1.5; I.hush(); P.do('laugh', { size: 0.8 }); P.feel('delighted', 1); yield 1.2; I.feel('happy', 1); yield 1.3
+  const [his, hers] = TALES[(tale = (tale + 2) % TALES.length)]; cast([P, I]); try {
+    P.look(face(I)); I.glance(face(P), 60); I.feel('bored', 1); const n = s.line(P, his, 'delighted', 1); P.do('thisbig', { size: 0.9 }); yield n * 0.45; I.b.talking = n * 0.5; yield n * 0.55 + 0.2; P.hush()
+    P.feel('proud', 1); yield 1.1; I.unlook(); I.look(face(P)); s.line(I, hers, 'sarcastic', 1); yield 1.5; I.hush(); P.do('laugh', { size: 0.8 }); P.feel('delighted', 1); yield 1.2; I.feel('happy', 1); yield 1.3
   } finally { release([P, I]) }
 }

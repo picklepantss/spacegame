@@ -1156,23 +1156,52 @@ The towers are the first place where nobody stands on a mark waiting for the pla
 
 **Adding somebody.** A model from `art/towers.py`, a card in `cast.ts`, a personality in `profiles.ts`, and a list of errands.
 
+## Things that happen on Perigee Lane
+
+The street has its own evening. Most of the time it's quiet. Every so often something happens to somebody, whether or not you're looking, and the people near it notice. The direction for this is in [ALIVENESS.md](ALIVENESS.md).
+
+| File | What it does |
+| --- | --- |
+| `src/life/incidents.ts` | `Incidents`: decides whether now is a good moment. Every incident says who it needs, how good a moment this is, and how long before it may happen again. Small, medium and big ones have separate quiet times; anything can be interrupted, and everybody is put back |
+| `src/life/notice.ts` | `Notice`: tell it that something happened, how loud and how funny, and everybody within reach reacts by distance, line of sight, what they're doing and who they are, one after another rather than all at once |
+| `src/life/temper.ts` | Temperament as numbers: energetic, anxious, mischievous, dramatic, sleepy, curious, grumpy, overconfident, shy, easily distracted |
+| `src/life/bonds.ts` | `Bonds`: who likes whom, and small memories ("caught a box", "beat Early in a race"). Kept in the browser between visits, a few hundred bytes |
+| `src/life/steer.ts` | `Steer`: takes somebody off their usual round, past the furniture and each other, and sees them back to it |
+| `src/world/stack.ts` | A tower of boxes that leans, slips and settles; it can be loaded, tipped, caught and dropped |
+| `src/world/presto.ts`, `melon.ts` | Presto and his face made of lights; a melon that would rather not be supper |
+| `src/characters/early.ts` | Early, who is a `Resident` with a window, a staircase and one shoe |
+| `src/gameplay/street.ts` | The place all of that meets: carrying things, saying things, greeting friends in passing, reacting to somebody running by |
+| `src/gameplay/street-pizza.ts`, `street-late.ts`, `street-small.ts` | The incidents themselves |
+
+**What can happen**
+
+- *The pizza run.* Fourteen boxes, one trip. Presto nearly drops one, or does drop one, or does it perfectly and has nobody to tell. If you're underneath, you can catch it; then give it back, share it with Plunk and Iris, hand it in to Nino, or feed Gerald.
+- *"I'M COMING!"* Early shouts from his window, loses to the stairs, bursts out hopping into a shoe, runs straight past you, and then tags along for a while. You can race him.
+- *Smaller ones:* a melon escapes from Mr. Dreel's shopping; Mr. Dreel's door wants last week's password; Plunk falls asleep on Iris; a joke nearly takes Plunk off the bench; Gerald smells pizza and Mrs. Vandersloop goes with him; Mrs. Oort's laundry leaves; somebody waves at you and it wasn't you; Crumb hunts a flyer that is stuck to Crumb; Nino's dough stays on the ceiling; Fenn falls asleep waiting for the shuttle; Mum has one more thing to say.
+
+**Rhythm.** In a five-minute walk there are six or seven of these, with gaps of ten to forty seconds. The two big ones both happen early on your first visit, and after that at most every couple of minutes; sometimes they happen at once. Passing remarks wait for a gap in the conversation.
+
+**Adding one.** An incident is `{ id, size, rest, who, when, play }`. `when` returns 0 for "not now" or a number for how good the moment is; `play` is a scene, written as a list of beats. In development, `game.place.street.inc.start('nap')` plays one, `street.force.pizza = 'drop'` picks a variation, and `street.inc.log` says what has happened.
+
+**Another street.** `Incidents`, `Notice`, `Steer`, `Bonds` and the temperaments know nothing about Perigee Lane. Meridian Towers needs its own list of incidents and nothing else.
+
 ## Phase by phase
 
 | Phase | State |
 | --- | --- |
 | 1. Facial and physical acting (Ham, Plunk, Iris) | Working in the game and in the rehearsal room |
-| 2. The overloaded pizza robot | Not started |
-| 3. "I'm coming!" | Not started |
-| 4. Autonomous social life | Part of it works in Meridian Towers: nine residents with errands, small talk and no fixed posts. Plunk, Iris, Pip, Sprout and Nino, and plans made between friends, are still to come |
-| 5. Environmental event system | Not started |
+| 2. The overloaded pizza robot | Working: four variations, five ways to join in |
+| 3. "I'm coming!" | Working, on its own or during the pizza run |
+| 4. Autonomous social life | Part of it works in Meridian Towers: nine residents with errands, small talk and no fixed posts. On Perigee Lane the neighbours have temperaments, friendships and small memories, but still follow their rounds between incidents. Plans made between friends are still to come |
+| 5. Environmental event system | Working on Perigee Lane with thirteen incidents. Meridian Towers has none yet |
 | 6. Optional language intelligence | Not started; nothing in the game needs a language model |
 
 ## Limits known today
 
-- On Perigee Lane, neighbours still follow fixed paths or stand at posts. In Meridian Towers they choose errands, but have no moods, plans or memories of each other yet.
-- Nothing persists between visits except the settings.
-- Ham, Plunk, Iris and the nine residents of Meridian Towers have their own body language. Everybody else has the full set of faces but keeps the older, simpler movement.
-- Scenes are written for a place and a cast. Nothing chooses or combines them yet; that is phases 4 and 5.
+- On Perigee Lane, neighbours still follow fixed rounds or stand at posts when nothing is happening to them; only Early decides for himself where to go. In Meridian Towers they choose errands, but have no incidents or friendships yet.
+- What people remember is small: that you raced, helped, or saw something. Few lines depend on it so far.
+- Pip, Sprout, Crumb and the doughs keep the older, simpler movement. Everybody else has their own body language.
+- An incident belongs to one place and a fixed cast.
 - When both arms go right up, Plunk's armpits show stretched ink lines, and Ham's hands can brush his eyes in the widest waves.
 - In Meridian Towers it is always about eleven at night. Only flat 802 can be walked into; the other doors answer the bell, and residents come and go through 801 and 803.
 - Speed has only been measured in a software renderer. It has never been timed on a real phone or graphics card, and nobody has listened to the new sounds on real speakers.

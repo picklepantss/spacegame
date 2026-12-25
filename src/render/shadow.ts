@@ -14,7 +14,11 @@ export class Shadow {
         #include <skinbase_vertex>
         vec3 transformed = position;
         #include <skinning_vertex>
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(transformed, 1.0); }`,
+        mat4 M = modelViewMatrix;
+        #ifdef USE_INSTANCING
+          M = M * instanceMatrix;
+        #endif
+        gl_Position = projectionMatrix * M * vec4(transformed, 1.0); }`,
     fragmentShader: `void main() { gl_FragColor = vec4(1.0); }`, side: THREE.DoubleSide,
   })
   constructor(size: number, private span = 15) {

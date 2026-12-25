@@ -56,6 +56,9 @@ PAL = dict(
     fern2='#4fa596', fern2dk='#357d74', frond='#2f7a6a', frondlt='#8cd0a4', cargo='#6d7a48', cargodk='#566138', fern3='#7f8fd8', fern3dk='#5c6ab4', frond3='#c9a0e0', plumcoat='#6b4470', plumcoatdk='#533358',
     obb='#5f93b8', obbdk='#457595', obbbelly='#8fbcd2', navyshirt='#38406e', navyshirtdk='#2b3158',
     colonel='#a9cbb0', coloneldk='#7fa58c', whisker='#b9583a', towelc='#efe4d4', towelstripe='#3f5f9a', ribbon1='#4b6aa8', ribbon2='#c23b3c',
+    # number one's box room, and the pizza robot
+    early='#ee7f56', earlydk='#d05c3f', earlyhair='#6b3550', earlyjkt='#3f6fb0', earlyslv='#efe2c8', earlypj='#e9dcc8', earlypj2='#7fb0c8', earlysock='#f2c94a', earlyshoe='#34b3a6', earlypack='#7a62b0', earlypack2='#5f4a92',
+    presto='#d8433f', prestodk='#ab2f35', prestowh='#f3ead8', prestoscr='#241b33', glove='#f6f0ea', melon='#6fa34a', melondk='#47763a', melonlt='#c9dd8a', toast='#d9954a', toastin='#f0c987',
     fig='#efb63c', figdk='#c9902a', barista='#4f827d', baristadk='#396460',
 )
 NAMES = list(PAL)

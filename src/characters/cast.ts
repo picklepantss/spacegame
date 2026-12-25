@@ -81,12 +81,15 @@ export class Vander extends Walker<Slug> {
   }
 }
 export class Gerald extends Npc<Crawler> {
-  constructor(private owner: Vander) { super(CARDS.gerald, new Crawler(), 0.34, 0.6); this.headH = 0.5; this.barks = ['blorf', 'blorf?', 'hrrnk']; this.barkRange = 4 } private last = V(); private sniff = 0; private g = 0; pet = 0
+  constructor(private owner: Vander) { super(CARDS.gerald, new Crawler(), 0.34, 0.6); this.headH = 0.5; this.barks = ['blorf', 'blorf?', 'hrrnk']; this.barkRange = 4 } private last = V(); private sniff = 0; private g = 0; pet = 0; /** something smells better than manners */ bolt: (() => { to: THREE.Vector3; v: number }) | null = null; private bv = 0; private alert = 0; private alertAt: (() => THREE.Vector3 | null) | null = null
+  heed(tone: string, k: number, at: () => THREE.Vector3 | null) { this.alert = 1.2 + k; this.alertAt = at; if (tone === 'alarm' && k > 0.4) this.a.wag = 0; return true }
   live(c: Ctx) {
     const o = this.owner, P = o.path; this.g += c.dt; this.sniff = damp(this.sniff, Math.sin(this.g * 0.31) > 0.72 ? 1 : 0, 3, c.dt); const s = o.s + 1.62 + Math.sin(this.g * 0.37) * 0.28 - this.sniff * 0.35, p = P.at(s), q = P.at(s + 0.4), f = q.clone().sub(p).setY(0).normalize(); p.addScaledVector(V(-f.z, 0, f.x), Math.sin(this.g * 0.53) * 0.26)
+    if (this.bolt) { const b = this.bolt(), D = Math.hypot(b.to.x - this.pos.x, b.to.z - this.pos.z) || 1; this.bv = damp(this.bv, Math.min(b.v, D * 2.5), 4, c.dt); f.set((b.to.x - this.pos.x) / D, 0, (b.to.z - this.pos.z) / D); p.copy(this.pos).addScaledVector(f, this.bv * c.dt); const off = this.solid.off; this.solid.off = true; o.solid.off = true; c.col.resolve(p, 0.3, 0.5, 0.3); this.solid.off = off; o.solid.off = false; this.pos.set(p.x, damp(this.pos.y, c.col.ground(p.x, p.z), 12, c.dt), p.z); this.a.speed = damp(this.a.speed, this.bv, 8, c.dt); this.last.copy(this.pos); if (this.bv > 0.2) this.turnTo(Math.atan2(f.x, f.z), c.dt, 8); this.a.wag = 1.6; this.a.headPitch = -0.1; this.a.headYaw = 0; this.a.sit = damp(this.a.sit, 0, 8, c.dt); this.a.mood = { open: 1, low: 0, mouth: 'laugh' }; return } this.bv = 0
     const y = c.col.ground(p.x, p.z); this.pos.set(damp(this.pos.x, p.x, 5, c.dt), damp(this.pos.y, y, 12, c.dt), damp(this.pos.z, p.z, 5, c.dt)); if (this.pos.distanceTo(p) > 3) this.pos.copy(p).setY(y)
     const v = this.last.distanceTo(this.pos) / Math.max(c.dt, 1e-3); this.last.copy(this.pos); this.a.speed = damp(this.a.speed, Math.min(v, 2), 8, c.dt); if ((this.talking || o.talking) && this.near < 4) this.turnTo(Math.atan2(c.player.x - this.pos.x, c.player.z - this.pos.z), c.dt, 3); else this.turnTo(Math.atan2(f.x, f.z), c.dt, 4)
     this.pet = Math.max(0, this.pet - c.dt); this.a.wag = damp(this.a.wag, this.pet > 0 ? 1.4 : this.near < 3.5 ? 1 : 0.35, 4, c.dt); this.a.headPitch = 0.65 * this.sniff; this.a.headYaw = Math.sin(c.t * 0.7) * 0.3; this.a.sit = damp(this.a.sit, o.talking || this.talking ? 1 : 0, 4, c.dt); this.a.mood = { open: this.pet > 0 ? 0.35 : 0.9, low: this.pet > 0 ? 0.5 : 0, mouth: this.pet > 0 ? 'laugh' : 'smile' }
+    if (this.alert > 0) { this.alert -= c.dt; const q = this.alertAt?.(); if (q) { this.a.headYaw = clamp(wrap(Math.atan2(q.x - this.pos.x, q.z - this.pos.z) - this.yaw), -1, 1); this.a.headPitch = -0.15; this.a.mood = { open: 1, low: 0, mouth: this.alert > 1 ? 'oh' : 'smile' } } }
   }
 }
 /** a sagging lead between a glove and a collar, drawn as ink */
@@ -112,7 +115,7 @@ class Chef extends Biped {
   update(dt: number) { super.update(dt); this.arm(0, 'L', this.lowPose.L, 'b', this.low); this.arm(1, 'R', this.lowPose.R, 'b', this.low) }
 }
 export class Nino extends Npc<Chef> {
-  private ph = 0; private spin = 0; tossing = true; private w = 1; home = 0
+  private ph = 0; private spin = 0; tossing = true; private w = 1; home = 0; /** the dough has gone somewhere of its own accord */ astray: ((d: THREE.Object3D) => void) | null = null
   constructor(private disc: THREE.Object3D) { super(CARDS.nino, new Chef(), 0.4, 1.9); this.headH = 1.6; this.lookRange = 6; this.a.mood = { open: 0.9, low: 0, mouth: 'smile' } }
   live(c: Ctx) {
     const a = this.a, T = 1.55; this.ph = (this.ph + c.dt / T) % 1; this.w = damp(this.w, this.talking || !this.tossing ? 0 : 1, 6, c.dt); const p = this.ph, fly = p > 0.28 ? (p - 0.28) / 0.72 : 0, up = Math.sin(fly * Math.PI), pushY = p < 0.28 ? Math.sin((p / 0.28) * Math.PI) : 0, w = this.w
@@ -120,7 +123,7 @@ export class Nino extends Npc<Chef> {
     a.armBlend = 1; const g = a.talking > 0 ? Math.sin(c.t * 8) : 0; a.armL = ARM(40 + g * 22, 32, 78 - g * 18, 0.1); a.armR = ARM(44 - g * 26, 34, 74 + g * 16, 0.1); a.lowPose.L = ARM(14 + (a.talking > 0 ? Math.sin(c.t * 5) * 16 : 0), 36, 100, 0.95); a.lowPose.R = ARM(14, 36, 100, 0.95)
     const wipe = Math.sin(c.t * 1.9); if (w > 0.05) a.low = { R: { p: V(-0.16 + wipe * 0.12, 0.36, 0.34 + Math.cos(c.t * 1.9) * 0.05), w: w * 0.9, pole: V(-1, -0.4, 0) } }; else a.low = {}
     const f = V(Math.sin(this.yaw), 0, Math.cos(this.yaw)), d = this.disc; d.visible = true; this.spin += c.dt * (3 + 8 * Math.min(1, fly * 3)); d.position.copy(this.pos).addScaledVector(f, 0.42); d.position.y = this.pos.y + 0.99 + hy + 0.16 + up * 0.62 * w; d.rotation.set(0.12 * Math.sin(this.spin * 0.7), this.spin, 0.1 * Math.cos(this.spin * 0.7)); d.scale.set(1 + 0.12 * up, 1 - 0.2 * up, 1 + 0.12 * up)
-    if (w < 0.4) { d.position.copy(this.pos).addScaledVector(f, 0.62); d.position.y = this.pos.y + 1.10; d.rotation.set(0, 0, 0); d.scale.setScalar(1) }
+    if (w < 0.4) { d.position.copy(this.pos).addScaledVector(f, 0.62); d.position.y = this.pos.y + 1.10; d.rotation.set(0, 0, 0); d.scale.setScalar(1) } if (this.astray) this.astray(d)
     a.headPitch = -0.34 * up * w; a.gaze.pitch = 0.3 * up * w; a.headYaw = Math.sin(c.t * 0.4) * 0.15; a.posture.hip = -0.02 * pushY; a.posture.lean = 0; this.turnTo(this.talking ? Math.atan2(c.player.x - this.pos.x, c.player.z - this.pos.z) : this.home, c.dt, 5)
   }
 }

@@ -33,12 +33,16 @@ export class UI {
   star(i: number) { const s = this.stars[i]; if (s) s.classList.add('awake'); this.hop() }
   hop() { this.stars.forEach((s, i) => { s.classList.remove('hop'); void s.offsetWidth; s.style.animationDelay = i * 90 + 'ms'; s.classList.add('hop') }) }
   // --- prompts
-  setPrompt(p: { x: number; y: number; verb: string; kind: string } | null) {
+  setPrompt(p: { x: number; y: number; verb: string; kind: string; quiet?: boolean } | null) {
     const act = this.touchEls.act; if (!p) { this.prompt.classList.remove('on'); act.classList.remove('on'); this.actKind = ''; return }
     const key = p.kind + p.verb; if (this.actKind !== key) { this.actKind = key; this.prompt.innerHTML = `<kbd>E</kbd><span class="ic">${svg(p.kind)}</span><span>${p.verb}</span>`; act.innerHTML = svg(p.kind) }
-    this.prompt.style.transform = `translate(${Math.round(p.x)}px,${Math.round(p.y)}px) translate(-50%,-100%)`; this.prompt.classList.add('on'); act.classList.add('on')
+    this.prompt.style.transform = `translate(${Math.round(p.x)}px,${Math.round(p.y)}px) translate(-50%,-100%)`; this.prompt.classList.toggle('on', !p.quiet); act.classList.add('on')
   }
   placeCard(a: string, b: string) { this.place.innerHTML = `<b>${a}</b><span>${b}</span>`; this.place.classList.add('on'); clearTimeout(this.pending); this.pending = window.setTimeout(() => this.place.classList.remove('on'), 4200) }
+  /** have they got a bubble up? */
+  saying(who: object) { return (this.bubbles.get(who)?.t ?? 0) > 0 }
+  /** how many people are talking at once */
+  get voices() { let n = 0; for (const b of this.bubbles.values()) if (b.t > 0) n++; return n }
   bark(who: object, at: () => THREE.Vector3, s: string, secs = 2.6) { let b = this.bubbles.get(who); if (!b) { b = { e: el('div', 'bark', '', this.root), t: 0, at }; this.bubbles.set(who, b) } b.at = at; b.t = secs; b.e.textContent = s; b.e.classList.remove('pop'); void b.e.offsetWidth; b.e.classList.add('pop') }
   clearBarks() { for (const b of this.bubbles.values()) b.e.remove(); this.bubbles.clear() }
   update(dt: number, cam: THREE.PerspectiveCamera, w: number, h: number, quiet: boolean) {

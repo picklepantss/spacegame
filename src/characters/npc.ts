@@ -18,7 +18,7 @@ export class Path {
 
 /** Someone who lives here. Subclasses give them something to be doing. */
 export class Npc<A extends Actor = Actor> {
-  /** people with a personality of their own act through this; everybody else keeps to the simple version */ perf: Performer | null = null; solid: Solid; pos = new THREE.Vector3(); yaw = 0; talking = false; facePlayer = true; near = 0; protected look = 0; talkCount = 0; private barkT = rnd(4, 12); barks: string[] = []; barkRange = 6.5; lookRange = 4.6; headH = 1.3; private lx = 0; private ly = 0; visible = true
+  /** people with a personality of their own act through this; everybody else keeps to the simple version */ perf: Performer | null = null; solid: Solid; pos = new THREE.Vector3(); yaw = 0; talking = false; facePlayer = true; near = 0; protected look = 0; talkCount = 0; private barkT = rnd(4, 12); barks: string[] = []; barkRange = 6.5; lookRange = 4.6; headH = 1.3; /** how taken up they are with what they're doing, 0..1 */ absorbed = 0; /** stand still for a moment: somebody else's scene needs them */ hold = false; /** indoors, or otherwise elsewhere */ away = false; /** a scene's say in how they hold themselves, after they've had theirs */ lend: ((c: Ctx) => void) | null = null; private lx = 0; private ly = 0; visible = true
   constructor(public card: Card, public a: A, public radius = 0.3, height = 1.5) { this.solid = { c: [0, 0, radius], x: 0, z: 0, r: radius, y0: 0, y1: height, t: 'low' } }
   async load() { await this.a.load(this.card.id); return this }
   put(x: number, y: number, z: number, yaw = 0) { this.pos.set(x, y, z); this.yaw = yaw; this.sync(); return this }
@@ -30,11 +30,13 @@ export class Npc<A extends Actor = Actor> {
   express(text: string, mood: Mood) { const [e, k] = feeling(mood); if (this.perf) this.perf.say(text, e, k); else this.a.face.feel(e, k); return e }
   /** finished talking */
   compose() { if (this.perf) { this.perf.hush(); this.perf.unlook(); this.perf.settle() } else this.a.face.calm(0.7) }
+  /** bodies without a face to pull answer things in their own way. True if that was all they had to say about it */
+  heed?(tone: string, k: number, at: () => THREE.Vector3 | null): boolean
   /** override: behaviour for this frame */
   live(_c: Ctx) {}
   update(c: Ctx) {
     const d = Math.hypot(c.player.x - this.pos.x, c.player.z - this.pos.z), up = Math.abs(c.player.y - this.pos.y); this.near = d
-    this.live(c); if (this.perf) this.attend(c, d, this.perf); else this.gazeAt(c, d); this.a.update(c.dt); this.sync()
+    this.live(c); this.lend?.(c); if (this.perf) this.attend(c, d, this.perf); else this.gazeAt(c, d); this.a.update(c.dt); this.sync()
     if (!this.talking && this.barks.length && d < this.barkRange && up < 5.5 && d > 1.2) { this.barkT -= c.dt; if (this.barkT < 0) { this.barkT = rnd(11, 26); c.bark(this, this.barks[Math.floor(rnd(this.barks.length))]) } }
   }
   /** who has their attention when nothing better is going on: you, if you're close enough to be interesting */
@@ -51,11 +53,12 @@ export class Npc<A extends Actor = Actor> {
 
 /** Follows a path, pauses at stops, gives way to people and faces whoever is talking to them. */
 export class Walker<A extends Actor = Actor> extends Npc<A> {
-  s = 0; v = 0; dir = 1; cruise = 1; stops: { s: number; secs: number; what?: string }[] = []; private wait = 0; doing = ''; private passed = -1; doingT = 0; path!: Path; private homeYaw = 0; private side = 0; private off = 0; private held = 0
+  s = 0; v = 0; dir = 1; cruise = 1; stops: { s: number; secs: number; what?: string }[] = []; private wait = 0; doing = ''; private passed = -1; doingT = 0; path!: Path; /** off their usual line: a script is walking them about */ loose = false; steered = false; private homeYaw = 0; private side = 0; private off = 0; private held = 0
   start(path: Path, s: number) { this.path = path; this.s = s; path.at(s, this.pos); return this }
   live(c: Ctx) {
     const { dt } = c; let want = this.cruise; const P = this.path
-    if (this.talking) want = 0
+    if (this.loose) { if (!this.steered) this.v = damp(this.v, 0, 9, dt); this.steered = false; if (this.talking && this.facePlayer) this.turnTo(Math.atan2(c.player.x - this.pos.x, c.player.z - this.pos.z), dt, 5); (this.a as any).speed = this.v; return }
+    if (this.talking || this.hold) want = 0
     else if (this.wait > 0) { this.wait -= dt; this.doingT += dt; want = 0; if (this.wait <= 0) this.doing = '' }
     else for (let i = 0; i < this.stops.length; i++) { const st = this.stops[i], d = (st.s - this.s) * this.dir; if (d > -0.05 && d < 0.25 && this.passed !== i) { this.passed = i; this.wait = st.secs * rnd(0.8, 1.2); this.doing = st.what ?? ''; this.doingT = 0; want = 0 } }
     const f = P.at(this.s + this.dir * 0.8).sub(P.at(this.s)).setY(0); if (f.lengthSq() < 1e-6) f.set(Math.sin(this.yaw), 0, Math.cos(this.yaw)); f.normalize()
@@ -74,6 +77,10 @@ export class Walker<A extends Actor = Actor> extends Npc<A> {
     if (this.talking && this.facePlayer) this.turnTo(Math.atan2(c.player.x - this.pos.x, c.player.z - this.pos.z), dt, 5); else if (this.v > 0.05) { this.homeYaw = Math.atan2(f.x, f.z); this.turnTo(this.homeYaw, dt, 5) }
     ;(this.a as any).speed = Math.max(this.v, Math.abs(this.side - this.off) * 1.2)
   }
+  /** the nearest bit of their usual line */
+  nearest(p = this.pos) { let b = 1e9, k = 0; const q = new THREE.Vector3(); for (let s = 0; s < this.path.len; s += 0.4) { this.path.at(s, q); const d = Math.hypot(q.x - p.x, q.z - p.z); if (d < b) { b = d; k = s } } return k }
+  /** back on it */
+  resume(s: number) { this.s = s; this.loose = false; this.side = this.off = this.held = 0; this.wait = 0; this.doing = '' }
   /** how far to one side of the path clears them: the nearer side first, and never through a hedge */
   private round(c: Ctx, m: { p: THREE.Vector3; r: number }, nx: number, nz: number) {
     const q = this.path.at(this.s), lat = (m.p.x - q.x) * nx + (m.p.z - q.z) * nz, need = m.r + this.radius + 0.14, was = this.solid.off, t = new THREE.Vector3(); this.solid.off = true

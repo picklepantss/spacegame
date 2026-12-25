@@ -22,8 +22,12 @@ const VERT = /* glsl */`
       vec3 transformed = position;
     #endif
     #include <skinning_vertex>
-    vec4 w = modelMatrix * vec4(transformed, 1.0); w.xyz = swayed(w.xyz, _fx.y);
-    vW = w.xyz; vN = mat3(modelMatrix) * objectNormal; vC = color.rgb; vAO = color.a; vFx = _fx;
+    mat4 M = modelMatrix;
+    #ifdef USE_INSTANCING
+      M = M * instanceMatrix;
+    #endif
+    vec4 w = M * vec4(transformed, 1.0); w.xyz = swayed(w.xyz, _fx.y);
+    vW = w.xyz; vN = mat3(M) * objectNormal; vC = color.rgb; vAO = color.a; vFx = _fx;
     gl_Position = projectionMatrix * viewMatrix * w;
   }`
 const FRAG = /* glsl */`
@@ -93,9 +97,13 @@ export const hullMat = new THREE.ShaderMaterial({
         vec3 transformed = position;
       #endif
       #include <skinning_vertex>
-      vec4 w = modelMatrix * vec4(transformed, 1.0); w.xyz = swayed(w.xyz, _fx.y);
+      mat4 M = modelMatrix;
+      #ifdef USE_INSTANCING
+        M = M * instanceMatrix;
+      #endif
+      vec4 w = M * vec4(transformed, 1.0); w.xyz = swayed(w.xyz, _fx.y);
       vec4 mv = viewMatrix * w; float d = max(-mv.z, 0.1);
-      vec3 n = normalize(mat3(viewMatrix) * (mat3(modelMatrix) * objectNormal));
+      vec3 n = normalize(mat3(viewMatrix) * (mat3(M) * objectNormal));
       float t = inkPx(d) * d * uInk.z * _fx.w * 2.0 * uHull;
       mv.xyz += n * t; mv.z -= t * 0.4;
       gl_Position = _fx.w < 0.01 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * mv;

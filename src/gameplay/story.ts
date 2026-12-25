@@ -73,7 +73,7 @@ export function story(g: Game, lane: Perigee) {
     [[fenn, 'It smells of damp under here. That\u2019s me. I find it calming.', 'smile']],
   ])
   g.person(fenn, 2.1, async () => { if (fenn.talkCount === 1) { await say(fenn, 'My bus is at eight on Monday. That one\u2019s only the Saturday Club. They\u2019re on an outing.', 'smile'); const k = await ask(fenn, 'Are you early too?', ['It\u2019s Saturday, Fennimore.', 'I\u2019m the most early.'], 'oh'); return k ? run([[fenn, 'You can\u2019t be. I brought a cushion.', 'smirk']]) : run([[fenn, 'Is it?', 'oh'], [fenn, 'Then I\u2019m doing extremely well.', 'laugh']]) } await run(fe()) })
-  g.spot({ id: 'oort', kind: 'talk', verb: 'Mrs. Oort', r: 6.4, tall: true, at: () => oort.head().add(V(0, 0.45, 0)), act: () => g.converse(oort, async () => {
+  g.spot({ id: 'oort', who: oort, kind: 'talk', verb: 'Mrs. Oort', r: 6.4, tall: true, at: () => oort.head().add(V(0, 0.45, 0)), act: () => g.converse(oort, async () => {
     const n = oort.talkCount; if (n === 1) return run([[oort, 'I wasn\u2019t watching. I happened to be facing you for twenty minutes.', 'smirk'], [oort, 'You\u2019ve grown. Sideways, mostly. It\u2019s the head.', 'grin']])
     if (q.met && !q.done && !flags.oh) { flags.oh = true; return run([[oort, 'Dough? Three lumps. One sad, one loud, one after my television.', 'smirk'], [oort, 'Not that I noticed.', 'flat']]) }
     await run(oo())

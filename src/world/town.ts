@@ -58,7 +58,7 @@ export class Town {
   private panes() {
     const m = this.nodes.get('panes') as THREE.Mesh | undefined; if (!m) return
     const c = m.geometry.getAttribute('color'); for (let i = 0; i < c.count; i++) this.kinds[Math.round(c.getX(i) * 255)] = Math.round(c.getW(i) * 255 / 20)
-    this.kinds.forEach((k, i) => { const v = this.paneGoal[i]; v.set(k === 3 ? 1 : k === 0 && i % 9 === 4 ? 1 : 0, k === 1 ? 0.42 : k === 2 ? [0.55, 1, 0.75][i % 3] : 1); this.pane[i].copy(v) })
+    this.kinds.forEach((k, i) => { const v = this.paneGoal[i]; v.set(k === 3 ? 1 : k === 0 && i % 9 === 4 ? 1 : 0, k === 1 ? 0.42 : k === 2 ? [0.55, 1, 0.75][i % 3] : k === 5 ? 0.45 : 1); this.pane[i].copy(v) })
     m.renderOrder = 3; m.material = new THREE.ShaderMaterial({ transparent: true, side: THREE.DoubleSide, uniforms: { uPane: { value: this.pane }, uPower: U.uPower, uTime: U.uTime, uReach: this.reach }, vertexShader: `attribute vec4 color; uniform vec2 uPane[96]; varying vec2 vU; varying vec2 vH; varying float vK; varying vec2 vS; varying vec3 vW; void main() { vU = uv; vH = color.yz * 255.0 / vec2(30.0, 60.0); vK = floor(color.a * 255.0 / 20.0 + 0.5); vS = uPane[int(color.r * 255.0 + 0.5)]; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
       fragmentShader: `varying vec2 vU; varying vec2 vH; varying float vK; varying vec2 vS; varying vec3 vW; uniform float uPower, uTime, uReach;
         float ln(float d, float w) { float f = fwidth(d); return 1.0 - smoothstep(w, w + f * 1.2, abs(d)); }
@@ -67,16 +67,17 @@ export class Town {
           float q = vU.x * 0.82 + vU.y * 0.40 + vH.x * 0.34, f = fwidth(q); float gl = smoothstep(-0.20 - f, -0.20 + f, q) * (1.0 - smoothstep(0.02 - f, 0.02 + f, q)) + smoothstep(0.12 - f, 0.12 + f, q) * (1.0 - smoothstep(0.17 - f, 0.17 + f, q));
           vec4 c = vec4(vec3(1.0, 0.86, 0.52), (0.05 + 0.20 * gl) * mix(0.35, 1.0, side));
           float g = vU.y / vH.y; vec3 fog = mix(vec3(0.86, 0.56, 0.23), vec3(1.0, 0.79, 0.36), smoothstep(-0.9, 0.5, g)) * mix(1.0, 1.10, gl) * mix(0.55, 1.0, uPower);
-          c = mix(c, vec4(fog, 0.97), max(vS.x, away) * mix(0.6, 1.0, side));
+          if (vK > 4.5) c.a *= 1.0 - smoothstep(0.3, 0.9, vS.y); // this one has no glass in it when it is up
+          c = mix(c, vec4(fog, 0.97), max(vS.x, away * (vK > 4.5 ? 1.0 - vS.y : 1.0)) * mix(0.6, 1.0, side));
           vec3 ink = vec3(0.055, 0.045, 0.080);
           if (vK > 0.5 && vK < 1.5 && vS.y < 0.995) {
             vec2 o = vU - vec2(-vH.x * 0.34, -vH.y * 1.04); float r = length(o), a = atan(o.y, o.x) + 0.30 * r / vH.x, top = 3.55 * (1.0 - vS.y), k = a / 0.36, i = floor(k), t = fract(k);
             float on = step(a, top); vec3 b = mix(vec3(0.44, 0.41, 0.51), vec3(0.56, 0.52, 0.62), step(0.5, fract(i * 0.5))) * mix(0.86, 1.06, t);
             b = mix(b, ink, max(ln((min(t, 1.0 - t)) * 0.36 * r, wide), ln(r - 0.13, wide))); c = mix(c, vec4(b, 1.0), on); c = mix(c, vec4(ink, 1.0), ln((a - top) * r, wide * 1.6));
-          } else if (vK > 1.5 && vK < 2.5 && vS.y < 0.995) {
+          } else if ((vK > 1.5 && vK < 2.5 || vK > 4.5) && vS.y < 0.995) {
             float y = vH.y - vU.y, e = vH.y * 2.02 * (1.0 - vS.y), k = (e - y) / 0.17, t = fract(k), on = step(y, e); vec3 b = mix(vec3(0.43, 0.40, 0.50), vec3(0.58, 0.54, 0.64), t); b = mix(b, ink, ln(min(t, 1.0 - t) * 0.17, wide)); c = mix(c, vec4(b, 1.0), on); c = mix(c, vec4(ink, 1.0), ln(y - e, wide * 1.4));
           }
-          if (vK > 3.5) { // somebody's sitting room, which is full of water
+          if (vK > 3.5 && vK < 4.5) { // somebody's sitting room, which is full of water
             vec2 u = vU; float w = sin(u.x * 2.1 + uTime * 0.7) * 0.10 + sin(u.x * 4.7 - uTime * 0.5) * 0.04, y = u.y + w, ray = sin(u.x * 1.5 + u.y * 0.9 + sin(uTime * 0.21) * 1.4) + 0.6 * sin(u.x * 3.1 + u.y * 1.8 - uTime * 0.17), fr = fwidth(ray);
             float lit = smoothstep(0.80 - fr, 0.80 + fr, ray); vec3 t = mix(vec3(0.10, 0.34, 0.42), vec3(0.22, 0.60, 0.62), smoothstep(-1.0, 1.0, y / vH.y)); c = vec4(t * mix(0.6, 1.0, uPower), 0.42); c.rgb += lit * 0.10; c.a += lit * 0.10;
             float top = vH.y * 0.80 + w * 0.5, fy = fwidth(y); float air = smoothstep(top - fy, top + fy, u.y), line = ln(u.y - top, 0.022); c = mix(c, vec4(0.86, 0.96, 0.90, 0.10), air); c = mix(c, vec4(0.80, 0.97, 0.93, 0.90), line);
@@ -109,7 +110,7 @@ export class Town {
     }
     if (eye) for (const r of this.rooms) { const d = r.p.distanceTo(eye); for (const o of r.o) { o.visible = d < this.reach.value + 5; for (const h of r.ink) h.visible = d < 17 } }
     this.paneT -= dt; if (this.paneT < 0 && this.kinds.length) { this.paneT = rnd(2.5, 6); const i = Math.floor(rnd(this.kinds.length)), g = this.paneGoal[i], k = this.kinds[i]; if (k === 0) g.x = g.x > 0.5 ? 0 : rnd(1) < 0.12 ? 1 : 0; if (k === 1) g.y = choose(this.irises); if (k === 2) g.y = choose([1, 0.75, 0.55, 0.1]) }
-    for (let i = 0; i < this.kinds.length; i++) { const p = this.pane[i], g = this.paneGoal[i]; p.x = damp(p.x, g.x, 3, dt); p.y += Math.max(-dt * 0.5, Math.min(dt * 0.5, g.y - p.y)) }
+    for (let i = 0; i < this.kinds.length; i++) { const p = this.pane[i], g = this.paneGoal[i]; p.x = damp(p.x, g.x, 3, dt); const v = dt * (this.kinds[i] === 5 ? 5.5 : 0.5); p.y += Math.max(-v, Math.min(v, g.y - p.y)) }
     this.winT -= dt; if (this.winT < 0) { this.winT = rnd(3.5, 9); const i = Math.floor(rnd(this.data.windows)); this.winGoal[i] = this.winGoal[i] > 0.5 && this.winGoal.slice(0, this.data.windows).reduce((a, b) => a + b, 0) > this.data.windows * 0.72 ? 0 : 1 }
     for (let i = 0; i < this.win.length; i++) this.win[i] = damp(this.win[i], this.winGoal[i], 14, dt)
   }

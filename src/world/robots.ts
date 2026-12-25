@@ -68,6 +68,10 @@ export class Robots {
     this.sprout.plants = [V(-6.0, 0, 3.7), V(-6.1, 0, 5.5), V(-6.0, 0, 7.2), V(-6.1, 0, 9.0)]; this.sprout.start(new Path([[-4.75, 3.2], [-4.7, 4.9], [-4.75, 6.6], [-4.7, 8.2], [-4.75, 9.6]]).clear(col, 0.36), 1.2); this.sprout.stops = [{ s: 1.2, secs: 6, what: 'water' }, { s: 3.6, secs: 5, what: 'water' }, { s: 5.6, secs: 2, what: 'look' }]
     return this
   }
+  /** is somebody about to put a parcel down here? */
+  expecting(d: number) { return this.couriers.some(c => c.door === d && (c.st === 'drop' || (c.st === 'out' && c.s > c.line.len * 0.45))) }
+  /** clear a doorstep, and keep it clear until it's given back */
+  doorstep(d: number, keep: boolean) { if (keep) { this.busy.add(d); for (const q of this.drops) if (q.door === d) { q.door = 0; q.t = Math.min(q.t, 0.35) } } else if (!this.drops.some(q => q.door === d) && !this.couriers.some(c => c.door === d && c.st !== 'back')) this.busy.delete(d) }
   private nearest(p: THREE.Vector3) { let b = 1e9, k = 0; this.road.forEach((q, i) => { const d = Math.hypot(q[0] - p.x, q[2] - p.z); if (d < b) { b = d; k = i } }); return k }
   private pack(c: (typeof this.couriers)[0]) {
     const free = [1, 2, 3, 4, 5, 6, 7, 8].filter(d => !this.busy.has(d)), kinds = ['parcel', 'pizzas', 'fishbowl', 'parcel2', 'plant', 'parcel3', 'mailbag']; 

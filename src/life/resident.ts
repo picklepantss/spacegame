@@ -10,7 +10,7 @@ import { face } from '../acting/scenes'
 import { Biped } from '../characters/actor'
 import { Card, Ctx, Npc } from '../characters/npc'
 import { clamp, damp, dampAngle, rnd, smooth, wrap } from '../core/math'
-import type { Block } from '../world/block'
+import type { Town } from '../world/town'
 import type { Lift } from '../world/lift'
 import type { Nav } from './nav'
 
@@ -24,7 +24,7 @@ export interface Errand { id: string; /** how much they'd like to, right now. 0:
 export type Said = [0 | 1, string, Emotion?, Gesture?]
 /** what a building gives the people who live in it */
 export interface House {
-  T: Block; nav: Nav; lift: Lift; seats: Map<string, Seat>; folk: Resident[]; you: () => THREE.Vector3; /** somebody says something out loud; returns how long it takes */ line: (r: Resident, text: string, e?: Emotion, k?: number) => number; sound: (what: string, at: THREE.Vector3) => void; /** a good place to walk alongside: near, and not in front of anybody's camera */ beside: (r: Resident) => THREE.Vector3 | null; /** a quicker way to catch up with somebody, if there is one */ shortcut?: (r: Resident, you: THREE.Vector3) => Script | null
+  T: Town; nav: Nav; /** not every street has one */ lift?: Lift; seats: Map<string, Seat>; folk: Resident[]; you: () => THREE.Vector3; /** somebody says something out loud; returns how long it takes */ line: (r: Resident, text: string, e?: Emotion, k?: number) => number; sound: (what: string, at: THREE.Vector3) => void; /** a good place to walk alongside: near, and not in front of anybody's camera */ beside: (r: Resident) => THREE.Vector3 | null; /** a quicker way to catch up with somebody, if there is one */ shortcut?: (r: Resident, you: THREE.Vector3) => Script | null
 }
 /** how to get somewhere */
 export interface Way { pace?: number; near?: number; until?: () => boolean; /** in company: wait up for them */ with?: () => THREE.Vector3; /** what to do about it when they dawdle */ call?: () => void; /** won't press the button */ shy?: boolean; /** once everybody's in */ aboard?: () => void }
@@ -39,14 +39,14 @@ export const POSE = {
 }
 
 export class Resident extends Npc<Biped> {
-  H!: House; day = new Director(); errands: Errand[] = []; /** doors they may open */ keys = new Set<string>(); pace = 1.35; /** compared with somebody Ham's size */ size = 1; /** how far their middle sits above a cushion */ pad = 0.075
-  /** gone indoors, or otherwise elsewhere */ away = false; /** in the middle of somebody else's scene */ hold = false; what = ''; grip = 0; pose: Pose | null = null; private carried: THREE.Object3D | null = null; private last = new Map<string, number>(); private clock = rnd(100); private speed = 0; private moved = false; private ctx!: Ctx; seat: Seat | null = null; private sitK = 0; private up = false; private faceTo: number | null = null; private greeted = -99; private sorry = -99; /** what they say as you go by */ hellos: string[] = []; hello: Gesture = 'nod'; riding = false; lostT = 0; /** how long somebody's been in the way, and until when to just shuffle past them */ private wedged = 0; private shuffle = 0
+  H!: House; day = new Director(); errands: Errand[] = []; /** doors they may open */ keys = new Set<string>(); pace = 1.35; /** how much quicker than most they catch up with somebody */ haste = 1; /** compared with somebody Ham's size */ size = 1; /** how far their middle sits above a cushion */ pad = 0.075
+  what = ''; grip = 0; pose: Pose | null = null; private carried: THREE.Object3D | null = null; private last = new Map<string, number>(); private clock = rnd(100); private speed = 0; private moved = false; private ctx!: Ctx; seat: Seat | null = null; private sitK = 0; private up = false; private faceTo: number | null = null; private greeted = -99; private sorry = -99; /** what they say as you go by */ hellos: string[] = []; hello: Gesture = 'nod'; riding = false; lostT = 0; /** how long somebody's been in the way, and until when to just shuffle past them */ private wedged = 0; private shuffle = 0
   constructor(card: Card, radius = 0.27, height = 1.6, o: Partial<Pick<Resident, 'size' | 'pad' | 'pace' | 'headH' | 'hello'>> = {}) { super(card, new Biped(), radius, height); Object.assign(this, o); this.lookRange = 5; this.barkRange = 6 }
   join(H: House) { this.H = H; H.folk.push(this); const P = this.personality(); P.fidget = true; return this }
   get now() { return this.clock }
   /** close enough to be worth making a fuss for */
   get seen() { return !this.away && this.near < 16 && Math.abs(this.pos.y - this.H.you().y) < 3 }
-  get level() { return this.H.lift.level(this.pos.y) }
+  get level() { return this.H.lift?.level(this.pos.y) ?? 0 }
   get free() { return !this.away && !this.talking && !this.hold && !this.riding && this.perf!.free }
 
   // ---------------------------------------------------------------- the day
@@ -63,14 +63,17 @@ export class Resident extends Npc<Biped> {
   // ---------------------------------------------------------------- moving
   /** walk to a spot on this storey. Finishes on arrival, or when there turns out to be no way there */
   stroll(to: THREE.Vector3, o: Way = {}) {
-    let P: THREE.Vector3[] | null = null, i = 1, stuck = 0, tries = 0, lag = false, beck = 1.5
+    let P: THREE.Vector3[] | null = null, i = 1, stuck = 0, tries = 0, lag = false, beck = 1.5, round = 0, side = 1
     return (dt: number): boolean => {
       if (this.sitK > 0) { this.rise(); return false } if (o.until?.()) return true; const c = this.ctx, p = this.pos
       if (!P) { P = this.H.nav.path(p, to, tries || this.wedged > 0.6 ? c.movers.filter(m => Math.abs(m.p.y - p.y) < 1.2 && flat(m.p, p) < 3) : []); i = 1; if (!P) { this.lostT++; return true } }
       while (i < P.length - 1 && flat(p, P[i]) < 0.36) i++; const aim = P[i], end = i === P.length - 1, D = flat(p, aim), near = o.near ?? 0.09; if ((end && D < near) || (o.near && flat(p, to) < near && Math.abs(to.y - p.y) < 1)) return true
-      let want = o.pace ?? this.pace; if (end) want = Math.min(want, 0.3 + (D - near) * 1.7); if (o.with) { const w = o.with(), g = flat(w, p), slow = Math.abs(w.y - p.y) > 1.5 ? 1 : g; lag = slow > (lag ? 2.6 : 4.4); if (lag) { want = 0; this.faceTo = Math.atan2(w.x - p.x, w.z - p.z); beck -= dt; if (beck < 0) { beck = rnd(5, 9); this.perf!.look(o.with, 3); if (this.a.act.idle) this.perf!.do('beckon'); o.call?.() } if (this.speed < 0.1) return false } } const dx = (aim.x - p.x) / D, dz = (aim.z - p.z) / D; let who: { p: THREE.Vector3; r: number } | null = null
+      let want = o.pace ?? this.pace; if (end) want = Math.min(want, 0.3 + (D - near) * 1.7); if (o.with) { const w = o.with(), g = flat(w, p), slow = Math.abs(w.y - p.y) > 1.5 ? 1 : g; lag = slow > (lag ? 2.6 : 4.4); if (lag) { want = 0; this.faceTo = Math.atan2(w.x - p.x, w.z - p.z); beck -= dt; if (beck < 0) { beck = rnd(5, 9); this.perf!.look(o.with, 3); if (this.a.act.idle) this.perf!.do('beckon'); o.call?.() } if (this.speed < 0.1) return false } } let dx = (aim.x - p.x) / D, dz = (aim.z - p.z) / D; let who: { p: THREE.Vector3; r: number } | null = null
       if (this.clock < this.shuffle) want = Math.min(want, 0.75); else if (want > 0) for (const m of c.movers) { if (Math.abs(m.p.y - p.y) > 1.2) continue; const ex = m.p.x - p.x, ez = m.p.z - p.z, gap = Math.hypot(ex, ez) - m.r - this.radius, on = ex * dx + ez * dz; if (gap < 0.7 && on > 0 && Math.abs(ex * dz - ez * dx) < m.r + this.radius) { const w = clamp((gap - 0.12) * 1.8, 0, 1) * want; if (w < want) { want = w; who = m } } }
-      this.step(dt, want, dx, dz, D); if (who && this.speed < 0.2) { this.wedged += dt; if (this.wedged > 2.8) { this.wedged = 0.7; this.shuffle = this.clock + 1.5 } stuck += dt; if (stuck > 0.7) { stuck = 0; tries++; P = null; if (who.p === c.player && this.clock - this.sorry > 14 && this.sorries.length) { this.sorry = this.clock; c.bark(this, this.sorries[Math.floor(rnd(this.sorries.length))]) } if (tries > 14) return true } } else { stuck = Math.max(0, stuck - dt * 0.4); if (this.speed > 0.3) this.wedged = Math.max(0, this.wedged - dt * 0.5) }
+      // after you. No, after you. No, honestly: somebody has to go round
+      round -= dt; if (who && round <= 0 && this.wedged > 0.7) { const ex = who.p.x - p.x, ez = who.p.z - p.z, s0 = ex * dz - ez * dx > 0 ? 1 : -1, ok = (k: number) => [0.45, 0.9].every(m => this.H.nav.free(V(p.x - dz * k * m, p.y, p.z + dx * k * m))); if (ok(s0) || ok(-s0)) { side = ok(s0) ? s0 : -s0; round = who.r > 0.4 ? 1.1 : 0.7 } }
+      if (round > 0) { const ax = -dz * side, az = dx * side, l = Math.hypot(ax + dx * 0.25, az + dz * 0.25); dx = (ax + dx * 0.25) / l; dz = (az + dz * 0.25) / l; want = Math.min(o.pace ?? this.pace, 1.8) }
+      this.step(dt, want, dx, dz, round > 0 ? 9 : D); if (who && this.speed < 0.2) { this.wedged += dt; if (this.wedged > 2.8) { this.wedged = 0.7; this.shuffle = this.clock + 1.5 } stuck += dt; if (stuck > 0.7) { stuck = 0; tries++; P = null; if (who.p === c.player && this.clock - this.sorry > 14 && this.sorries.length) { this.sorry = this.clock; c.bark(this, this.sorries[Math.floor(rnd(this.sorries.length))]) } if (tries > 14) return true } } else { stuck = Math.max(0, stuck - dt * 0.4); if (this.speed > 0.3) this.wedged = Math.max(0, this.wedged - dt * 0.5) }
       return false
     }
   }
@@ -83,12 +86,12 @@ export class Resident extends Npc<Biped> {
     for (const k of this.keys) { const d = this.H.T.autos.get(k); if (d && flat(d.p, this.pos) < 1.35 && Math.abs(d.p.y - this.pos.y) < 1) d.hold = 0.5 }
   }
   /** anywhere in the building, by whatever it takes */
-  *go(to: THREE.Vector3, o: Way = {}): Script { const k = this.H.lift.level(to.y); if (k !== this.level) yield this.ride(k, o); const B = this.H.T.data.belt as number[], s = this.pos.z, e = to.z; if (k === 2 && s > B[3] + 1 && e < B[2] - 1) { yield this.stroll(V((B[0] + B[1]) / 2, to.y, B[3] + 0.3), { ...o, near: 0.35 }); yield this.stroll(V((B[0] + B[1]) / 2, to.y, B[2] - 0.4), { ...o, near: 0.35 }) } yield this.stroll(to, o) }
+  *go(to: THREE.Vector3, o: Way = {}): Script { const k = this.H.lift?.level(to.y) ?? 0; if (k !== this.level) yield this.ride(k, o); if (!this.H.lift) { yield this.stroll(to, o); return } const B = this.H.T.data.belt as number[], s = this.pos.z, e = to.z; if (k === 2 && s > B[3] + 1 && e < B[2] - 1) { yield this.stroll(V((B[0] + B[1]) / 2, to.y, B[3] + 0.3), { ...o, near: 0.35 }); yield this.stroll(V((B[0] + B[1]) / 2, to.y, B[2] - 0.4), { ...o, near: 0.35 }) } yield this.stroll(to, o) }
   /** turn to face a way, or a thing */
   turn(to: number | THREE.Vector3) { let T = 0; return (dt: number) => { T += dt; const y = typeof to === 'number' ? to : Math.atan2(to.x - this.pos.x, to.z - this.pos.z); this.faceTo = y; return Math.abs(wrap(y - this.yaw)) < 0.12 || T > 1.4 } }
   /** take the lift. With company: hold the doors until they're in too. shy: let somebody else press the button */
   *ride(k: number, o: Way = {}): Script {
-    const L = this.H.lift, T = this.H.T, q = this.H.folk.filter(f => f !== this && !f.away && f.what === 'lift' && f.level === this.level).length, was = this.what; let from = this.level, asked = 0, sighed = 0
+    const L = this.H.lift!, T = this.H.T, q = this.H.folk.filter(f => f !== this && !f.away && f.what === 'lift' && f.level === this.level).length, was = this.what; let from = this.level, asked = 0, sighed = 0
     try {
       this.what = 'lift'; yield this.stroll(L.front(from, q), o); yield this.turn(L.c); this.perf!.do('flick', { size: 0.8 }); this.H.sound('press', this.pos); L.call(from)
       let slot: THREE.Vector3 | null = null, t = 0
@@ -138,9 +141,9 @@ export class Resident extends Npc<Biped> {
   *follow(you: () => THREE.Vector3, gap = 1.5, until: () => boolean = () => false): Script {
     const L = this.H.lift; let far = 0; while (!until()) {
       const y = you(), up = Math.abs(y.y - this.pos.y); if (this.riding) { yield 0.2; continue }
-      if (L.inside(y) && up < 1 && L.state === 'open') { const s = L.slot(this, this.others()); if (s) { try { yield this.stroll(L.sill(L.at), { near: 0.3, until: () => L.state !== 'open' }); if (L.state === 'open') { this.riding = true; yield this.direct(s); L.riders.add(this); this.pos.y = L.y; yield this.turn(Math.atan2(L.f.x, L.f.z)); yield () => !L.inside(you()) && L.state === 'open' && L.open > 0.6; yield this.direct(L.sill(L.at)) } } finally { this.riding = false; L.leave(this) } } else yield 0.4; continue }
-      if (up > 2.2) { far += 0.5; yield 0.5; if (far > 1.5) { far = 0; const q = this.H.shortcut?.(this, you()); if (q) { yield q; continue } const k = L.level(you().y); if (k !== this.level && !(L.inside(you()) || L.state === 'moving' && Math.abs(you().y - L.y) < 1)) yield this.ride(k) } continue } far = 0
-      const w = this.wander(y, gap), d = flat(w.p, this.pos); if (d > w.slack) { let T = 0; const pace = d > 4.5 ? 3.3 : d > 2.8 ? 2.4 : d > 1.2 ? 1.9 : 1.4; const s = this.stroll(w.p.setY(this.pos.y), { near: w.near, pace }), n = this.lostT; yield dt => { T += dt; return s(dt) || T > (w.near < 0.4 ? 0.3 : 0.55) }; if (this.lostT > n) yield 0.5 } else yield 0.25
+      if (L && L.inside(y) && up < 1 && L.state === 'open') { const s = L.slot(this, this.others()); if (s) { try { yield this.stroll(L.sill(L.at), { near: 0.3, until: () => L.state !== 'open' }); if (L.state === 'open') { this.riding = true; yield this.direct(s); L.riders.add(this); this.pos.y = L.y; yield this.turn(Math.atan2(L.f.x, L.f.z)); yield () => !L.inside(you()) && L.state === 'open' && L.open > 0.6; yield this.direct(L.sill(L.at)) } } finally { this.riding = false; L.leave(this) } } else yield 0.4; continue }
+      if (L && up > 2.2) { far += 0.5; yield 0.5; if (far > 1.5) { far = 0; const q = this.H.shortcut?.(this, you()); if (q) { yield q; continue } const k = L.level(you().y); if (k !== this.level && !(L.inside(you()) || L.state === 'moving' && Math.abs(you().y - L.y) < 1)) yield this.ride(k) } continue } far = 0
+      const w = this.wander(y, gap), d = flat(w.p, this.pos); if (d > w.slack) { let T = 0; const pace = (d > 4.5 ? 3.3 : d > 2.8 ? 2.4 : d > 1.2 ? 1.9 : 1.4) * this.haste; const s = this.stroll(w.p.setY(this.pos.y), { near: w.near, pace }), n = this.lostT; yield dt => { T += dt; return s(dt) || T > (w.near < 0.4 ? 0.3 : 0.55) }; if (this.lostT > n) yield 0.5 } else yield 0.25
     }
   }
   /** down the chute. It's for laundry */
