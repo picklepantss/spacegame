@@ -19,10 +19,10 @@ export class Thrift {
     }; walk(root); this.things = out; this.i = 0
   }
   /** h: how tall the picture is, in points. lines, edge: how far off big things keep their creases and their outline */
-  update(root: THREE.Object3D, cam: THREE.PerspectiveCamera, h: number, lines: number, edge: number) {
+  update(root: THREE.Object3D, cam: THREE.PerspectiveCamera, h: number, lines: number, edge: number, /** anything lower than this is a long way down, and can manage without */ below = -1e9) {
     if (root !== this.root || ++this.age > 420) { this.scan(root); this.i = 0 } const T = this.things, e = cam.position, k = h / (2 * Math.tan((cam.fov * Math.PI) / 360)), n = this.age < 2 ? T.length : Math.ceil(T.length / 10)
     for (let j = 0; j < n; j++) { const t = T[this.i++ % T.length]; let a: boolean, b: boolean
-      if (t.box) { const d = t.box.distanceToPoint(e); a = d < (t.bits ? edge * 0.5 : edge); b = d < (t.bits ? lines * 0.6 : lines); if (t.bits) t.o.visible = d < edge * 0.85 } else { const m = t.o.matrixWorld.elements, s = Math.hypot(m[0], m[1], m[2]), px = (t.r * s * k) / Math.max(0.1, this.V.copy(t.c).applyMatrix4(t.o.matrixWorld).distanceTo(e) - t.r * s); a = px > 6.5; b = px > 17 }
+      if (t.box) { const d = t.box.distanceToPoint(e); a = d < (t.bits ? edge * 0.5 : edge); b = d < (t.bits ? lines * 0.6 : lines); if (t.bits) t.o.visible = d < edge * 0.85 } else { const m = t.o.matrixWorld.elements, s = Math.hypot(m[0], m[1], m[2]), px = (t.r * s * k) / Math.max(0.1, this.V.copy(t.c).applyMatrix4(t.o.matrixWorld).distanceTo(e) - t.r * s); const w = m[13] < below ? 3 : 1; a = px > 6.5 * w; b = px > 17 * w }
       for (const q of t.hull) q.visible = a; for (const q of t.ink) q.visible = b }
   }
 }

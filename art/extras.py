@@ -75,11 +75,13 @@ def napkin(c, f, z, W, H, w):
     t = q[np.array(T)]; n = np.cross(t[:, 1]-t[:, 0], t[:, 2]-t[:, 0]); t = t[:, ::-1] if n[:, 1].mean() > 0 else t; s = Soup(t, CB, smooth=60, ink=180); acc(c, 'napkin', w, s)
 def apron(c, f, z0, z1, W0, W1, w, neck=None, sag=.0):
     """clean this morning. z0 to z1, this wide at the top and that wide at the waist; whatever's below the body hangs"""
-    n, m = 9, 6; g = np.array([[u*(W0 if v < .22 else W1)*(1 if v < .8 else .94), -1., z0+(z1-z0)*v] for v in np.linspace(0, 1, n) for u in np.linspace(-1, 1, m)]); q = project(f, g, (0, 1, 0)).reshape(n, m, 3); G_ = g.reshape(n, m, 3); ok = ~np.isnan(q[..., 0]); N = np.zeros_like(q); N[ok] = grad(f, q[ok])
+    n, m = 13, 6; g = np.array([[u*(W0 if v < .22 else W1)*(1 if v < .8 else .94), -1., z0+(z1-z0)*v] for v in np.linspace(0, 1, n) for u in np.linspace(-1, 1, m)]); q = project(f, g, (0, 1, 0)).reshape(n, m, 3); G_ = g.reshape(n, m, 3); ok = ~np.isnan(q[..., 0]); N = np.zeros_like(q); N[ok] = grad(f, q[ok])
     for i in range(n):
         for j in range(m):
             if not ok[i, j]: k = max([a for a in range(i) if ok[a, j]], default=None); q[i, j] = V(G_[i, j, 0], (q[k, j, 1] if k is not None else -.04)-.004*(i-(k or 0)), G_[i, j, 2]); N[i, j] = V(0, -1, 0)
-    q = (q+N*(.012+sag*np.linspace(0, 1, n)[:, None, None])).reshape(-1, 3); i = np.arange(n*m).reshape(n, m); T, C = [], []
+    q = q+N*(.014+sag*np.linspace(0, 1, n)[:, None, None])
+    for i in range(1, n): q[i, :, 1] = np.minimum(q[i, :, 1], q[i-1, :, 1]+.010)  # it's cloth: over the bulges, not into them
+    q = q.reshape(-1, 3); i = np.arange(n*m).reshape(n, m); T, C = [], []
     for y in range(n-1):
         for x in range(m-1): a, b, d, e = i[y, x], i[y, x+1], i[y+1, x+1], i[y+1, x]; T += [[a, d, b], [a, e, d]]; C += [IDX['satred' if y == n-2 else 'chef']]*2
     t = q[np.array(T)]; nn = np.cross(t[:, 1]-t[:, 0], t[:, 2]-t[:, 0]); C = np.array(C); t = t[:, ::-1] if nn[:, 1].mean() > 0 else t; s = Soup(np.concatenate([t, t[:, ::-1]-V(0, -.004, 0)]), 'chef', smooth=60, ink=180); s.c = np.concatenate([C, C]); acc(c, 'apron', w, s)

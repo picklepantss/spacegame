@@ -31,7 +31,7 @@ export class Plants {
     for (const k of this.kinds) {
       const out = k.leaf.instanceMatrix.array as Float32Array, { m, p, n } = k; let a = 0, b = n // the near ones from the front, the rest from the back
       for (let i = 0; i < n; i++) {
-        const dx = p[i * 4] - x, dz = p[i * 4 + 2] - z, d2 = dx * dx + dz * dz; if (d2 > F2) continue; const f = dx * fx + dz * fz; if (f < -back || Math.abs(dx * fz - dz * fx) > Math.max(0, f) * t + back) continue
+        const dx = p[i * 4] - x, dz = p[i * 4 + 2] - z, dy = p[i * 4 + 1] - y, d2 = dx * dx + dz * dz + (dy < -8 ? dy * dy : 0); if (d2 > F2) continue; const f = dx * fx + dz * fz; if (f < -back || Math.abs(dx * fz - dz * fx) > Math.max(0, f) * t + back) continue
         const at = d2 < N2 ? a++ : --b, o = at * 16, q = i * 16; for (let j = 0; j < 16; j++) out[o + j] = m[q + j]
         const d = Math.sqrt(d2); if (d > fade) { const g = 1 - (d - fade) / (far - fade), s = g * g * (3 - 2 * g); for (let j = 0; j < 11; j++) out[o + j] *= s }
       }

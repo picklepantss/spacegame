@@ -72,8 +72,9 @@ export class Perigee extends Place {
   leave() { this.folk.leave(); this.guests.leave(); this.street.leave(); this.kin.leave(); super.leave() }
   hushed(n: Npc) { return this.street.hushed(n) }
   /** at home, with the wall between him and the lane. The window doesn't count */
-  get shutIn() { return !!this.home?.in && this.game.player.seat?.how !== 'lean' }
-  muffled(n: Npc) { return this.shutIn && !this.kin.within(n.pos) && n.near > 2.2 && !(n.near < 6 && this.town.autos.get('front6')!.open > 0.5) }
+  get lofty() { return !!this.sat?.in }
+  get shutIn() { return !!this.sat?.in || !!this.home?.in && this.game.player.seat?.how !== 'lean' }
+  muffled(n: Npc) { if (this.sat?.in) return n !== this.sat.eve.nino; return this.shutIn && !this.kin.within(n.pos) && n.near > 2.2 && !(n.near < 6 && this.town.autos.get('front6')!.open > 0.5) }
   async drink(v: string) { const G = this.game; G.diary.did('can'); const c = G.bits.get('can')!.clone(); c.scale.setScalar(1.15); const p = this.town.at(v + 'can'); this.town.vendT[v === 'vend1' ? 0 : 1] = 1.6; G.sound.clunk(p); G.player.take(c, 'drink'); await G.wait(1.5) }
   goal() { const q = this.game.quest; return q.hummed ? 'Nothing needs doing. Something behind the hatch knows the tune.' : q.done ? 'Dolores is home. She mentioned a round door at the end of the alley.' : q.found === 3 ? 'All of Dolores is in your backpack. Take her back to Nino at Saturnino\u2019s.' : q.met ? `Find Nino\u2019s runaway sourdough (${q.found} of 3). She likes a view, a swing and her programmes.` : 'Nothing much on. Somebody is shouting at a jar in Saturnino\u2019s.' }
   inside() { const s = this.town.at('shop'), y = this.town.yaw('shop'), d = this.game.player.pos.clone().sub(s), x = d.x * Math.cos(y) - d.z * Math.sin(y), z = d.x * Math.sin(y) + d.z * Math.cos(y); return Math.abs(x) < 5.4 && Math.abs(z) < 4.3 }
@@ -82,14 +83,14 @@ export class Perigee extends Place {
   movers(): Mover[] { return [{ p: this.cast.scooter.pos, r: 0.5 }, ...(this.out?.movers() ?? [])] }
   ignores(n: Npc, p: THREE.Vector3) { const c = this.cast; return n === c.gerald || (n === c.vander && p === c.gerald.pos) }
   asleep(n: Npc) { if (n instanceof Dough && n.state === 'gone') { n.solid.off = true; return true } return false }
-  visible(n: Npc, d: number) { if (n.away) return false; if (n === this.cast.mum || n === this.cast.dad || n === this.cast.nib || (n === this.street.early && this.street.pal.inside) || ((n === this.guests.plunk || n === this.guests.iris) && this.kin.within(n.pos))) return d < (this.town.indoor(n.pos) ? this.town.reach.value : 62); return n instanceof Dough || d < (this.game.input.touch ? 46 : 62) }
+  visible(n: Npc, d: number) { if (n.away) return false; if (this.sat?.in) { const c = this.cast; return d < (this.game.input.touch ? 0 : 30) && ![c.bench.plunk, c.bench.iris, c.scooter.pip, c.nino, this.street.early, this.guests.plunk, this.guests.iris].includes(n as never) } if (n === this.cast.mum || n === this.cast.dad || n === this.cast.nib || (n === this.street.early && this.street.pal.inside) || ((n === this.guests.plunk || n === this.guests.iris) && this.kin.within(n.pos))) return d < (this.town.indoor(n.pos) ? this.town.reach.value : 62); return n instanceof Dough || d < (this.game.input.touch ? 46 : 62) }
   update(x: Ctx, movers: Mover[]) {
     const G = this.game, c = this.cast, P = G.player, dt = x.dt, bus = this.shuttle
     x.movers = movers.filter(m => m.p !== c.scooter.pos); if (bus.g.visible) { const s = Math.sin(bus.yaw), k = Math.cos(bus.yaw); for (const o of [-2, 0, 2]) x.movers.push({ p: bus.pos.clone().add(V(s * o, 0, k * o)), r: 1.1 }) } c.scooter.update(x); if (c.scooter.bell) { G.sound.ding(c.scooter.pos); this.street.tell({ what: 'bell', at: c.scooter.pos.clone(), tone: 'loud', size: 0.35, reach: 7, heard: true, by: [c.scooter.pip] }) }
     x.movers = movers; this.robots.update(x); this.tram?.update(x); this.ball?.update(x); this.board?.update(dt, G.rig.cam.position); this.whereabouts(dt); bus.update(x); if (bus.blocked > 0.35 && bus.honk <= 0 && bus.g.visible) { bus.honk = 4; G.sound.honk(bus.pos); this.street.tell({ what: 'honk', at: bus.pos.clone(), tone: 'loud', size: 0.6, reach: 16, heard: true }) } bus.honk -= dt
     this.rope.mesh.visible = c.vander.a.root.visible; if (this.rope.mesh.visible) this.rope.set(c.vander.a.bonePos('handR').add(V(0, -0.05, 0)), c.gerald.a.bonePos('neck').add(V(0, 0.05, 0)), 1.9, c.gerald.pos.y)
     this.shopHold -= dt; { const o = c.mum.what === 'door' ? [P.pos, c.dreel.pos, c.mum.pos] : [P.pos, c.dreel.pos]; if (!this.street.early.away && this.street.pal.phase !== 'door') o.push(this.street.early.pos); if (this.shopHold > 0) o.push(this.town.at('shopdoor')); this.town.update(dt, o, G.rig.cam.position) } if (this.town.door.want !== this.lastDoor) { this.lastDoor = this.town.door.want; G.sound.door(this.town.at('shopdoor')) }
-    this.gear.update(dt, P.pos, G.rig.cam.position); this.street.update(x, movers); this.benchLife(dt); this.kin.update(x); this.guests.update(dt); this.home.update(dt); this.folk.update(dt); this.out.update(dt, x); this.sat?.update(dt)
+    this.gear.update(dt, P.pos, G.rig.cam.position); this.street.update(x, movers); this.benchLife(dt); this.kin.update(x); this.guests.update(dt); this.home.update(dt); this.folk.update(dt); this.out.update(dt, x); this.sat?.update(dt, x)
   }
   /** one street or the other: say so, the first time in a while */
   private whereabouts(dt: number) {

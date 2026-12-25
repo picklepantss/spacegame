@@ -13,7 +13,7 @@ type Mood = 'plain' | 'proud' | 'thinking' | 'puzzled' | 'alarmed' | 'shut'
 const LIDS: Record<Mood, [open: number, tilt: number]> = { plain: [0.74, 0], proud: [0.42, -0.12], thinking: [0.55, 0.30], puzzled: [0.9, -0.34], alarmed: [1.1, -0.2], shut: [0, 0] }
 
 export class Verbatim {
-  root = new THREE.Group(); v = 0; yaw = 0; mood: Mood = 'plain'; talking = 0; /** on his glove, held up */ tray: Thing | null = null; away = true; /** where he's looking, if it's anywhere */ eyes: THREE.Vector3 | null = null; private tip = new THREE.Group(); private part: Record<string, THREE.Object3D> = {}
+  root = new THREE.Group(); v = 0; yaw = 0; mood: Mood = 'plain'; talking = 0; /** not on the floor, for reasons he can explain */ lifted = false; /** on his glove, held up */ tray: Thing | null = null; away = true; /** where he's looking, if it's anywhere */ eyes: THREE.Vector3 | null = null; private tip = new THREE.Group(); private part: Record<string, THREE.Object3D> = {}
   private lean = new Spring(0, 7, 0.32); private side = new Spring(0, 8, 0.35); private neck = new Spring(0, 16, 0.18); private sway = new Spring(0, 11, 0.16); private was = 0; private wy = 0; private roll = 0; private hy = 0; private hp = 0; private op = 0.74; private ti = 0; private blink = 2; private T = 0; private up = 0; /** a bow, 0..1 */ bow = 0; private bk = 0; /** what the other arm is up to: 0 behind his back, 1 holding something out */ give = 0; private gk = 0; private bump = 0
   get p() { return this.root.position }
   async load() {

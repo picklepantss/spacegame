@@ -41,6 +41,7 @@ export abstract class Place {
   muffled(_n: Npc) { return false }
   /** put things back how the record says they were left */
   recall() {}
+  /** looking down on it all: nobody can tell a teacup from a dustbin */ get lofty() { return false }
   /** just before and just after you're here */
   arrive() {}
   leave() {}

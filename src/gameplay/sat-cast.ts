@@ -44,10 +44,11 @@ export const PEOPLE: Record<string, Part> = {
   // ---------------------------------------------- where the crayons are
   'y.a': p('fuzz', 'x.kid', 440, ['#7fb8b0', '#5a948e', '#c65a38', C, 0, ['bow'], '#c8433f', C], { kid: 1, size: 0.80 }), 'y.b': p('kettle', 'x.kid', 400, ['#dba06a', '#b87a4a', '#6d5fb0', C, 3], { kid: 1, size: 0.62 }), slide: p('flat', 'x.kid', 420, ['#c0a4e4', '#957ab8', '#d9a441', '#7a3f35', 1, ['cap'], '#c8433f', C], { kid: 1, size: 0.74 }),
   // ---------------------------------------------- on shift
+  basil: p('kettle', 'x.shy', 190, ['#7f9fb8', '#5c7c96', '#c65a38', K, 0, ['apron', 'boat'], '#5a4a72', '#e2b04a'], { size: 0.96 }),
   lumley: p('drip', 'x.weary', 135, ['#a3b0a4', '#7c8a80', '#31797a', '#f0e8e8', 0, ['apron', 'boat', 'dicky'], '#5a4a72', '#e2b04a', '#4a4a5c']), dibs: p('fuzz', 'x.fuss', 350, ['#f2b84a', '#c98a28', '#d14a35', K, 0, ['apron', 'boat', 'dicky'], '#5a4a72', '#e2b04a', '#d14a35'], { size: 1.04 }), mabel: p('stack', 'x.dry', 200, ['#d98a72', '#b4664e', '#31797a', K, 0, ['apron', 'boat', 'dicky'], '#5a4a72', '#e2b04a']), ledger: p('shell', 'x.proud', 285, ['#b7a0c4', '#8f789c', '#4a2f45', K, 0, ['specs', 'bun', 'dicky'], '#7a3f55', '#e2b04a']),
 }
 
-export interface Booth { slot: number; seats: number[]; who: string[]; o: PartyOpts; likes: Thing[]; /** on the table when he walks in */ on?: Thing | null; /** at everybody's elbow */ cup?: Thing | null; /** whatever comes, they carry on */ keep?: string[]; by?: string; odd?: boolean; /** never bothers the staff */ self?: boolean; /** and anything else, relative to the middle */ also?: [Thing, number, number, number?][] }
+export interface Booth { slot: number; seats: number[]; who: string[]; o: PartyOpts; likes: Thing[]; /** on the table when he walks in */ on?: Thing | null; /** at everybody's elbow */ cup?: Thing | null; /** whatever comes, they carry on */ keep?: string[]; by?: string; odd?: boolean; /** never bothers the staff */ self?: boolean; /** can be left out, if the telephone's struggling */ spare?: boolean; /** and anything else, relative to the middle */ also?: [Thing, number, number, number?][] }
 const Q = (s: string, e?: Emotion): [string, Emotion] => [s, e ?? 'happy']
 export const FULL: Record<string, Booth> = {
   throck: { slot: 0, seats: [0, 1, 2, 3, 4, 5, 6], who: ['t.dad', 't.1', 't.2', 't.4', 't.3', 't.0', 't.mum'], likes: ['pizza', 'lasagne', 'chips'], on: 'pizza5', cup: 'glass', also: [['bread', 0.36, 0.1]], o: { gap: [0.6, 2.2], bits: { count: 1.6, row: 1.5, show: 1.4 }, hello: [Q('You\u2019re not one of ours, are you?', 'suspicious')], talks: [
@@ -94,17 +95,17 @@ export const FULL: Record<string, Booth> = {
     [[3, 'I can\u2019t see over.', 'irritated'], [2, 'Want a cushion?', 'innocent'], [3, 'I\u2019m ON three.', 'proud']]] } },
   regular: { slot: 10, seats: [2], who: ['regular'], likes: ['pizza', 'melt', 'soup'], on: 'crumbs', cup: null, keep: ['regular'], also: [['plates', 0.30, 0.08, 1], ['plates', 0.27, -0.24, 1], ['plates', -0.30, -0.18, 1]], o: { gap: [4, 9], hello: [Q('First time round?', 'curious')], talks: [
     [[0, 'Nineteen times round.', 'proud'], [0, 'I\u2019ll get off at the NEXT one.', 'relaxed']], [[0, 'Oh, look. The shops again.', 'amazement', 'point']], [[0, 'I only came in for the TELEPHONE.', 'sad', 'sigh']], [[0, 'You get to know people. From behind.', 'affection']]] } },
-  tiff: { slot: 11, seats: [0, 1], who: ['x.him', 'x.her'], likes: ['soup', 'lasagne'], on: 'soup', cup: 'glass', o: { gap: [2, 5], bits: { quiet: 3, row: 2.5, tell: 0, toast: 0 }, talks: [
+  tiff: { slot: 11, seats: [0, 1], who: ['x.him', 'x.her'], spare: true, likes: ['soup', 'lasagne'], on: 'soup', cup: 'glass', o: { gap: [2, 5], bits: { quiet: 3, row: 2.5, tell: 0, toast: 0 }, talks: [
     [[0, 'Tell HER the salt\u2019s next to her.', 'irritated'], [1, 'Tell HIM I can SEE that.', 'irritated'], [0, '\u2026Tell her she looks nice.', 'guilty']],
     [[1, 'You SAID a window seat.', 'irritated'], [0, 'They\u2019re ALL window seats!', 'disbelief', 'exasperated'], [1, 'It keeps CHANGING.', 'disgusted']]] } },
-  twins: { slot: 11, seats: [2, 3], who: ['w.a', 'w.b'], likes: ['comet', 'sundae'], on: 'sundae', cup: null, o: { gap: [1.5, 4], bits: { row: 0.3, giggle: 0 }, talks: [
+  twins: { slot: 11, spare: true, seats: [2, 3], who: ['w.a', 'w.b'], likes: ['comet', 'sundae'], on: 'sundae', cup: null, o: { gap: [1.5, 4], bits: { row: 0.3, giggle: 0 }, talks: [
     [[0, 'We\u2019ll both have the\u2014', 'happy'], [1, '\u2014same. Different ones.', 'happy']], [[1, 'Which one are you?', 'curious'], [0, 'I was going to ask YOU.', 'concern']]] } },
   sue: { slot: 12, seats: [0, 1, 2, 3, 4], who: ['e.1', 'e.2', 'e.sue', 'e.3', 'e.4'], likes: ['horizon'], on: 'horizon', cup: 'mug', self: true, o: { gap: [0.6, 2], bits: { tell: 1.4, toast: 1.6, count: 0.8 }, hello: [Q('She\u2019s past the CRUST!', 'amazement')], talks: [
     [[1, 'GO ON, Sue!', 'excited', 'pump'], [3, 'She\u2019s past the CRUST.', 'amazement'], [4, 'Nobody\u2019s been past the crust.', 'concern']],
     [[2, 'I can see my HOUSE from here.', 'amazement'], [0, 'Sue. Look at me, Sue.', 'concern'], [2, '\u2026I can see your house TOO.', 'proud']],
     [[3, 'What does it taste of?', 'curious'], [2, 'EVERYTHING.', 'amazement'], [2, '\u2026And onions.', 'neutral']],
     [[0, 'You don\u2019t HAVE to, Sue.', 'concern'], [2, 'It\u2019s not letting GO.', 'panicked']]] } },
-  books: { slot: 13, seats: [0, 1, 2, 3], who: ['r.1', 'r.0', 'r.2', 'r.3'], likes: ['soup', 'melt', 'comet'], on: 'bread', cup: 'mug', o: { gap: [2, 5], bits: { quiet: 3, row: 0.8, toast: 0.4 }, talks: [
+  books: { slot: 13, spare: true, seats: [0, 1, 2, 3], who: ['r.1', 'r.0', 'r.2', 'r.3'], likes: ['soup', 'melt', 'comet'], on: 'bread', cup: 'mug', o: { gap: [2, 5], bits: { quiet: 3, row: 0.8, toast: 0.4 }, talks: [
     [[1, 'So. What did we all THINK?', 'proud'], [0, '\u2026I liked the cover.', 'guilty'], [3, 'I LOVED the cover.', 'relief']],
     [[1, 'How far did you get?', 'suspicious'], [2, 'The title.', 'neutral'], [1, 'And?', 'curious'], [2, 'Gripping.', 'neutral']],
     [[3, 'Is it out on FILM?', 'innocent'], [0, 'It IS the film.', 'confused']]] } },

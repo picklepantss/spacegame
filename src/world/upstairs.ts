@@ -46,7 +46,11 @@ export class Upstairs implements Above {
   moves(p: THREE.Vector3) { const r = Math.hypot(p.x - this.c.x, p.z - this.c.z); return r > this.r[0] && r < this.r[1] + 0.3 && p.y > this.c.y - 0.6 && p.y < this.c.y + 4 }
   private carry(o: Rider, d: number) { const s = Math.sin(d), c = Math.cos(d), p = o.position, x = p.x - this.c.x, z = p.z - this.c.z; p.x = this.c.x + x * c + z * s; p.z = this.c.z - x * s + z * c; o.rotation.y += d }
   /** go round by this much, everybody on it included */
-  spin(d: number) { this.a += d; this.ring.rotation.y = this.a; for (const o of this.riders) if (this.moves(o.position)) this.carry(o, d); if (d) this.onTurn(d); const h = this.c.y; U.uTurn.value.set(this.c.x, this.c.z, Math.cos(this.a), Math.sin(this.a)); U.uRing.value.set(this.r[0], this.r[1], h - 0.4, h + 3.0) }
+  spin(d: number) { this.a += d; this.ring.rotation.y = this.a; this.ring.updateWorldMatrix(false, false); for (const o of this.riders) if (this.moves(o.position)) this.carry(o, d); if (d) this.onTurn(d); const h = this.c.y; U.uTurn.value.set(this.c.x, this.c.z, Math.cos(this.a), Math.sin(this.a)); U.uRing.value.set(this.r[0], this.r[1], h - 0.4, h + 3.0) }
+  /** somewhere at a table, in the ring's own terms: this far out from the middle of it, and this far along */
+  place(i: number, out = 0, along = 0, y = 0, t = V()) { const a = (this.data.ring.slots as Slot[])[i].a, c = Math.cos(a), s = Math.sin(a), r = 9.88 + out; return t.set(c * r - s * along, y, -s * r - c * along) }
+  /** how high the ring's own floor is there, steps and all */
+  podium(p: THREE.Vector3) { return Math.max(0, this.ringC.floor(V(p.x, 0, p.z), 0.25, 0.02)) }
   /** the slot at this place in the ring, wherever it's got to */
   slot(i: number, r = 9.88) { const a = (this.data.ring.slots as Slot[])[i].a; return this.out(V(Math.cos(a) * r, 0, -Math.sin(a) * r)) }
   /** a little of the ring's own way of turning, for something that's just got on */

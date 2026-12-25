@@ -4,23 +4,23 @@ import { dampAngle, smooth, wrap } from '../core/math'
 import type { Game } from '../game'
 import type { Perigee } from '../places/perigee'
 import { Upstairs } from '../world/upstairs'
+import type { Ctx } from '../characters/npc'
+import { Evening, type Hour } from './evening'
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
-/** seven o'clock, or nearly closing */
-export type Hour = 'full' | 'late'
 
 export class Saturnino {
-  up: Upstairs; hour: Hour = 'full'; private coming = false
-  constructor(private G: Game, private L: Perigee) { this.up = new Upstairs(L.town) }
+  up: Upstairs; eve: Evening; hour: Hour = 'full'; private coming = false
+  constructor(private G: Game, private L: Perigee) { this.up = new Upstairs(L.town); this.eve = new Evening(G, L, this.up) }
   get T() { return this.L.town } get you() { return this.G.player } /** is he up there? */ get in() { return this.up.in }
-  async load() { await this.up.load(); this.up.onTurn = d => { const P = this.you; if (this.up.in && this.up.moves(P.pos)) { P.turn(this.up.c, d); this.G.rig.turn(this.up.c, d) } } }
+  async load() { await this.up.load(); this.up.onTurn = d => { const P = this.you; if (this.up.in && this.up.moves(P.pos)) { P.turn(this.up.c, d); this.G.rig.turn(this.up.c, d) } }; await this.eve.load(); this.eve.set('full') }
 
   // ---------------------------------------------------------------- the lift
   story() {
     const G = this.G, D = this.T.at('satdoor')
     G.spot({ id: 'satlift', kind: 'use', verb: 'Saturnino\u2019s. Up', r: 1.7, at: () => V(D.x, D.y + 1.5, D.z), on: () => !this.up.in, act: async () => {
-      if (!this.up.ready) { await G.ui.say({ id: 'lift', name: 'The lift', colour: '#d6493c', voice: 190 }, 'It\u2019s thinking about it. Give it a moment.', { choices: ['Give it a moment'] }); return }
-      const k = await G.ui.say({ id: 'lift', name: 'The lift', colour: '#d6493c', voice: 190 }, 'Going up. When would you like to get there?', { choices: ['At seven, with everybody', 'Late, when the chairs go up', 'Not hungry'] }); G.ui.endTalk(); if (k < 2) await this.ride(true, k ? 'late' : 'full') } })
+      if (!this.eve.ready) { await G.ui.say({ id: 'lift', name: 'The lift', colour: '#d6493c', voice: 190 }, 'It\u2019s thinking about it. Give it a moment.', { choices: ['Give it a moment'] }); return }
+      const k = await G.ui.say({ id: 'lift', name: 'The lift', colour: '#d6493c', voice: 190 }, 'Going up. When would you like to get there?', { choices: ['At seven, with everybody', 'Late, when it\u2019s quiet', 'Not hungry'] }); G.ui.endTalk(); if (k < 2) await this.ride(true, k ? 'late' : 'full') } })
     G.spot({ id: 'sattop', kind: 'use', verb: 'Down to the street', r: 1.5, at: () => this.up.at('sattop').add(V(0, 1.5, 0.35)), on: () => this.up.in, act: () => this.ride(false) })
   }
   /** somebody else decides where he walks */
@@ -46,7 +46,7 @@ export class Saturnino {
     } finally { P.held = false; P.stride = 0; rig.orbit = null; const y = P.yaw; P.place(P.pos.clone(), y); this.coming = false }
   }
   /** what time it is, up there */
-  set(hour: Hour) { this.hour = hour }
+  set(hour: Hour) { this.hour = hour; const U = this.up; U.spin(0.14 - U.a); this.eve.set(hour) }
 
-  update(dt: number) { const G = this.G, far = G.input.touch || G.settings.quality === 'Low' ? 0 : Math.min(this.T.reach.value, 36); this.up.update(dt, G.rig.cam.position, far) }
+  update(dt: number, x: Ctx) { const G = this.G, far = G.input.touch || G.settings.quality === 'Low' ? 0 : Math.min(this.T.reach.value, 36); this.up.update(dt, G.rig.cam.position, far); this.L.robots.g.visible = !(this.up.in && G.input.touch); this.eve.update(dt, x) }
 }
