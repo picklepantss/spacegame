@@ -8,6 +8,7 @@ import { Guests } from '../gameplay/guests'
 import { Street } from '../gameplay/street'
 import { Home } from '../home/home'
 import { Household } from '../home/household'
+import { settle } from '../home/six'
 import type { Resident } from '../life/resident'
 import { booth } from '../gameplay/travel'
 import { casts } from '../render/shadow'
@@ -26,9 +27,9 @@ export class Perigee extends Place {
   declare town: Lane; gear = new Gear(); robots = new Robots(); shuttle!: Shuttle; private rope = new Rope(); private lastDoor = 0; /** everything that happens here without being asked */ street!: Street; /** number six */ home!: Home; /** and who's in it */ kin!: Household; /** and who might come round */ guests!: Guests; /** keep the shop doors open for somebody with their arms full */ shopHold = 0
   cast!: { bench: Bench; dreel: Dreel; vander: Vander; gerald: Gerald; fenn: Fenn; nino: Nino; oort: Oort; dough: Dough[]; scooter: Scooter; mum: Resident; dad: Resident; nib: Resident }
   /** a pizza box that is definitely not his */ private box = new THREE.Group(); private lid(open: boolean) { this.box.children[0].visible = open; this.box.children[1].visible = !open } private boxHome = V(); private boxHid = V(); private boxDone = false; boxSeen = false; private benchT = 9; private benchN = 0
-  start() { return { p: V(-0.15, 0.2, 4.2), yaw: Math.PI } }
+  start() { return { p: V(-43.05, 0.2, -2.6), yaw: Math.PI } }
   async build() {
-    const G = this.game, mov = track(loadGLB('movers.glb')), T = (this.town = new Lane()); await T.load('town', 'ground.png', 'height.png'); const mv = dress(await mov, 'world'), col = T.col; this.g.add(T.g); T.onDoor = p => { if (G.mode !== 'title') G.sound.door(p) }; await this.gear.load(T); this.g.add(this.gear.g); this.gear.onThoomp = p => { if (G.mode !== 'title') G.sound.thoomp(p) }; this.chunks()
+    const G = this.game, mov = track(loadGLB('movers.glb')), T = (this.town = new Lane()); await T.load('town', 'ground.png', 'height.png'); settle(T); const mv = dress(await mov, 'world'), col = T.col; this.g.add(T.g); T.onDoor = p => { if (G.mode !== 'title') G.sound.door(p) }; await this.gear.load(T); this.g.add(this.gear.g); this.gear.onThoomp = p => { if (G.mode !== 'title') G.sound.thoomp(p) }; this.chunks()
     const bit = (n: string) => { const o = G.bits.get(n)!.clone(); o.position.set(0, 0, 0); casts(o); return o }, fries = bit('fries'), disc = bit('disc'), b1 = T.at('bench1'), vander = new Vander(), dough = [new Dough(0), new Dough(1), new Dough(2)], road = T.data.road as number[][]
     const bench = new Bench(b1, T.yaw('bench1'), b1.y, fries, bit('fry')), c = (this.cast = { bench, dreel: new Dreel(), vander, gerald: new Gerald(vander), fenn: new Fenn(), nino: new Nino(disc), oort: new Oort(), dough, ...(({ mum, dad, nib }) => ({ mum, dad, nib }))((this.kin = new Household(this.game, this))), scooter: new Scooter(new Path(circuit(road, 5, 31, 1.45, 4.3), true), mv.get('scooterpink')!) })
     this.npcs = [bench.plunk, bench.iris, c.dreel, c.vander, c.gerald, c.fenn, c.nino, c.oort, c.mum, c.dad, c.nib, ...dough]
@@ -51,7 +52,7 @@ export class Perigee extends Place {
   }
   recall() { restore(this.game, this) }
   /** the house from the lane, for the front of the box */
-  titleShot() { const G = this.game, w = innerWidth / innerHeight, tall = w < 0.9; G.rig.shift = 0; G.rig.frame(tall ? V(1.6, 2.0, 11.5) : V(0.6, 2.3, 12.4), tall ? V(-10.2, 5.4, 4.8) : V(-9.2, 3.5, 8.6), { fov: tall ? 54 : 44, secs: 0, wide: 0.5 }) }
+  titleShot() { const G = this.game, w = innerWidth / innerHeight, tall = w < 0.9; G.rig.shift = 0; G.rig.frame(tall ? V(-42.6, 1.7, 2.4) : V(-43.0, 2.0, 1.2), tall ? V(-43.7, 4.1, -14) : V(-43.4, 2.9, -20), { fov: tall ? 62 : 54, secs: 0, wide: 0.5 }) }
   story() { story(this.game, this); this.home.story(); booth(this.game, this); this.guests.meetings(); for (const f of this.street.talks) f() }
   interrupt(n: Npc, also?: Npc) { this.kin.interrupt(n); if (also) this.kin.interrupt(also); this.street.interrupt(n, also) }
   used(s: Spot) { this.street.pal.used(s.id, s.who) }

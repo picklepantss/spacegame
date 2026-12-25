@@ -14,7 +14,7 @@ def r3(a): return [round(float(x), 3) for x in a]
 def g3(p): return r3((p[0], p[2], -p[1]))          # to three.js axes
 
 class World:
-    def __init__(s): s.static = Model(); s.dyn = {}; s.win = Model(); s.nwin = 0; s.bubble = []; s.cols = []; s.lamps = []; s.anch = {}; s.rng = random.Random(4); s.glow = []; s.doors = []; s.panes = []; s.floors = []; s.water = []
+    def __init__(s): s.static = Model(); s.dyn = {}; s.win = Model(); s.nwin = 0; s.bubble = []; s.cols = []; s.lamps = []; s.anch = {}; s.rng = random.Random(4); s.glow = []; s.doors = []; s.panes = []; s.floors = []; s.water = []; s.inst = {}
     def add(s, F, *q): s.static.add(*q, xf=F); return s
     def line(s, F, pts, w=1., closed=False, sway=None): s.static.line(F(np.asarray(pts, float)), w, closed, sway)
     def node(s, name, F, *q, pivot=(0, 0, 0)):

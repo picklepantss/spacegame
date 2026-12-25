@@ -6,6 +6,7 @@ import { Path } from '../characters/npc'
 import type { Incident } from '../life/incidents'
 import { Pie, TALL } from '../world/stack'
 import { bag, flat, forward, type Street } from './street'
+import { Streets } from '../world/streets'
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
 /** the middle of each trip; the ends are the shop's door and theirs */
@@ -13,14 +14,16 @@ const VIA: Record<number, number[][]> = {
   2: [[1.9, -7.4], [1.0, -11.5], [0.6, -15.5], [-0.4, -19.2]], 3: [[1.9, -7.4], [1.4, -12], [2.4, -18], [4.6, -24], [6.4, -30.2]], 4: [[1.9, -7.4], [1.4, -12], [2.4, -18], [5, -24.4], [9.2, -30.6], [11.6, -34.6]], 5: [[1.9, -7.4], [1.6, -12.5], [3.8, -19.5], [8.4, -27], [14, -30.4], [19, -30.2]],
   7: [[1.2, -1.6], [0.9, 3], [1.4, 7.2], [3.9, 10.4], [5.0, 14], [5.6, 17.4]], 8: [[1.2, -1.6], [0.9, 3], [1.5, 7], [4.0, 9.4]],
 }
+/** everybody who'd ever order fourteen pizzas */ const DOORS = [2, 3, 4, 5, 7, 8, 10, 11, 12, 13, 14]
 type Kind = 'save' | 'drop' | 'smooth' | 'double'
 
 export function pizza(S: Street): Incident[] {
   const { g, L, presto: P } = S, T = L.town, B = S.bonds, you = () => S.you.pos, route = new Map<number, Path>()
-  const lane = (d: number) => { let p = route.get(d); if (!p) { const s = T.at('shopdoor'), f = T.facing('shopdoor'), e = T.at('door' + d), ef = T.facing('door' + d), at = (q: THREE.Vector3, v: THREE.Vector3, k: number) => [q.x + v.x * k, q.z + v.z * k]; p = new Path([at(s, f, -1.5), at(s, f, 0), at(s, f, 1.5), [8.6, -2.5], [5.4, -3.2], [3.0, -4.0], ...(VIA[d][0][1] > -5 ? [[2.0, -3.0]] : []), ...VIA[d], at(e, ef, 3.2), at(e, ef, 1.55)], false, 0.3); const P0 = p.pts.slice(0, 9).map(q => q.clone()); p.clear(T.col, 0.55); P0.forEach((q, i) => p!.pts[i].copy(q)); route.set(d, p) } return p }
+  const streets = new Streets(T.data.road, T.data.lane), round_ = (d: number) => streets.between(V(2.4, 0, -4.4), T.at('door' + d).addScaledVector(T.facing('door' + d), 3)).slice(1, -1).map(q => [q.x, q.z])
+  const lane = (d: number) => { let p = route.get(d); if (!p) { const via = VIA[d] ?? round_(d); const s = T.at('shopdoor'), f = T.facing('shopdoor'), e = T.at('door' + d), ef = T.facing('door' + d), at = (q: THREE.Vector3, v: THREE.Vector3, k: number) => [q.x + v.x * k, q.z + v.z * k]; p = new Path([at(s, f, -1.5), at(s, f, 0), at(s, f, 1.5), [8.6, -2.5], [5.4, -3.2], [3.0, -4.0], ...(via[0][1] > -5 ? [[2.0, -3.0]] : []), ...via, at(e, ef, 3.2), at(e, ef, 1.55)], false, 0.3); const P0 = p.pts.slice(0, 9).map(q => q.clone()); p.clear(T.col, 0.55); P0.forEach((q, i) => p!.pts[i].copy(q)); route.set(d, p) } return p }
   /** whose dinner would go past you most conveniently? */
-  const pick = () => { let best = 1e9, k = 8; for (const d of [2, 3, 4, 5, 7, 8]) { const p = lane(d); let m = 1e9; for (let s = 6; s < p.len - 3; s += 1) m = Math.min(m, flat(p.at(s), you())); const c = Math.abs(m - 1.8) + rnd(5) + (d === lastDoor ? 4 : 0) + p.len * 0.05 + (L.robots.expecting(d) ? 50 : 0); if (c < best) { best = c; k = d } } return k }
-  for (const d of [2, 3, 4, 5, 7, 8]) lane(d) // worked out while everybody's still looking at the loading screen
+  const pick = () => { let best = 1e9, k = 8; for (const d of DOORS) { const p = lane(d); let m = 1e9; for (let s = 6; s < p.len - 3; s += 1) m = Math.min(m, flat(p.at(s), you())); const c = Math.abs(m - 1.8) + rnd(5) + (d === lastDoor ? 4 : 0) + p.len * 0.05 + (L.robots.expecting(d) ? 50 : 0); if (c < best) { best = c; k = d } } return k }
+  for (const d of DOORS) lane(d) // worked out while everybody's still looking at the loading screen
   let lastDoor = 0, spill: Pie | null = null
   const F = P.perf ?? null, face = () => P.perf!, scr = () => P.screen; void F
   const sideOf = (yaw: number, s: number) => V(Math.cos(yaw) * s, 0, -Math.sin(yaw) * s)
@@ -136,5 +139,5 @@ export function pizza(S: Street): Incident[] {
   const calm = () => (g.mode === 'play' && P.away && !S.mine && T.autos.has('front8') ? 1 : 0)
   const play = () => { const seen = B.times('saw pizza'), k: Kind = seen <= 1 ? 'save' : seen === 2 ? 'drop' : choose(['save', 'drop', 'drop', 'double', 'smooth'] as Kind[]); return round(S.force.pizza as Kind ?? k, pick()) }
   void clamp; void wrap; void TALL
-  return [{ id: 'pizza', size: 3, rest: 100, when: () => calm() * (you().z > -40 && you().x > -9 && you().x < 24 && !L.inside() ? 1.2 : 0.3), play }]
+  return [{ id: 'pizza', size: 3, rest: 100, when: () => calm() * (you().z > -40 && you().x < 24 && !L.inside() && !L.home?.in ? 1.2 : 0.3), play }]
 }

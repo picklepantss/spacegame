@@ -18,7 +18,7 @@ export async function binary(name: string): Promise<ArrayBuffer> {
 export async function loadGLB(name: string): Promise<THREE.Group> { const b = await binary(name); return new Promise((ok, no) => gltf.parse(b, BASE, g => ok(g.scene as THREE.Group), no)) }
 
 /** the same geometry, minus every triangle that asked for no outline */
-function inked(g: THREE.BufferGeometry) {
+export function inked(g: THREE.BufferGeometry): THREE.BufferGeometry {
   const I = g.index, F = g.getAttribute('_fx'); if (!I || !F) return g; const out: number[] = []; for (let i = 0; i < I.count; i += 3) { const a = I.getX(i), b = I.getX(i + 1), c = I.getX(i + 2); if (F.getW(a) > 0.012 || F.getW(b) > 0.012 || F.getW(c) > 0.012) out.push(a, b, c) }
   if (out.length > I.count * 0.97) return g; const h = new THREE.BufferGeometry(); for (const k in g.attributes) h.setAttribute(k, g.attributes[k]); h.setIndex(out); h.boundingSphere = g.boundingSphere; h.boundingBox = g.boundingBox; return h
 }

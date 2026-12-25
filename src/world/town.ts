@@ -6,12 +6,13 @@ import { Air } from '../render/air'
 import { look, setLook } from '../render/look'
 import { paintTexture, strokeTexture, U } from '../render/shared'
 import { Collide } from './collide'
+import { Plants } from './plants'
 import { SHADOWS } from './shadows'
 
 export interface Anchor { p: number[]; yaw: number; w?: number; d?: number }
 /** The scenery of one district: baked geometry, windows, glass, halos, and where everything is. */
 export class Town {
-  g = new THREE.Group(); data!: any; col!: Collide; nodes!: Map<string, THREE.Object3D>; clear!: THREE.ShaderMaterial; private win = new Float32Array(256).fill(1); private winGoal = new Float32Array(256).fill(1); private winT = 4; private halos!: THREE.InstancedMesh; private light!: THREE.Texture; air: Air | null = null
+  g = new THREE.Group(); data!: any; col!: Collide; nodes!: Map<string, THREE.Object3D>; clear!: THREE.ShaderMaterial; private win = new Float32Array(256).fill(1); private winGoal = new Float32Array(256).fill(1); private winT = 4; private halos!: THREE.InstancedMesh; private light!: THREE.Texture; air: Air | null = null; /** everything that grows */ plants: Plants | null = null
   /** smart glass: x fogs a pane over, y opens its shutter */
   private pane = Array.from({ length: 256 }, () => new THREE.Vector2(0, 1)); private paneGoal = Array.from({ length: 256 }, () => new THREE.Vector2(0, 1)); /** how many are in, behind each pane: 0 nobody, 1 somebody, 2 the lot */ private who = new Float32Array(256).fill(2);
   /** every window in the district, for the shaders: panes (fog, open, who's in) on the first row, lit portholes on the second */
@@ -29,8 +30,8 @@ export class Town {
   facing(n: string) { const y = this.yaw(n); return new THREE.Vector3(Math.sin(y), 0, Math.cos(y)) }
   /** files: <id>.json, <id>.glb, and the light and height maps */
   async load(id: string, ground = id + '_ground.png', height = id + '_height.png') {
-    this.data = JSON.parse(new TextDecoder().decode(await track(bytes(id + '.json')))); const tex = track(new THREE.TextureLoader().loadAsync(BASE + ground)); this.col = new Collide(this.data.cols, this.data.rect, this.data.dome); await track(this.col.heights(BASE + height))
-    this.air = await track(Air.load(id)).catch(() => null); const s = await track(loadGLB(id + '.glb')); this.g.add(s); this.nodes = dress(s, 'world', { ground: n => n.startsWith('ground'), hull: n => !n.startsWith('ground') && !/glass|windows|bubbles/.test(n) })
+    this.data = JSON.parse(new TextDecoder().decode(await track(bytes(id + '.json')))); const tex = track(new THREE.TextureLoader().loadAsync(BASE + ground)); this.col = new Collide(this.data.cols, this.data.rect, [this.data.dome, ...(this.data.domes ?? [])]); await track(this.col.heights(BASE + height))
+    this.air = await track(Air.load(id)).catch(() => null); const s = await track(loadGLB(id + '.glb')); this.g.add(s); if (this.data.plants) { const seeds = s.children.filter(o => /^plant_\d/.test(o.name)); for (const o of seeds) s.remove(o); this.plants = new Plants(seeds, this.data.plants); this.g.add(this.plants.g) } this.nodes = dress(s, 'world', { ground: n => n.startsWith('ground'), hull: n => !n.startsWith('ground') && !/glass|windows|bubbles/.test(n) })
     const t = (this.light = await tex); t.colorSpace = THREE.NoColorSpace; t.flipY = false; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.needsUpdate = true; U.uPaint.value ??= paintTexture(); U.uStroke.value ??= strokeTexture()
     for (const [k, o] of this.nodes) { if (o.userData.yaw !== undefined) o.rotation.y = o.userData.yaw; if (/^(town|ground|dome|bubbles|room)/.test(k)) { o.updateMatrixWorld(); o.matrixAutoUpdate = false; o.traverse(c => { c.matrixAutoUpdate = false }) } }
     this.windows(); this.glass(); this.panes(); this.makeHalos(); this.doors(); this.fit()

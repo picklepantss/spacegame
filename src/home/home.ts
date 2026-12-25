@@ -15,6 +15,7 @@ import { fonts, INK, PAPER, Sheet } from './pen'
 import { bath, family, snap } from './photos'
 import { comicPages, DEN, POSTERS, thumb, view } from './prints'
 import { Telly } from './telly'
+import { un } from './six'
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
 /** shuffle bag: nothing twice until everything once */
@@ -75,9 +76,9 @@ export class Home {
   private async speak(c: { id: string; name: string; colour: string; voice: number; wave?: OscillatorType }, s: string, choices?: string[]) { let k = 0; return this.G.ui.say(c as never, s, { choices, onChar: h => { if (c.voice && /[\w\u2019]/.test(h) && k++ % 2 === 0) this.G.sound.blip(c.voice, c.wave ?? 'square') } }) }
   /** start eating something */
   private eat(o: THREE.Object3D, kind: 'eat' | 'drink' | 'bowl', secs: number, done?: () => void) { this.P.take(o, kind); this.meal = { t: secs, done } }
-  /** is he in his bedroom? */ room() { const p = this.P.pos; return p.y > 2.6 && p.x > -12.9 && p.x < -7.8 && p.z > 3 && p.z < 7.4 }
+  /** is he in his bedroom? */ room() { const p = un(this.P.pos); return p.y > 2.6 && p.x > -12.9 && p.x < -7.8 && p.z > 3 && p.z < 7.4 }
   /** is he in the house? */
-  get in() { const p = this.P.pos; return this.P.seat?.how === 'lean' || p.x < -8.2 && p.x > -19.5 && p.z > -0.6 && p.z < 10.6 && this.T.indoor(p) }
+  get in() { const p = un(this.P.pos); return this.P.seat?.how === 'lean' || p.x < -8.2 && p.x > -19.5 && p.z > -0.6 && p.z < 10.6 && this.T.indoor(this.P.pos) }
 
   /** somebody's having a look at something of his. Give it back; they never put it back quite how it was */
   borrow(id: string) { const o = this.keeps.get(id); if (!o) return null; o.visible = false; const c = o.clone(); c.visible = true; return { o: c, back: () => { o.visible = true; o.rotation.y += Math.PI - 0.3 } } }
@@ -248,11 +249,11 @@ export class Home {
   }
   /** somebody down there has seen you at the window */
   private wave() {
-    const G = this.G, h = () => this.P.a.bonePos('head'), n = this.L.npcs.filter(n => n.perf && !n.away && n.a.root.visible && n.pos.x > -8 && n.pos.y < 2 && n.near < 26 && !n.talking && !this.L.hushed(n)).sort((a, b) => a.near - b.near)[0]; if (!n) { this.waveT = 3; return } n.perf!.look(h, 3.2); n.perf!.feel('happy', 1, 3); n.perf!.do('bigwave'); this.after(0.5, () => { if (this.P.seat?.how === 'lean') G.bark(n, choose(['Morning, Ham!', 'HAM! You\u2019re up!', 'I can see your pants! \u2026I can\u2019t. But I COULD.', 'Lovely day for it! Whatever it is!']), 3) }); this.after(0.9, () => { if (this.P.seat?.how === 'lean') this.P.perf.feel('happy', 1.1, 2.4) }); this.waveT = 14
+    const G = this.G, h = () => this.P.a.bonePos('head'), n = this.L.npcs.filter(n => n.perf && !n.away && n.a.root.visible && un(n.pos).x > -8 && n.pos.y < 2 && n.near < 26 && !n.talking && !this.L.hushed(n)).sort((a, b) => a.near - b.near)[0]; if (!n) { this.waveT = 3; return } n.perf!.look(h, 3.2); n.perf!.feel('happy', 1, 3); n.perf!.do('bigwave'); this.after(0.5, () => { if (this.P.seat?.how === 'lean') G.bark(n, choose(['Morning, Ham!', 'HAM! You\u2019re up!', 'I can see your pants! \u2026I can\u2019t. But I COULD.', 'Lovely day for it! Whatever it is!']), 3) }); this.after(0.9, () => { if (this.P.seat?.how === 'lean') this.P.perf.feel('happy', 1.1, 2.4) }); this.waveT = 14
   }
   /** going out like that? */
   private fashion() {
-    const G = this.G, P = this.P, w = P.wear; if (w === 'day' || G.mode !== 'play') return; const out = !this.T.indoor(P.pos) && P.pos.x > -8 && P.pos.y < 3; if (out && !this.wasOut) this.D.did(w === 'pj' ? 'pyjamas out' : 'jumper out'); this.wasOut = out; if (G.ui.voices || G.dir.busy || P.vel.length() > 5) return
+    const G = this.G, P = this.P, w = P.wear; if (w === 'day' || G.mode !== 'play') return; const out = !this.T.indoor(P.pos) && un(P.pos).x > -8 && P.pos.y < 3; if (out && !this.wasOut) this.D.did(w === 'pj' ? 'pyjamas out' : 'jumper out'); this.wasOut = out; if (G.ui.voices || G.dir.busy || P.vel.length() > 5) return
     for (const n of [...this.L.npcs, ...this.L.others()]) { const l = LOOKS[n.card.id]; if (!l || n.near > 4.2 || this.seenBy.has(n.card.id) || n.talking || !n.a.root.visible || this.L.hushed(n) || Math.abs(n.pos.y - P.pos.y) > 4) continue; if (this.in && (n.card.id === 'mum' || (w === 'pj' && (n.card.id === 'dad' || n.card.id === 'nib')))) continue; this.seenBy.add(n.card.id); n.perf?.look(() => P.a.bonePos('chest'), 2.6); n.perf?.do('doubletake'); n.perf?.feel(w === 'pj' ? 'mischievous' : 'stifling', 1.1, 3); this.after(0.7, () => { if (!n.talking) G.bark(n, l[w === 'pj' ? 0 : 1], 3.2) }); break }
   }
 }

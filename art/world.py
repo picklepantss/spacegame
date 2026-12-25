@@ -1,4 +1,4 @@
-"""Perigee Lane: layout, ground, light bake and export. Run: python art/world.py [--fast | --draft]  (draft: geometry only, no light bake)"""
+"""Perigee: the Parade, where things happen, and the Lane, where people go home to. Layout, ground, light bake and export. Run: python art/world.py [--fast | --draft]  (draft: geometry only, no light bake)"""
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from props import *
@@ -8,6 +8,8 @@ from bake import *
 from ham import ham_home
 from street import HOMES as STREET, charge_bay
 from shell import offs
+import parade as PR
+from lane import Lane, GATE, EARLY, HAM, TRAM, LANE, ft, D2, in2
 
 W = World(); W.glass = []; W.tubes = {}; D = W.dome = Dome((5.5, 12), (31, 39), 30); AL = 15.6
 # ------------------------------------------------------------------ street line
@@ -22,15 +24,15 @@ gs = next(s for s in np.arange(20, CL.length, .05) if not inside.contains(CL.int
 
 # ------------------------------------------------------------------ buildings
 SF = Frame(10.9, 10.2, -27, .12); shop(W, SF); pizza_sign(W)
-HA, HB, HC = beside(sat(8.7), 10.1), beside(sat(20.0), 9.8), beside(sat(27.6), 9.9); HD = beside(sat(32.1), 10.2)
-HF, HH = Frame(-11.6, -4.2, 90, .12), Frame(10.7, -7.6, -90, .12); g_ = V(.92, -.39); HG = Frame(12.9*g_[0], -15+12.9*g_[1], face(-g_)); HE = Frame(21.6, 22.4, 180)
-HA = Frame(HA.o[0]-.25, HA.o[1]-.6, HA.yaw-13)   # turned a little towards the opening camera
-for q in (HA, HB, HC, HD, HG, HE): q.o[2] = .12
-HOUSES = [(HA, 'garden', 'doorred', -2.15), (HB, 'balcony', 'doorpink', -1.9), (HC, 'family', 'dooryellow', 2.1), (HD, 'bridge', 'doororange', -1.9), (HE, 'step', 'doorblue', 1.9), (HF, 'ham', 'coral', 2.75), (HG, 'tall', 'doorpurple', .55), (HH, 'tank', 'doorteal', 2.15)]; n_c = len(W.cols)
-for i, (F, k, c, dx) in enumerate(HOUSES): STREET[k][0](W, F, i+1, c, dx) if k != 'ham' else ham_home(W, F, i+1, c, dx)
-for i, (F, *_) in enumerate(HOUSES): W.anchor('room%d' % (i+1), F, (0, 0, 2))
+HB, HC = beside(sat(20.0), 9.8), beside(sat(27.6), 9.9); HD = beside(sat(32.1), 10.2)
+HH = Frame(10.7, -7.6, -90, .12); ROW = Frame(-10.8, 8.3, 90, .12); g_ = V(.92, -.39); HG = Frame(12.9*g_[0], -15+12.9*g_[1], face(-g_)); HE = Frame(21.6, 22.4, 180)
+for q in (HB, HC, HD, HG, HE): q.o[2] = .12
+HOUSES = [(HB, 'balcony', 'doorpink', -1.9, 2), (HC, 'family', 'dooryellow', 2.1, 3), (HD, 'bridge', 'doororange', -1.9, 4), (HE, 'step', 'doorblue', 1.9, 5), (HG, 'tall', 'doorpurple', .55, 7), (HH, 'tank', 'doorteal', 2.15, 8)]; n_c = len(W.cols)
+for F, k, c, dx, n in HOUSES: STREET[k][0](W, F, n, c, dx); W.anchor('room%d' % n, F, (0, 0, 2))
+PR.row(W, ROW); W.anchor('room21', ROW, (0, 0, 3)); PR.halt(W, ROW.sub(3.0, 1.55)); PR.spiral(W, ROW.sub(6.75, 1.0, 40), 8.95)
 built = unary_union([Polygon([(x, -y) for x, y in c['p']]).buffer(0) if 'p' in c else Point(c['c'][0], -c['c'][1]).buffer(c['c'][2]) for c in W.cols[n_c:] if c['y0'] < 2.2])
 say('houses')
+LN = Lane(W); LN.houses(); say('the lane')
 # ------------------------------------------------------------------ ground regions
 def disc(x, y, r): return Point(x, y).buffer(r)
 def lane(p, w): return LineString(crom(p, 6)).buffer(w/2, join_style='round')
@@ -38,19 +40,19 @@ curb = road.buffer(.32).difference(road).intersection(inside); right_lawn = Poly
 walk = road.buffer(1.95).difference(road.buffer(.32)).difference(right_lawn).intersection(inside).difference(Point(0, -15).buffer(2.4))
 plaza = Polygon([(3.0, 2.9), (7.2, 1.2), (15.5, 1.0), (19.3, 4.2), (19.6, 11.5), (18.0, 16.4), (11, 18.4), (6.4, 17.6), (4.0, 13)]).buffer(1.2).buffer(-.6)
 paths = unary_union([lane([(-3.5, AL+.4), (-8, AL+1.2), (-13, AL+1.2), (-17.5, AL+.3), (-20, AL)], 2.3), lane([(17, 8), (20, 7.4), (23, 7.4)], 2.4), lane([(16.6, 15), (15.6, 20), (14.0, 25), (12.8, 28)], 2.0), lane([(19.5, 3.5), (18.6, -4), (15.4, -11), (9.5, -13.6), (6.8, -14)], 1.9), lane([(-5.6, -16.6), (-8.6, -17.4), (-10.6, -17.4)], 2.4),
-                     *[Polygon(F(np.array([(x-1.1, -6.6, 0), (x+1.1, -6.6, 0), (x+1.1, -2.2, 0), (x-1.1, -2.2, 0)]))[:, :2]) for F, _, _, x in HOUSES], Polygon(HE(np.array([(.8, -7, 0), (3.0, -7, 0), (3.0, -2.6, 0), (.8, -2.6, 0)]))[:, :2])])
+                     *[Polygon(F(np.array([(x-1.1, -6.6, 0), (x+1.1, -6.6, 0), (x+1.1, -2.2, 0), (x-1.1, -2.2, 0)]))[:, :2]) for F, _, _, x, _ in HOUSES], Polygon(HE(np.array([(.8, -7, 0), (3.0, -7, 0), (3.0, -2.6, 0), (.8, -2.6, 0)]))[:, :2])])
 service = unary_union([Polygon([(-26, AL-4.2), (-19.2, AL-4.2), (-17.6, AL-1.8), (-17.6, AL+3.3), (-20.0, AL+5.3), (-27, AL+5.3)]), lane([(-21.6, AL+3.8), (-21.0, AL+7.8), (-19.2, AL+11)], 2.2)]).intersection(inside)
 nook = Polygon([(-20.5, 26.4), (-13.0, 26), (-10.4, 29.4), (-10.5, 34.4), (-14, 36.9), (-20, 33.4)]).buffer(.6).intersection(inside)
 playc = disc(24.6, 7.2, 6.3).intersection(inside.buffer(-.8)); court = disc(27.6, 9.0, 0)
 DK = Frame(-15.0, -17.2, face(V(-.62, -.78))); deck = Polygon(DK(np.array([(-4.6, 3.0, 0), (4.6, 3.0, 0), (4.6, -4.15, 0), (-4.6, -4.15, 0)]))[:, :2]); dkl = lambda p: (np.asarray(p, float)[:2]-DK.o[:2])@rotm('z', DK.yaw)[:2, :2]   # the bay sticks out through the dome
 ramp = Polygon(DK(np.array([(-1.5, 6.0, 0), (1.5, 6.0, 0), (1.5, 3.0, 0), (-1.5, 3.0, 0)]))[:, :2]); DZ = 1.05
 island = Point(0, -15).buffer(2.3)
-taken = road.union(curb); R = []
+LN.ground(G := Model(), unary_union([road, curb, walk])); taken = unary_union([road, curb, LN.all]); R = []
 for nm, g, z, c in (('deck', deck, DZ, 'deck'), ('ramp', ramp, 0, 'deck'), ('plaza', plaza, .12, 'plaza'), ('walk', walk, .12, 'walk'), ('play', playc, .13, 'petal'), ('nook', nook, .10, 'soil'), ('service', service, .08, 'hatch'), ('path', paths, .125, 'walk')):
     g = (g if nm == 'deck' else g.intersection(inside)).difference(taken).buffer(-.004); R.append([nm, g, z, c]); taken = taken.union(g.buffer(.006))
 lawn = inside.difference(taken).difference(island); lawn = unary_union([p for p in (lawn.geoms if hasattr(lawn, 'geoms') else [lawn]) if p.area > .25])
 rng = random.Random(12); blobs = unary_union([disc(rng.uniform(-25, 36), rng.uniform(-25, 46), rng.uniform(.7, 2.6)).union(disc(0, 0, 0)) for _ in range(90)]).buffer(.6).buffer(-.6)
-G = Model(); G.add(plate(road, 0, 0, 'road', smooth=30, ink=180, line=0)); G.add(plate(curb, 0, .15, 'curb', ink=40, line=1.0)); G.add(plate(island.buffer(-.3), 0, .30, 'lawn2', ink=40)); G.add(plate(island.difference(island.buffer(-.3)), 0, .26, 'curb', ink=40))
+G.add(plate(road, 0, 0, 'road', smooth=30, ink=180, line=0)); G.add(plate(curb, 0, .15, 'curb', ink=40, line=1.0)); G.add(plate(island.buffer(-.3), 0, .30, 'lawn2', ink=40)); G.add(plate(island.difference(island.buffer(-.3)), 0, .26, 'curb', ink=40))
 for nm, g, z, c in R:
     if nm == 'ramp': continue
     if nm == 'play': G.add(plate(g, 0, z, 'floorA' if False else 'pipe2', side='curb', ink=40)); continue
@@ -79,7 +81,7 @@ say('ground', sum(len(p.P) for p in G.parts))
 # ------------------------------------------------------------------ furniture
 Lp = lambda x, y, f, **k: lamp_post(W, Frame(x, y, face(V(*f)), .12), **k)
 p, t = along(sat(14.0)); n = V(-t[1], t[0]); q = p+n*3.45; Lp(q[0], q[1], -n)
-Lp(-3.62, 2.3, (1, .12)); Lp(3.7, -13.8, (-1, 0)); Lp(-6.1, -20.0, (.75, .65))
+Lp(-3.62, 2.6, (1, .12)); Lp(3.7, -13.8, (-1, 0)); Lp(-6.1, -20.0, (.75, .65))
 for y, sgn in ((26.2, -1), (29.7, 1)): p, t = along(sat(y)); n = V(-t[1], t[0]); q = p+n*3.5*sgn; Lp(q[0], q[1], -n*sgn)
 p, t = along(CL.project(Point(23.2, 33))); Lp(23.2, 29.5, (0, 1)); Lp(18.2, 1.0, (-.3, 1), k=.9); Lp(20.4, 11.8, (.9, -.5), k=.8)
 bench(W, SF.sub(-2.95, -5.75), tag='bench1', w=3.1); trash(W, SF.sub(-.55, -5.75, 4)); vending(W, SF.sub(4.55, -4.55, 14), 'doorteal', 'gold', 'vend1'); vending(W, SF.sub(-5.95, .9, -90), 'cloth3', 'petal', 'vend2', 'screenpink')
@@ -87,11 +89,11 @@ patio(W, SF.sub(1.9, -7.7, 20)); patio(W, Frame(15.8, 2.9, 40, .12), 'teal')
 bench(W, Frame(-5.35, 1.0-2.3, 90, .14), 'bench', 2.2, 'bench2') if False else None
 bench(W, Frame(20.0, 3.4, 215, .13), 'doorteal', 2.4, 'bench2'); bench(W, DK.sub(0, -1.0, 0, DZ), 'bench', 2.7, 'deckbench'); telescope(W, DK.sub(2.6, -2.4, 0, DZ))
 S1 = Frame(-5.05, 7.35, 68, .12); W.add(S1, *flat(scooter())); W.cbox(S1, 0, 0, .7, 1.5, 0, .9); W.anchor('scooter', S1, (0, 0, 0))
-for F, x, k, i in ((HA, .35, 'saucer', 1), (HB, .1, 'rocket', 2), (HC, .3, 'fish', 3), (HD, .3, 'robot', 4), (HE, .2, 'plain', 5), (HF, 4.75, 'robot', 6), (HG, .2, 'saucer', 7), (HH, .1, 'rocket', 8)): mailbox(W, F.sub(x, -5.35), k, i)
+for F, x, k, i in ((HB, .1, 'rocket', 2), (HC, .3, 'fish', 3), (HD, .3, 'robot', 4), (HE, .2, 'plain', 5), (HG, .2, 'saucer', 7), (HH, .1, 'rocket', 8)): mailbox(W, F.sub(x, -5.35), k, i)
 import garden; garden.booth(W, Frame(6.0, -.35, face(V(-1, .22)), .13), [(6.0, -.35, 5.6), (5.9, -1.9, 7.4), (5.2, -9.0, 8.6), (4.4, -18.5, 8.6), (3.8, -28.5, 8.6), (3.4, -36, 7.8)])
-hydrant(W, Frame(7.4, 23.6, 0, .12)); hydrant(W, Frame(-3.7, -4.6, 0, .12))
+hydrant(W, Frame(7.4, 23.6, 0, .12)); hydrant(W, Frame(-3.7, -9.4, 0, .12))
 # ------------------------------------------------------------------ planting: clumps that mark corners, never a scatter
-ok = lambda x, y, r=.5: not road.buffer(r).contains(Point(x, y))
+mine = unary_union([LN.all.buffer(.9), ft(ROW, -7.9, -6.2, 8.2, 4.6), ft(ROW, -5.4, -7.0, 5.4, -3)]); ok = lambda x, y, r=.5: not road.buffer(r).contains(Point(x, y)) and not mine.contains(Point(x, y))
 def P_(x, y, a=0, z=.13):
     if built.buffer(.45).contains(Point(x, y)): print('  !! planted in a house:', round(x, 1), round(y, 1))
     return Frame(x, y, a, z)
@@ -100,22 +102,22 @@ for x, y, s, sd, k, b in ((-9.6, 3.6, 1.0, 1, 'bush', None), (-17.6, 3.2, 1.15, 
     if ok(x, y): bush(W, P_(x, y, sd*47), s, sd, k, b)
 for x, y, a, L, h, sd, k, b in ((-9.6, -20.0, -12, 4.2, .95, 2, 'fern', None), (-19.8, -9.8, 120, 3.8, .95, 3, 'bush', None), (-8.4, 31.2, 74, 5.6, 1.35, 4, 'fern', None), (-15.2, 24.6, 4, 3.4, 1.3, 5, 'bush', None), (20.6, 16.3, 4, 5.6, .95, 6, 'bush', 'coral'), (16.4, -14.4, 120, 3.4, .95, 7, 'plum', None)): hedge(W, P_(x, y, a), L, h, seed=sd, kind=k, berries=b)
 topiary(W, P_(-6.0, -10.7, 0), 'saucer', .9); topiary(W, P_(6.0, -10.9, 0), 'saucer', .9)
-tree(W, P_(0, -15, 20, .28), 1.12, 'leafblue', 'leaf'); tree(W, P_(5.8, 43.0, 160), 1.1, 'coral', 'mustard'); tree(W, P_(-20.6, .6, 10), .95, 'leaf', 'leafblue'); tree(W, P_(32.2, 17.6, 0), .95, 'leafblue', 'coral'); charge_bay(W, P_(29.8, 23.4, 176, .12), 'hovercar2')
+tree(W, P_(0, -15, 20, .28), 1.12, 'leafblue', 'leaf'); tree(W, P_(5.8, 43.0, 160), 1.1, 'coral', 'mustard'); tree(W, P_(32.2, 17.6, 0), .95, 'leafblue', 'coral'); charge_bay(W, P_(29.8, 23.4, 176, .12), 'hovercar2')
 for x, y, s, c, sd in ((14.9, -3.3, .8, 'coral', 1), (26.4, 27.6, .8, 'coral', 3), (8.3, 27.0, .75, 'coral', 0), (-13.4, 16.9, .8, 'coraldk', 1), (30.6, 8.6, .85, 'coral', 2), (6.9, 20.4, .6, 'coral', 3), (-10.2, -13.2, .8, 'coral', 1)): coral_plant(W, P_(x, y, x*37), s, c, 'corallt' if c == 'coral' else 'coral', sd)
 pom_tree(W, P_(30.2, -.8, 80), 1.0, 'fern', 1); pom_tree(W, P_(-7.0, 19.4, 0), .82, 'plum', 2); pom_tree(W, P_(20.4, 38.8, 40), 1.0, 'bush', 3); pom_tree(W, P_(9.6, -12.8, 20), .8, 'plum', 4)
 sputnik_tree(W, P_(15.6, -5.2, 30), .95, 'coral', 'aqua'); sputnik_tree(W, P_(-.6, 30.8, 60), .9, 'aqua', 'mustard')
-gramophone(W, P_(-5.5, 1.75, 24), .95, 'coral', 'bone', 'mustard', 1); gramophone(W, P_(-5.6, 18.4, 60), .9, 'mustard', 'bone', 'coral', 2); gramophone(W, P_(-1.25, -14.1, 30, .28), .7, 'mustard', 'bone', 'coral', 5); gramophone(W, P_(-18.8, -11.4, 120), 1.1, 'petal', 'bone', 'mustard', 6); gramophone(W, P_(18.0, 39.4, 0), 1.0, 'coral', 'bone', 'mustard', 7)
-lightbulb(W, P_(-7.4, 1.2, 10), .95, 1); lightbulb(W, P_(7.6, 21.2, 40), .85, 2); lightbulb(W, P_(-12.7, -12.2, 80), 1.0, 3); lightbulb(W, P_(31.6, 11.6, 0), 1.0, 4); lightbulb(W, P_(-16.4, 4.0, 0), .9, 5); lightbulb(W, P_(1.25, -15.8, 0, .28), .7, 6, light=False); lightbulb(W, P_(6.2, 34.2, 0), .9, 7)
+gramophone(W, P_(-5.6, 18.4, 60), .9, 'mustard', 'bone', 'coral', 2); gramophone(W, P_(-1.25, -14.1, 30, .28), .7, 'mustard', 'bone', 'coral', 5); gramophone(W, P_(-18.8, -11.4, 120), 1.1, 'petal', 'bone', 'mustard', 6); gramophone(W, P_(18.0, 39.4, 0), 1.0, 'coral', 'bone', 'mustard', 7)
+lightbulb(W, P_(7.6, 21.2, 40), .85, 2); lightbulb(W, P_(-12.7, -12.2, 80), 1.0, 3); lightbulb(W, P_(31.6, 11.6, 0), 1.0, 4); lightbulb(W, P_(1.25, -15.8, 0, .28), .7, 6, light=False); lightbulb(W, P_(6.2, 34.2, 0), .9, 7)
 for f, x, y, s, a, k in ((curl_plant, -5.1, 3.2, .8, 1, {}), (leafy, -6.75, 1.65, .8, 2, dict(c='plum')), (bulb_plant, -5.0, 16.6, .9, 4, dict(tip='coral')), (bulb_plant, .95, -13.9, .75, 6, dict(tip='aqua')), (bulb_plant, 14.4, -2.5, .9, 9, dict(tip='petal')), (leafy, 5.2, 20.9, .75, 10, dict(c='leafblue')), (leafy, 7.4, 36.7, .95, 12, dict(c='plum')), (curl_plant, 23.8, 37.7, 1.1, 13, {}), (bulb_plant, 19.4, 37.0, 1.0, 14, dict(tip='mustard')), (leafy, 32.0, 13.0, 1.0, 15, {}), (bulb_plant, 30.8, 3.2, .95, 16, dict(tip='coral')), (curl_plant, -20.8, 5.4, 1.0, 17, dict(c='stalk')), (bulb_plant, 9.9, 21.1, .8, 18, dict(tip='petal'))):
     if ok(x, y, .2): f(W, P_(x, y, a*47), s, seed=a, **k)
-for x, y, s, c in ((-16.6, 3.0, 1.0, 'coral'), (-12.6, -13.6, .8, 'mustard'), (31.2, 5.2, .9, 'coral'), (-7.6, 18.9, .7, 'mustard'), (11.6, -.9, .75, 'coral')): mushroom(W, P_(x, y, x*30), s, c, seed=int(abs(x)))
+for x, y, s, c in ((-12.6, -13.6, .8, 'mustard'), (31.2, 5.2, .9, 'coral'), (-7.6, 18.9, .7, 'mustard'), (11.6, -.9, .75, 'coral')): mushroom(W, P_(x, y, x*30), s, c, seed=int(abs(x)))
 rg_ = random.Random(31); lw = lawn.buffer(-.35); n_ = 0      # tufts and moon-daisies, in families
 while n_ < 34:
     x, y = rg_.uniform(-22, 33), rg_.uniform(-24, 42)
-    if not lw.contains(Point(x, y)) or built.buffer(1.2).contains(Point(x, y)) or any('p' in c and Polygon(c['p']).buffer(.5).contains(Point(x, -y)) if 'p' in c else math.hypot(c['c'][0]-x, c['c'][1]+y) < c['c'][2]+.3 for c in W.cols): continue
+    if not lw.contains(Point(x, y)) or mine.contains(Point(x, y)) or built.buffer(1.2).contains(Point(x, y)) or any('p' in c and Polygon(c['p']).buffer(.5).contains(Point(x, -y)) if 'p' in c else math.hypot(c['c'][0]-x, c['c'][1]+y) < c['c'][2]+.3 for c in W.cols): continue
     n_ += 1
     for j in range(rg_.randint(2, 4)): q = P_(x+rg_.uniform(-.7, .7), y+rg_.uniform(-.7, .7), rg_.uniform(0, 360), .14); (tuft if (n_+j) % 3 else daisy)(W, q, rg_.uniform(.7, 1.1), seed=j+n_) if lw.contains(Point(*q.o[:2])) else None
-for F, x, y, c, f, s, k in ((HB, .1, -5.0, 'doorred', leafy, .7, {}), (HD, -.35, -4.7, 'mustard', leafy, .8, {}), (HE, 3.7, -5.0, 'coral', curl_plant, .7, {}), (HF, 4.95, -4.7, 'petal', bulb_plant, .8, {}), (HG, 2.1, -4.2, 'teal', bulb_plant, .8, dict(tip='mustard')), (HH, 3.9, -4.2, 'coral', leafy, .8, {}), (HC, 3.7, -4.2, 'aqua', leafy, .75, {}), (SF, 4.15, -6.4, 'teal', leafy, .8, {}), (SF, .95, -5.1, 'teal', leafy, .8, {})): pot(W, F.sub(x, y), c, f, s, **k)
+for F, x, y, c, f, s, k in ((HB, .1, -5.0, 'doorred', leafy, .7, {}), (HD, -.35, -4.7, 'mustard', leafy, .8, {}), (HE, 3.7, -5.0, 'coral', curl_plant, .7, {}), (HG, 2.1, -4.2, 'teal', bulb_plant, .8, dict(tip='mustard')), (HH, 3.9, -4.2, 'coral', leafy, .8, {}), (HC, 3.7, -4.2, 'aqua', leafy, .75, {}), (SF, 4.15, -6.4, 'teal', leafy, .8, {}), (SF, .95, -5.1, 'teal', leafy, .8, {})): pot(W, F.sub(x, y), c, f, s, **k)
 gnome(W, Frame(-5.2, 19.2, 60, .13)); gnome(W, Frame(7.6, 34.6, 200, .13), 'cloth3'); GN = Frame(4.30, -3.1, face(V(1, -.7)), .13); gnome(W, GN, 'yellow'); W.anchor('gnome', GN)
 bus_stop(W, Frame(21.8, 36.8, 0, .13))
 playground(W, Frame(24.0, 7.4, -18, .13)); swing(W, Frame(25.0, 12.3, 8, .13)); W.node('swingseat', Frame(25.0, 12.3, 8, 2.73), *swing_seat())
@@ -123,11 +125,11 @@ playground(W, Frame(24.0, 7.4, -18, .13)); swing(W, Frame(25.0, 12.3, 8, .13)); 
 # ------------------------------------------------------------------ the Saturnino Express: hot food by pneumatic tube
 import tech
 S0 = SF.pt(-3.6, 1.2, 0); port = lambda F, x, y, z: W.add(F, lathe([(.62, -.1), (.62, .12), (.50, .24)], 'hullwlt', 16, smooth=20).move(x, y, z), cyl(.52, .16, 'clamp', 16).move(x, y, z+.20)); w_ = lambda F, x, y, z: tuple(F.sub(x, y).pt(0, 0, z-F.o[2]))
-port(HA, 3.4, 1.4, 3.10); parcel_tube(W, [(S0[0], S0[1], 5.3), (S0[0]-.2, S0[1]+.1, 6.9), (S0[0]-2.6, S0[1]+.6, 7.7), (.4, 12.2, 7.5), (-2.9, 11.9, 6.7), w_(HA, 3.6, .8, 6.0), w_(HA, 3.4, 1.4, 4.9), w_(HA, 3.4, 1.4, 3.3)], 'one')
+port(GATE, 1.7, -2.6, 6.45); parcel_tube(W, [(S0[0], S0[1], 5.3), (S0[0]-.2, S0[1]+.1, 6.9), (5.4, 11.0, 7.7), (.2, 5.4, 7.5), (-4.75, 1.25, 7.0), (-12, -.9, 6.9), (-18.6, -2.0, 7.6), w_(GATE, 1.7, -3.0, 8.4), w_(GATE, 1.7, -2.6, 7.9), w_(GATE, 1.7, -2.6, 6.8)], 'one')
 S1_ = SF.pt(-2.2, 2.6, 0); port(HB, 4.05, -1.4, 6.10); parcel_tube(W, [(S1_[0], S1_[1], 5.3), (S1_[0], S1_[1]+.3, 6.9), (S1_[0]-.9, S1_[1]+3.0, 7.7), (3.3, 21.0, 7.9), (.6, 23.8, 8.4), w_(HB, 4.05, -2.0, 8.5), w_(HB, 4.05, -1.4, 7.6), w_(HB, 4.05, -1.4, 6.3)], 'two')
-for x, y, z in ((-3.35, 11.7, 6.45), (4.35, 18.6, 7.62)): mast(W, x, y, z)
+for x, y, z in ((-4.75, 1.25, 6.75), (4.35, 18.6, 7.62)): mast(W, x, y, z)
 hatch(W, Frame(-24.95, AL, 90, .08)); W.cbox(Frame(-24.95, AL, 90, 0), 0, 0, 4.4, .7, 0, 3.4)
-pipe(W, I, [(-24.7, 11.6, .5), (-24.3, 7, .5), (-23.6, 1, .5), (-22.4, -4, .5), (-22.4, -4, 0)], .20); pipe(W, I, [(-24.8, 11.6, 1.05), (-24.4, 7, 1.05), (-23.7, 1, 1.05), (-22.9, -2.4, 1.05), (-23.4, -2.6, 2.2)], .13, 'pipe2'); pipe(W, I, [(-24.8, 19.4, .55), (-24.1, 23, .55), (-23.7, 24.2, .55), (-23.7, 24.2, 3.2), (-19.6, 25.0, 3.2), (-13.0, 25.9, 3.2), (-13.0, 25.9, 0)], .18, 'pipe'); W.ccyl(I, -13.0, 25.9, .25, 0, 3)
+pipe(W, I, [(-24.7, 11.6, .5), (-24.3, 7, .5), (-23.9, 3.4, .5), (-23.8, 2.0, .5), (-23.8, 2.0, 0)], .20); pipe(W, I, [(-24.8, 11.6, 1.05), (-24.4, 7, 1.05), (-24.1, 4.2, 1.05), (-24.0, 2.9, 1.05), (-24.4, 2.8, 2.2)], .13, 'pipe2'); pipe(W, I, [(-24.8, 19.4, .55), (-24.1, 23, .55), (-23.7, 24.2, .55), (-23.7, 24.2, 3.2), (-19.6, 25.0, 3.2), (-13.0, 25.9, 3.2), (-13.0, 25.9, 0)], .18, 'pipe'); W.ccyl(I, -13.0, 25.9, .25, 0, 3)
 for x, y, s, yaw, z in ((-20.4, 19.8, .9, 12, 0), (-19.4, 20.2, .8, -8, 0), (-20.1, 20.0, .72, 30, .9), (-18.6, 12.1, .85, 20, 0), (-16.6, 27.0, .8, 5, 0)): F = Frame(x, y, yaw, .10+z); W.add(F, *crate(s)); W.cbox(F, 0, 0, s, s, 0, s)
 for x, y in ((-22.6, 12.3), (-21.9, 12.0)): F = Frame(x, y, 0, .08); W.add(F, cyl(.34, 1.0, 'hazard', 12, bev=.03), *[cyl(.36, .06, 'hazardk', 12).move(0, 0, z) for z in (.3, .64)]); W.ccyl(F, 0, 0, .36, 0, 1.0)
 W.add(Frame(-13.2, AL, 0, .1), box(1.0, 1.0, .05, 'metaldk'), *[box(.05, .9, .06, 'steel', hull=.4, line=.5).move(-.4+i*.16, 0, .01) for i in range(6)]); trash(W, Frame(-9.4, 18.5, 0, .13))
@@ -135,11 +137,7 @@ NK = Frame(-15.2, 31.0, -30, .10); W.add(NK, plate(Polygon(rrect(3.6, 2.7, .3, 3
 F = NK.sub(1.9, 1.2, -20); W.add(F, *crate(.6)); W.cbox(F, 0, 0, .6, .6, 0, .6); W.add(F.sub(z=.6), cyl(.14, .02, 'white', 10), cyl(.05, .13, 'red', 8, .06).move(.2, .1, 0)); gnome(W, NK.sub(-2.0, .2, 70), 'cloth4', 1.0); gnome(W, NK.sub(-2.2, -.4, 80), 'petal', .8); gnome(W, NK.sub(-1.9, .75, 60), 'cloth5', 1.15)
 po = [(-18.6, 32.0, 3.3), (-14.2, 34.2, 3.4), (-10.9, 32.2, 3.3), (-13.4, 27.6, 3.2), (-18.6, 32.0, 3.3)]; string_lights(W, po, 6); [(W.add(Frame(x, y, 0, .1), cyl(.05, z-.05, 'wood', 6)), W.ccyl(I, x, y, .1, 0, 3)) for x, y, z in po[:4]]
 sg = Frame(-19.9, 22.7, 75, .1); W.add(sg, bevel(box(.9, .05, .42, 'wood'), .02).move(0, 0, .95), cyl(.04, 1.2, 'wooddk', 6), box(.6, .02, .05, 'offwhite', hull=0, line=0).move(0, -.035, 1.2), box(.42, .02, .05, 'offwhite', hull=0, line=0).move(0, -.035, 1.08)); W.anchor('nooksign', sg, (0, -.4, 0))
-# back garden behind the first house
-GD = Frame(-18.8, 7.4, 0, .13); W.add(GD, plate(sbox(-2.6, -1.6, 2.6, 1.6), 0, .10, 'soil', ink=40), *[box(5.3, .09, .16, 'wood').move(0, y, 0) for y in (-1.62, 1.62)], *[box(.09, 3.3, .16, 'wood').move(x, 0, 0) for x in (-2.62, 2.62)])
-for i in range(4):
-    for j in range(3): F = GD.sub(-1.9+i*1.25, -1.0+j*1.0, i*37+j*80, .08); (leafy if (i+j) % 3 == 0 else bulb_plant if (i+j) % 3 == 1 else mushroom)(W, F, .5, seed=i*3+j)
-W.anchor('garden', GD, (3.2, 0, 0), -90); W.anchor('deck', DK, (0, 1.4, DZ)); W.anchor('decklook', DK, (0, -5, DZ))
+W.anchor('deck', DK, (0, 1.4, DZ)); W.anchor('decklook', DK, (0, -5, DZ))
 # deck railing at the glass, lights at ankle height
 for x in np.linspace(-4.3, 4.3, 7): W.add(DK.sub(x, -3.9, 0, DZ), box(.09, .09, 1.0, 'lampdk'))
 W.add(DK, tube([(-4.4, -3.9, DZ+1.0), (4.4, -3.9, DZ+1.0)], .06, 'lamp', 8), tube([(-4.4, -3.9, DZ+.5), (4.4, -3.9, DZ+.5)], .035, 'lampdk', 6)); W.cbox(DK, 0, -3.9, 9.6, .2, DZ, DZ+1.06)
@@ -152,17 +150,17 @@ bd = Frame(23.0, 1.2, 24, .14); W.add(bd, plate(Polygon(rrect(.34, 1.15, .16, 4)
 ball_ = Frame(27.0, 5.0, 0, .13)
 say('props', len(W.static.parts))
 # ------------------------------------------------------------------ envelope
-dm = Model(); dome(W, D, gp, dm, DK.pt(0, -4.5, 0), dkl); portal(W, GF)
+LN.verge(); LN.life(); say('the lane, planted', len(W.static.parts)); dm = Model(); LN.shut(W, dm); dome(W, D, gp, dm, DK.pt(0, -4.5, 0), dkl, (ft(GATE, -4.55, -6, 4.55, 6),)); portal(W, GF)
 for i in range(0, 96, 2):
     A0 = [(i, i+2)] if abs(dkl(D.p((i+1)/96*TAU, 0))[0]) > 9 or dkl(D.p((i+1)/96*TAU, 0))[1] > 5 else [(i+k/4, i+(k+1)/4) for k in range(8)]
     for u, v in A0:
         lx = dkl(D.p((u+v)/192*TAU, 0))
-        if len(A0) > 1 and abs(lx[0]) < 4.35 and lx[1] < 3: continue
+        if len(A0) > 1 and abs(lx[0]) < 4.35 and lx[1] < 3 or ft(GATE, -4.4, -6, 4.4, 6).contains(Point(*D.p((u+v)/192*TAU, 0)[:2])): continue
         W.cols.append(dict(p=[[round(float(D.c[0]+(D.r[0]+o)*math.cos(a)), 3), round(float(-(D.c[1]+(D.r[1]+o)*math.sin(a))), 3)] for a, o in ((u/96*TAU, -.3), (v/96*TAU, -.3), (v/96*TAU, 2), (u/96*TAU, 2))], y0=-1, y1=30, t='dome')) if np.hypot(*(D.p((i+1)/96*TAU, 0)[:2]-gp)) > 4.2 else None
 hull = Polygon(D.ring(1, 72, 16)).difference(Polygon(D.ring(1, 72, .6))); dm.add(plate(hull, -1.6, -1.2, 'bulk3', ink=30)); r = random.Random(4)
 for i in range(70):   # vents, boxes and marker lights on the outer hull
     a = r.random()*TAU; o = r.uniform(3, 13); F = Frame(D.c[0]+(D.r[0]+o)*math.cos(a), D.c[1]+(D.r[1]+o)*math.sin(a), math.degrees(a), -1.2); k = r.random(); s = r.uniform(.6, 1.6)
-    if abs(dkl(F.o)[0]) < 7 and -7 < dkl(F.o)[1] < 5: continue
+    if abs(dkl(F.o)[0]) < 7 and -7 < dkl(F.o)[1] < 5 or LN.all.buffer(3).contains(Point(*F.o[:2])): continue
     dm.add(*( [box(1.6*s, 1.1*s, .7*s, 'bulk2')] if k < .4 else [cyl(.6*s, .8*s, 'bulk', 10), lathe([(.8*s, .8*s), (.3*s, 1.2*s)], 'bulk2', 10)] if k < .7 else [cyl(.06, 2.6*s, 'beam', 5), ball(.12, 'red', 6, 5, glow=1).move(0, 0, 2.6*s)]), xf=F)
 q = np.linspace(0, 1, 12)[:, None]   # the bay's own window frame
 for sx in (-1, 1): dm.add(sweep((1-q)**2*V(sx*4.55, -4.05, DZ-.3)+2*q*(1-q)*V(sx*4.55, -4.25, 6.4)+q*q*V(sx*4.55, .2, 7.7), rrect(.34, .34, .08, 1), 'beam', up=(1, 0, 0), smooth=25, ink=30), xf=DK)
@@ -177,17 +175,17 @@ def region_height(X, Y):
     s = (np.stack([X, Y], -1)-SF.o[:2])@rotm('z', SF.yaw)[:2, :2]; m = (np.abs(s[..., 0]) < 5.2) & (np.abs(s[..., 1]) < 4.0); h[m] = .165
     for f, p, z0, _ in W.floors:
         if z0 < 1: h[shapely.contains_xy(Polygon(f(ring(offs(p, -.2), 0))[:, :2]), X, Y)] = .192
-    return h
-RECT = (-27., -28., 66., 80.); bake(W, G, dm, region_height, inside, RECT); export(W, G, dm, RECT, 'town.glb')
+    q = LN.heights(X, Y); return np.where(np.isfinite(q) & ~shapely.contains_xy(walk, X, Y), np.where(np.isfinite(q), q, 0), h)
+RECT = (-79., -28., 118., 80.); bake(W, G, dm, region_height, unary_union([inside, in2, ft(GATE, -5, -5.6, 5, 5.6)]), RECT); export(W, G, dm, RECT, 'town.glb')
 g = GLB(); far = {'hab0': habitat(0, 1), 'hab1': habitat(1, 5), 'hab2': habitat(0, 9), 'hab3': habitat(1, 14), 'arc': ring_station(), **{'ship%d' % i: ship(i) for i in range(4)}, 'sat': satellite()}
 for n, q in far.items(): m = Model(); m.add(*flat(q)); m.build(400); g.add(n, m)
 g.save(OUT+'/far.glb')
 g = GLB()
-for n, q in {'shuttle': bus.bus_body(), 'scooterpink': scooter('petal', 'pipdk')}.items(): m = Model(); m.add(*flat(q)); m.build(.9); selfao(m, 0., 1.2); bus.warm_inside(m) if n == 'shuttle' else None; g.add(n, m)
+for n, q in {'tram': PR.tram(), 'shuttle': bus.bus_body(), 'scooterpink': scooter('petal', 'pipdk')}.items(): m = Model(); m.add(*flat(q)); m.build(.9); selfao(m, 0., 1.2); bus.warm_inside(m) if n == 'shuttle' else None; g.add(n, m)
 m = Model(); m.add(*bus.bus_glass()); m.build(9); g.add('shuttle_glass', m, ink=False)
 g.save(OUT+'/movers.glb')
 g = GLB()
 for n, f in {**GEAR, 'hovercar': lambda: hovercar('doorteal', 'tealdk'), 'hovercar2': hovercar}.items(): m = Model(); m.add(*flat(f())); m.build(9); selfao(m); g.add(n, m)
 g.save(OUT+'/gear.glb')
 route = [g3((*along(s)[0], 0)) for s in np.arange(0, CL.length, 1.5)]
-describe(W, D, RECT, 'town.json', road=route)
+describe(W, D, RECT, 'town.json', road=route, lane=LN.route(), tram=LN.tram, domes=[dict(c=[D2.c[0], -D2.c[1]], r=D2.r.tolist(), h=D2.h), dict(c=[-26.9, 4.2], r=[6., 6.], h=7)])

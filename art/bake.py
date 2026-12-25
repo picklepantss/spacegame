@@ -64,10 +64,15 @@ def export(W, G, dm, rect, glb):
     if W.bubble: bb = Model(); [bb.add(q, xf=F) for F, q in W.bubble]; bb.build(9); g.add('bubbles', bb, ink=False)
     if W.water: ww = Model(); [ww.add(q, xf=F) for F, q in W.water]; ww.build(9); g.add('waters', ww, ink=False)
     if hasattr(W, 'more'): W.more(g)
+    for i, (key, (made, k, h, at)) in enumerate(W.inst.items()):       # everything that grows, modelled once; the game puts it wherever it was planted
+        m = Model(); f = lambda q, k=k, h=h: np.clip(q[:, 2]/h, 0, 1)**1.6*k
+        for q in made[0]: q = q.copy(); q.sway = f; m.add(q)
+        for l in made[1]: m.line(np.asarray(l), 1.25, sway=f)
+        m.build(9); selfao(m, 0.); g.add('plant_%d' % i, m)
     for n, (m, piv, yaw) in W.dyn.items(): m.build(1.2); selfao(m); m.F[..., 0] = getattr(W, 'warmth', {}).get(n, 0); g.add(n, m, t=tuple(piv), extras={'yaw': math.radians(yaw)})
     for q in W.glass:
         if len(q) == 3: m = Model(); m.add(q[1]); m.build(9); g.add(q[2]+'_glass', m, t=tuple(W.dyn[q[2]][1]), extras={'yaw': math.radians(W.dyn[q[2]][2])}, ink=False)
     g.save(OUT+'/'+glb); say('town')
 def describe(W, D, rect, path, **more):
     """everything the game needs to know that isn't a triangle"""
-    X0, Y0, SX, SY = rect; json.dump(dict(cols=W.cols, anchors=W.anch, glow=W.glow, windows=W.nwin, rect=[X0, -(Y0+SY), SX, SY], dome=dict(c=[D.c[0], -D.c[1]], r=D.r.tolist(), h=D.h), **more, indoors=[dict(p=[g3((*q[:2], 0))[::2] for q in f(np.column_stack([p, np.zeros(len(p))]))], y0=round(z0-.2, 2), y1=round(z1, 2)) for f, p, z0, z1 in W.floors], tubes=W.tubes, **({'swim': [g3(q) for q in W.swim]} if hasattr(W, 'swim') else {}), **({'arrow': W.arrow} if hasattr(W, 'arrow') else {}), lamps=[[round(float(x), 2) for x in (l[0], l[2], -l[1], l[3], l[4], *l[5:])] for l in W.lamps]), open(OUT+'/'+path, 'w'), separators=(',', ':')); say('done', len(W.cols), 'colliders', W.nwin, 'windows')
+    X0, Y0, SX, SY = rect; json.dump(dict(cols=W.cols, anchors=W.anch, glow=W.glow, windows=W.nwin, rect=[X0, -(Y0+SY), SX, SY], dome=dict(c=[D.c[0], -D.c[1]], r=D.r.tolist(), h=D.h), **more, indoors=[dict(p=[g3((*q[:2], 0))[::2] for q in f(np.column_stack([p, np.zeros(len(p))]))], y0=round(z0-.2, 2), y1=round(z1, 2)) for f, p, z0, z1 in W.floors], tubes=W.tubes, **({'plants': [q[3] for q in W.inst.values()]} if W.inst else {}), **({'swim': [g3(q) for q in W.swim]} if hasattr(W, 'swim') else {}), **({'arrow': W.arrow} if hasattr(W, 'arrow') else {}), lamps=[[round(float(x), 2) for x in (l[0], l[2], -l[1], l[3], l[4], *l[5:])] for l in W.lamps]), open(OUT+'/'+path, 'w'), separators=(',', ':')); say('done', len(W.cols), 'colliders', W.nwin, 'windows')

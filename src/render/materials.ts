@@ -2,8 +2,8 @@ import * as THREE from 'three'
 import { FACE_V, Moulds, moulds } from '../acting/mouth'
 import { LIGHT_F, LINE_V, PARS_V, U } from './shared'
 
-/** world: stays put. prop: can be moved, opened or picked up */
-type Kind = 'world' | 'ground' | 'actor' | 'prop'
+/** world: stays put. prop: can be moved, opened or picked up. plant: grows */
+type Kind = 'world' | 'ground' | 'actor' | 'prop' | 'plant'
 const VERT = /* glsl */`
   attribute vec4 color; attribute vec4 _fx;
   varying vec3 vC; varying float vAO; varying vec3 vN; varying vec3 vW; varying vec4 vFx;
@@ -67,6 +67,9 @@ const FRAG = /* glsl */`
       return;
     }
     float v = nl * 0.5 + 0.5, warm = vFx.x, sh = castShadow(vW, nl);
+    #ifdef PLANT
+      warm = groundTex(vW).r * 0.8;
+    #endif
     #ifdef GROUND
       vec4 g = groundTex(vW); warm = max(warm, g.r); float up = step(0.8, N.y); v = mix(v, min(v, mix(0.2, 1.0, g.g)), up); float ao = mix(vAO, g.b, up);
     #else

@@ -74,7 +74,7 @@ def umbrella(W, F, s=1., seed=0, kind='leaf', h=3.3, lamps=True, col=True):
             for i in range(6): a = i/6*TAU+.9; R = (2.1, 1.3)[i % 2]; b = V(R*math.cos(a), R*math.sin(a), h-.78-.16*(i % 3)); o += [tube([b+V(0, 0, .05), V(b[0], b[1], h-.30)], .009, 'black', 4, hull=.3, ink=180).set(line=0), gball(.095, ('bulbon', 'neonamber', 'neonpink')[i % 3], 9, 6, glow=1, hull=.7, sq=(1, 1, 1.25)).move(*b).set(line=0)]
         return o, [m for m in marks(f, 13, .17, seed, (0, 0, h), R=3.4, zlo=h+.1)]
     q, m = proto(('umb', seed, kind, h, lamps), make); z0 = F.pt(0, 0, 0)[2]; f = lambda p: np.clip((p[:, 2]-z0-1.2*s)/(2.6*s), 0, 1)**1.6*.22
-    for u in q: u.scale(s); u.sway = f; W.add(F, u)
+    for u in q: u = u.copy().scale(s); u.sway = f; W.add(F, u)
     for u in m: W.line(F, np.asarray(u)*s, 1.25, sway=f)
     col and W.ccyl(F, 0, 0, .30*s, 0, 2.6*s); lamps and W.lamp(F, (0, 0, (h-1.0)*s), 3.6*s, .55)
 def I_(f, g): return lambda p: np.maximum(f(p), g(p))

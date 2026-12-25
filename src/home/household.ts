@@ -16,6 +16,7 @@ import { House, Pose, Resident, Said, Seat } from '../life/resident'
 import type { Perigee } from '../places/perigee'
 import { casts } from '../render/shadow'
 import { day } from './family-day'
+import { moved, six, un } from './six'
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), rad = THREE.MathUtils.degToRad
 export const flat = (a: THREE.Vector3, b: THREE.Vector3) => Math.hypot(a.x - b.x, a.z - b.z)
@@ -53,15 +54,15 @@ export class Household {
 
   /** the walls are up; find the way about before anybody's standing in it */
   build() {
-    const { g, L } = this, T = L.town, col = T.col, P = g.player; this.nav = new Nav(col, [-18.9, -1.7, 13.4, 12], [LOW, HIGH], t => !!t?.startsWith('gate'), 0.25, 0.2)
+    const { g, L } = this, T = L.town, col = T.col, P = g.player; this.nav = new Nav(col, [-18.9 + moved.x, -1.7 + moved.z, 13.4, 12], [LOW, HIGH], t => !!t?.startsWith('gate'), 0.25, 0.2)
     const S = T.at('homeseat').setY(LOW).add(V(1.6, 0, 0)), on = (deg: number, r: number) => V(S.x - r * Math.sin(rad(deg)), LOW, S.z - r * Math.cos(rad(deg))), seats = new Map<string, Seat>()
     const sofa = (id: string, deg: number, r: number, h: number, end: number) => { const e = end ? 170 : 11, n = 5; seats.set(id, { id, p: on(deg, r), yaw: rad(deg), h, front: on(end ? 194 : -14, 1.55), by: null, mid: S, along: Array.from({ length: n + 1 }, (_, i) => on(e + ((deg - e) * i) / n, r)) }) }
     sofa('dad', 60, 1.50, 0.46, 0); sofa('nib', 121, 1.46, 0.62, 1); sofa('mum', 32, 1.52, 0.46, 0); seats.get('dad')!.past = [seats.get('mum')!]
     const seat = (id: string, p: THREE.Vector3, yaw: number, h: number, out: number, side = 0) => { p = p.clone(); const fl = p.y > 2.6 ? HIGH : LOW; p.y = fl; seats.set(id, { id, p, yaw, h, front: p.clone().add(V(Math.sin(yaw) * out + Math.cos(yaw) * side, 0, Math.cos(yaw) * out - Math.sin(yaw) * side)), by: null }) }
-    const tv = T.at('tv6'), ts = T.at('tvspot'); seat('tv', ts, Math.atan2(tv.x - ts.x, tv.z - ts.z), 0.11, 0, -0.62); seat('den', T.at('den'), T.yaw('den'), 0.14, 1.05); [5.4, 6.2, 7.0].forEach((z, i) => seat('stool' + i, V(-14.1, LOW, z), -Math.PI / 2, 0.62, -0.55)); seat('bean', T.at('homebean'), T.yaw('homebean'), 0.40, 0.62, -0.5)
+    const tv = T.at('tv6'), ts = T.at('tvspot'); seat('tv', ts, Math.atan2(tv.x - ts.x, tv.z - ts.z), 0.11, 0, -0.62); seat('den', T.at('den'), T.yaw('den'), 0.14, 1.05); [5.4, 6.2, 7.0].forEach((z, i) => seat('stool' + i, six(-14.1, LOW, z), -Math.PI / 2, 0.62, -0.55)); seat('bean', T.at('homebean'), T.yaw('homebean'), 0.40, 0.62, -0.5)
     // --- and for whoever's come round
     { const c = T.at('homecush'), t = T.at('playtv'), b = T.at('bed'), s = T.at('bedside'); seat('cush', c, Math.atan2(t.x - c.x, t.z - c.z), 0.10, 0.15, -0.75); seat('bedge', b.clone().lerp(s, 0.76).setY(s.y), T.yaw('bedside'), b.y - s.y, 0.62) }
-    const line = [V(-12.72, LOW, -0.1), V(-13.0, LOW, -0.1), V(-17.0, HIGH, -0.1), V(-17.55, HIGH, -0.1)], quiet = () => g.mode === 'title' || g.place !== L
+    const line = [six(-12.72, LOW, -0.1), six(-13.0, LOW, -0.1), six(-17.0, HIGH, -0.1), six(-17.55, HIGH, -0.1)], quiet = () => g.mode === 'title' || g.place !== L
     this.house = { T, nav: this.nav, seats, folk: [], you: () => P.pos, stairs: { line, level: y => (y > 1.8 ? 1 : 0) }, sound: (k, p) => { if (!quiet() && p.distanceTo(P.pos) < 13) g.sound.act(k, p) }, beside: () => null,
       line: (r, s, e, k) => (this.hears(r) ? g.stage.line(r.perf!, s, e, k) : 0.4 + s.length * 0.035) }
     for (const r of this.all) { r.join(this.house); r.perf!.turn = 0.8 } this.mum.keys.add('front6'); this.mum.sorries = ['Mind out, love.', 'Coming through. Hot. It isn\u2019t hot.', 'You\u2019re in the way, but nicely.']; this.dad.sorries = ['Ah. After you. No? After me.', 'Breathe in, son.', 'We\u2019re dancing.']; this.nib.sorries = ['MOVE.', 'Beep.', 'You\u2019re a wall.']
@@ -76,8 +77,8 @@ export class Household {
   wear(s: 'up' | 'on' | 'pocket') { this.specsAt = s; const o = this.specs; o.visible = s !== 'pocket'; o.position.set(0, s === 'up' ? 0.375 : 0.175, s === 'up' ? 0.045 : 0.155); o.rotation.set(s === 'up' ? -0.95 : 0, 0, 0) }
 
   // ---------------------------------------------------------------- who can hear what
-  /** is Ham about? */ get near() { const p = this.g.player.pos; return p.x < -5 && p.x > -20 && p.z > -4 && p.z < 12 }
-  get in() { return this.L.home.in } within(p: THREE.Vector3) { return p.x < -9.4 && p.x > -19 && p.z > -1.6 && p.z < 10.6 }
+  /** is Ham about? */ get near() { const p = un(this.g.player.pos); return p.x < -5 && p.x > -20 && p.z > -4 && p.z < 12 }
+  get in() { return this.L.home.in } within(q: THREE.Vector3) { const p = un(q); return p.x < -9.4 && p.x > -19 && p.z > -1.6 && p.z < 10.6 }
   hears(r: Npc) { const p = this.g.player.pos; return this.g.mode !== 'title' && this.g.place === this.L && r.a.root.visible && Math.abs(r.pos.y - p.y) < 2 && r.near < (this.in ? 12 : 6.5) }
   /** say it where it can be heard: across the room, or up the stairs */
   *say(r: Resident, s: string, e?: Emotion, loud = false, g?: Gesture): Script {

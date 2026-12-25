@@ -34,7 +34,7 @@ export class EarlyDay {
   /** is he out with you? */ get out() { return this.phase === 'with' || this.phase === 'busy' } get inside() { return this.E.H === this.L.kin.house }
   get last() { return this.D.get<{ last?: string }>('pal', {}).last ?? '' }
   private keep(last?: string) { const o = this.D.get<{ last?: string; out?: number }>('pal', {}); this.D.put('pal', { last: last ?? o.last, out: this.out ? 1 : 0 }) }
-  known(): Known { const B = this.B, D = this.D, y = this.you.pos; return { did: w => D.times(w), since: w => Math.min(D.since(w), B.times(w) ? B.since(w) : 1e9), note: w => B.times(w), warm: B.between('ham', 'early'), outings: B.times('early outing'), home: this.L.home?.in ?? false, deck: y.x < -11 && y.z > 13, wear: this.you.wear, tin: 3 + B.times('early won') } }
+  known(): Known { const B = this.B, D = this.D, y = this.you.pos; return { did: w => D.times(w), since: w => Math.min(D.since(w), B.times(w) ? B.since(w) : 1e9), note: w => B.times(w), warm: B.between('ham', 'early'), outings: B.times('early outing'), home: this.L.home?.in ?? false, deck: y.x < -11 && y.x > -24 && y.z > 13, wear: this.you.wear, tin: 3 + B.times('early won') } }
 
   // ---------------------------------------------------------------- talking
   /** out loud, while carrying on with whatever it was */

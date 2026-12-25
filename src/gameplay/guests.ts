@@ -17,6 +17,7 @@ import { type Pose, POSE, Resident, type Said, type Seat } from '../life/residen
 import type { Perigee } from '../places/perigee'
 import { type Caller, Doorbell } from './doorbell'
 import type { Bit } from './early-words'
+import { six } from '../home/six'
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
 /** the box under one arm, and the other hand going back and forth */
@@ -172,7 +173,7 @@ export class Guests {
     }
     if (!this.off && K.nib.free && !K.nib.seat && this.once('nib' + this.times)) { yield i.go(K.nib.pos.clone().add(forward(K.nib.yaw, 1.2)).setY(K.nib.pos.y > 2 ? HIGH : LOW), { near: 0.45, until: () => !K.nib.free }); if (K.nib.free && flat(K.nib.pos, i.pos) < 3) { yield i.turn(K.nib.pos); yield K.swap(i, K.nib, choose<Said[]>([[[1, 'You\u2019ve only got ONE.', 'suspicious'], [0, 'You\u2019ve got two, and you\u2019re not using either.', 'smug'], [1, '\u2026I\u2019m going to use them RIGHT NOW.', 'proud']], [[1, 'Staring contest.', 'suspicious'], [0, 'You\u2019ll lose. It\u2019s only half the work.', 'relaxed'], [1, '\u2026', 'concentrating'], [1, 'I LOST.', 'amazement']]]), i) } }
     // --- and then she comes and stands behind him, in case he needs anything saying
-    while (!this.off) { const s = this.plunk.seat, q = s && s.id !== 'stool1' && s.id.length < 5 ? (s.id === 'mum' ? V(-11.9, LOW, 5.2) : V(-12.1, LOW, 5.95)) : this.at('homekitchen', 0, 1.4); if (flat(i.pos, q) > 0.5 || i.pos.y > 1) { yield i.go(q, { near: 0.2 }); if (this.off) break } yield i.turn(s && s.id.length < 5 ? s.p : this.plunk.pos); if (Math.random() < 0.4) P.do(choose<Gesture>(['onehip', 'nails'])); yield this.wait_(6, () => i.pos.y < 1 && this.plunk.seat !== s) }
+    while (!this.off) { const s = this.plunk.seat, q = s && s.id !== 'stool1' && s.id.length < 5 ? (s.id === 'mum' ? six(-11.9, LOW, 5.2) : six(-12.1, LOW, 5.95)) : this.at('homekitchen', 0, 1.4); if (flat(i.pos, q) > 0.5 || i.pos.y > 1) { yield i.go(q, { near: 0.2 }); if (this.off) break } yield i.turn(s && s.id.length < 5 ? s.p : this.plunk.pos); if (Math.random() < 0.4) P.do(choose<Gesture>(['onehip', 'nails'])); yield this.wait_(6, () => i.pos.y < 1 && this.plunk.seat !== s) }
   }
   /** she picks one, has a proper look, and puts it back how it should have been */
   private *shelf(): Script {

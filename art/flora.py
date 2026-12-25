@@ -7,15 +7,18 @@ from kit import ball as gball, _quads as _q
 from sdf import U, S, ell, cap, chain, skin, tor, grad, split, project
 
 _C = {}
+class Made(tuple): key = None        # (soups, marks), and what to call it if it turns up again
 def proto(key, make):
     if key not in _C: _C[key] = make()
-    a, b = _C[key]; return [q.copy() for q in a], b
+    m = Made(_C[key]); m.key = key; return m
 def grow(s, z0, h, k=.35): s.sway = lambda q: np.clip((q[:, 2]-z0)/h, 0, 1)**1.6*k; return s
 def soft(q, **k): q.N = None; q.smooth = 75; q.ink = 180; q.line = 0; return q.set(**k)
 def put(W, F, made, s=1., k=.12, h=1.):
     """place (soups, marks) at a frame, scaled, swaying from the ground up"""
-    z0 = F.pt(0, 0, 0)[2]; f = lambda q: np.clip((q[:, 2]-z0)/(h*s), 0, 1)**1.6*k
-    for q in made[0]: q = q.scale(s); q.sway = f; W.add(F, q)
+    p = F.pt(0, 0, 0); z0 = p[2]; key = getattr(made, 'key', None)
+    if key and not W.static.grp and hasattr(W, 'inst'): W.inst.setdefault(key, (made, k, h, []))[3].extend([*g3(p), round(math.radians(F.dir()), 3), round(float(s), 3)]); return       # one more of those: just say where
+    f = lambda q: np.clip((q[:, 2]-z0)/(h*s), 0, 1)**1.6*k
+    for q in made[0]: q = q.copy().scale(s); q.sway = f; W.add(F, q)
     for m in made[1]: W.line(F, np.asarray(m)*s, 1.25, sway=f)
 
 # ------------------------------------------------------------------ drawn foliage
@@ -87,9 +90,12 @@ def leaf(p, w, c, c2, fold=.28, th=.012):
 def arc(h, r, a, n=7, drop=.8): return bez([(0, 0, 0), (math.cos(a)*r*.12, math.sin(a)*r*.12, h), (math.cos(a)*r, math.sin(a)*r, h*drop)], n)
 def leafy(W, F, s=1., c='leaf', n=6, seed=0, c2=None):
     """a rosette of broad paddles"""
-    pair = {'leaf': ('mosslt', 'moss'), 'leafblue': ('fernlt', 'fern'), 'plum': ('plumlt', 'plum')}.get(c, (c, c2 or c)); r = random.Random(seed); o = []; w = np.array([.02, .035, .07, .13, .175, .19, .17, .11, .006])
-    for i in range(n): a = i/n*TAU+r.uniform(-.2, .2); k = r.uniform(.85, 1.1); hi_ = i % 2; o += leaf(bez([(0, 0, 0), (math.cos(a)*.10, math.sin(a)*.10, (.62, .95)[hi_]*k), (math.cos(a)*(.62, .44)[hi_]*k, math.sin(a)*(.62, .44)[hi_]*k, (.34, .74)[hi_]*k)], 9), w*k, *pair, fold=.22)
-    put(W, F, (o, []), s, .40, 1.)
+    seed %= 4
+    def make():
+        pair = {'leaf': ('mosslt', 'moss'), 'leafblue': ('fernlt', 'fern'), 'plum': ('plumlt', 'plum')}.get(c, (c, c2 or c)); r = random.Random(seed); o = []; w = np.array([.02, .035, .07, .13, .175, .19, .17, .11, .006])
+        for i in range(n): a = i/n*TAU+r.uniform(-.2, .2); k = r.uniform(.85, 1.1); hi_ = i % 2; o += leaf(bez([(0, 0, 0), (math.cos(a)*.10, math.sin(a)*.10, (.62, .95)[hi_]*k), (math.cos(a)*(.62, .44)[hi_]*k, math.sin(a)*(.62, .44)[hi_]*k, (.34, .74)[hi_]*k)], 9), w*k, *pair, fold=.22)
+        return o, []
+    put(W, F, proto(('leafy', c, n, seed, c2), make), s, .40, 1.)
 def stem(p, r0, r1, c, n=6): p = np.asarray(p, float); return tube(p, r0, c, n, rs=np.linspace(r0, r1, len(p)), smooth=70, ink=180, line=0)
 def curl_plant(W, F, s=1., c='fern', tip='coral', seed=0):
     """fiddlehead: a fat striped crozier with a berry at its heart, usually with a smaller sibling"""
@@ -97,15 +103,18 @@ def curl_plant(W, F, s=1., c='fern', tip='coral', seed=0):
     def one(k, yaw, x):
         a = np.linspace(0, TAU*1.55, 26); r = .30*(1-a/(TAU*1.86)); base = crom([(0, 0, 0), (.07, 0, .32), (.05, 0, .72), (0, 0, 1.02)], 5)[:-1]; sp = np.stack([-.30+r*np.cos(a), 0*a, 1.02+r*np.sin(a)], 1); p = np.concatenate([base, sp]); rs = np.concatenate([np.linspace(.105, .088, len(base)), np.linspace(.088, .034, len(sp))]); cs = [pal[(i//2) % 2] for i in range(len(p)-1)]
         q = tube(p, .1, cs, 8, rs=rs, smooth=70, ink=180); q.line = 0; return [x_.scale(k).rot('z', yaw).move(*x) for x_ in (q, gball(.075, tip, 9, 7).move(-.30, 0, 1.02).set(line=0))]
-    o = one(1., 0, (0, 0, 0)); o += one(.62, 150, (.20, .12, 0)) if seed % 3 != 1 else []; o += one(.45, 70, (-.05, -.22, 0)) if seed % 3 == 2 else []; put(W, F, (o, []), s, .42, 1.3)
+    make = lambda: (one(1., 0, (0, 0, 0))+(one(.62, 150, (.20, .12, 0)) if seed % 3 != 1 else [])+(one(.45, 70, (-.05, -.22, 0)) if seed % 3 == 2 else []), []); put(W, F, proto(('curl', c, tip, seed % 3), make), s, .42, 1.3)
 def bulb_plant(W, F, s=1., c='leafblue', tip='petal', n=3, seed=0, lit=False):
     """starburst allium: a sphere of spokes, each with its own small opinion"""
-    r = random.Random(seed); o = []; pal = {'petal': ('petal', 'petal3'), 'coral': ('coral', 'mustard'), 'aqua': ('aqualt', 'bone'), 'mustard': ('mustard', 'coral')}.get(tip, (tip, 'bone'))
-    for i in range(n):
-        a = i/n*TAU+r.random()*1.2; h = (.98, .70, .52, .4)[i % 4]*r.uniform(.94, 1.08); e = V(math.cos(a)*(.10+.16*i), math.sin(a)*(.10+.16*i), h); R = (.27, .20, .16, .14)[i % 4]; o.append(stem(bez([(0, 0, 0), (e[0]*.1, e[1]*.1, h*.7), e], 6), .026, .018, 'fern')); o.append(gball(R*.36, pal[1], 8, 5).move(*e).set(line=0)); m = 18 if i == 0 else 11
-        for j in range(m): z = 1-2*(j+.5)/m; t = j*2.39996; d = V(math.cos(t)*math.sqrt(1-z*z), math.sin(t)*math.sqrt(1-z*z), z); o.append(tube([e+d*R*.3, e+d*R], .009, pal[0], 3, caps=(False, False), smooth=70, ink=180, hull=.45).set(line=0)); o.append(gball(R*.155, pal[j % 5 == 0], 5, 3, hull=.7).move(*(e+d*R)).set(line=0))
-    for i in range(3): a = i*TAU/3+r.random(); o += leaf(arc(.34, .40, a, 6, .5), [.03, .06, .075, .07, .045, .003], 'fernlt', 'fern')
-    put(W, F, (o, []), s, .5, 1.1)
+    seed %= 3
+    def make():
+        r = random.Random(seed); o = []; pal = {'petal': ('petal', 'petal3'), 'coral': ('coral', 'mustard'), 'aqua': ('aqualt', 'bone'), 'mustard': ('mustard', 'coral')}.get(tip, (tip, 'bone'))
+        for i in range(n):
+            a = i/n*TAU+r.random()*1.2; h = (.98, .70, .52, .4)[i % 4]*r.uniform(.94, 1.08); e = V(math.cos(a)*(.10+.16*i), math.sin(a)*(.10+.16*i), h); R = (.27, .20, .16, .14)[i % 4]; o.append(stem(bez([(0, 0, 0), (e[0]*.1, e[1]*.1, h*.7), e], 6), .026, .018, 'fern')); o.append(gball(R*.36, pal[1], 8, 5).move(*e).set(line=0)); m = 18 if i == 0 else 11
+            for j in range(m): z = 1-2*(j+.5)/m; t = j*2.39996; d = V(math.cos(t)*math.sqrt(1-z*z), math.sin(t)*math.sqrt(1-z*z), z); o.append(tube([e+d*R*.3, e+d*R], .009, pal[0], 3, caps=(False, False), smooth=70, ink=180, hull=.45).set(line=0)); o.append(gball(R*.155, pal[j % 5 == 0], 5, 3, hull=.7).move(*(e+d*R)).set(line=0))
+        for i in range(3): a = i*TAU/3+r.random(); o += leaf(arc(.34, .40, a, 6, .5), [.03, .06, .075, .07, .045, .003], 'fernlt', 'fern')
+        return o, []
+    put(W, F, proto(('bulb', c, tip, n, seed), make), s, .5, 1.1)
 def gramophone(W, F, s=1., c='coral', c2='bone', heart='mustard', seed=0, n=2):
     """a lily that grew up near a gramophone"""
     r = random.Random(seed); o = []; m = 32
@@ -128,12 +137,15 @@ def lightbulb(W, F, s=1., seed=0, n=3, light=True):
     put(W, F, (o, []), s, .30, 1.2)
 def mushroom(W, F, s=1., c='coral', dots='bone', n=3, lit=False, seed=0):
     """a family of toadstools with good posture"""
-    o = []; r = random.Random(seed)
-    for i in range(n):
-        k = (1, .70, .50)[i]; x, y = ((0, 0), (.40, -.16), (-.30, -.30))[i]; h = (.66, .40, .26)[i]; R = (.36, .27, .20)[i]; prof = [(.10*k, h-.02), (R*.72, h-.07*k), (R*.97, h-.03*k), (R, h+.05*k), (R*.86, h+.17*k), (R*.52, h+.28*k), (0, h+.32*k)]; P = [lathe([(.12*k, 0), (.080*k, .12*k), (.070*k, h*.6), (.09*k, h+.03)], 'bone', 7, smooth=60, ink=180).set(line=0), lathe(prof, ['bonedk', 'bonedk', c, c, c, c], 14, smooth=55, ink=180, caps=(False, False)).set(line=0)]
-        for j in range(7): e, a = ((0, 0), *[((.60 if q % 2 else .92), q*TAU/6+.4+i) for q in range(6)])[j]; rr_, zz = zip(*prof[3:][::-1]); z = np.interp(R*e, rr_, zz); P.append(gball((.075 if e < .7 else .055)*k**.7, dots, 7, 4, sq=(1, 1, .38), hull=0).rot('y', 52*e**2).rot('z', math.degrees(a)).move(R*e*math.cos(a), R*e*math.sin(a), z).set(line=0))
-        o += [q.rot('x', r.uniform(-6, 6)).move(x, y, 0) for q in P]
-    put(W, F, (o, []), s, .10, 1.); W.ccyl(F, 0, 0, .16*s, 0, .9*s)
+    seed %= 2
+    def make():
+        o = []; r = random.Random(seed)
+        for i in range(n):
+            k = (1, .70, .50)[i]; x, y = ((0, 0), (.40, -.16), (-.30, -.30))[i]; h = (.66, .40, .26)[i]; R = (.36, .27, .20)[i]; prof = [(.10*k, h-.02), (R*.72, h-.07*k), (R*.97, h-.03*k), (R, h+.05*k), (R*.86, h+.17*k), (R*.52, h+.28*k), (0, h+.32*k)]; P = [lathe([(.12*k, 0), (.080*k, .12*k), (.070*k, h*.6), (.09*k, h+.03)], 'bone', 7, smooth=60, ink=180).set(line=0), lathe(prof, ['bonedk', 'bonedk', c, c, c, c], 14, smooth=55, ink=180, caps=(False, False)).set(line=0)]
+            for j in range(7): e, a = ((0, 0), *[((.60 if q % 2 else .92), q*TAU/6+.4+i) for q in range(6)])[j]; rr_, zz = zip(*prof[3:][::-1]); z = np.interp(R*e, rr_, zz); P.append(gball((.075 if e < .7 else .055)*k**.7, dots, 7, 4, sq=(1, 1, .38), hull=0).rot('y', 52*e**2).rot('z', math.degrees(a)).move(R*e*math.cos(a), R*e*math.sin(a), z).set(line=0))
+            o += [q.rot('x', r.uniform(-6, 6)).move(x, y, 0) for q in P]
+        return o, []
+    put(W, F, proto(('mush', c, dots, n, seed), make), s, .10, 1.); W.ccyl(F, 0, 0, .16*s, 0, .9*s)
 
 # ------------------------------------------------------------------ trees
 def trunk(p, r0, r1, c='plum', c2='plumlt', s=1., bands=True):
@@ -154,7 +166,7 @@ def pom_tree(W, F, s=1., kind='fern', seed=0):
     """poodle tree: a wandering trunk that ends in several good ideas"""
     z0 = F.pt(0, 0, 0)[2]; f = lambda q: np.clip((q[:, 2]-z0-.6*s)/(2.6*s), 0, 1)**1.6*.26; p = crom([(0, 0, -.1), (-.18, 0, .7), (.18, .05, 1.5), (-.02, 0, 2.3)], 6); o = [trunk(p, .17, .09, 'rust', 'mustarddk')]; mk = []
     for i, (x, y, z, k, a) in enumerate(((-.02, 0, 2.35, .92, 0), (-.86, .12, 1.62, .62, .55), (.80, -.10, 1.42, .55, .36), (.42, .52, 2.0, .48, .8))):
-        q, m = proto(('puff', (i+seed) % 4, kind), lambda i=i: puff_((i+seed) % 4, kind)); o += [u.scale(k).rot('z', i*70).move(x, y, z-.25*k) for u in q]; R = rotm('z', i*70); mk += [(np.asarray(u)*k)@R.T+V(x, y, z-.25*k) for u in m]
+        q, m = proto(('puff', (i+seed) % 4, kind), lambda i=i: puff_((i+seed) % 4, kind)); o += [u.copy().scale(k).rot('z', i*70).move(x, y, z-.25*k) for u in q]; R = rotm('z', i*70); mk += [(np.asarray(u)*k)@R.T+V(x, y, z-.25*k) for u in m]
         if i: o.append(stem(bez([(0, 0, .5+a), (x*.6, y*.6, .55+a), (x, y, z+.05)], 6), .075, .05, 'rust', 8))
     for q in o: q = q.scale(s); q.sway = f; W.add(F, q)
     for m in mk: W.line(F, m*s, 1.25, sway=f)
@@ -169,16 +181,22 @@ def sputnik_tree(W, F, s=1., a='mustard', b='coral', seed=0):
 
 # ------------------------------------------------------------------ lawn dressing
 def tuft(W, F, s=1., seed=0, c='mosslt', c2='moss'):
-    r = random.Random(seed); o = []
-    for i in range(5): a = r.random()*TAU; h = r.uniform(.16, .32); p = bez([(math.cos(a)*.03, math.sin(a)*.03, -.02), (math.cos(a)*.05, math.sin(a)*.05, h*.8), (math.cos(a)*h*.55, math.sin(a)*h*.55, h)], 4); w = V(-math.sin(a), math.cos(a), 0)*.028; A, B = p+w*np.array([1, .8, .5, .02])[:, None], p-w*np.array([1, .8, .5, .02])[:, None]; T = np.concatenate([np.stack([A[:-1], B[:-1], B[1:]], 1), np.stack([A[:-1], B[1:], A[1:]], 1)]); o.append(Soup(np.concatenate([T, T[:, ::-1]+V(0, 0, .001)]), c if i % 2 else c2, smooth=60, ink=180, line=0, hull=.6))
-    put(W, F, (o, []), s, .5, .3)
+    seed %= 3
+    def make():
+        r = random.Random(seed); o = []
+        for i in range(5): a = r.random()*TAU; h = r.uniform(.16, .32); p = bez([(math.cos(a)*.03, math.sin(a)*.03, -.02), (math.cos(a)*.05, math.sin(a)*.05, h*.8), (math.cos(a)*h*.55, math.sin(a)*h*.55, h)], 4); w = V(-math.sin(a), math.cos(a), 0)*.028; A, B = p+w*np.array([1, .8, .5, .02])[:, None], p-w*np.array([1, .8, .5, .02])[:, None]; T = np.concatenate([np.stack([A[:-1], B[:-1], B[1:]], 1), np.stack([A[:-1], B[1:], A[1:]], 1)]); o.append(Soup(np.concatenate([T, T[:, ::-1]+V(0, 0, .001)]), c if i % 2 else c2, smooth=60, ink=180, line=0, hull=.6))
+        return o, []
+    put(W, F, proto(('tuft', c, c2, seed), make), s, .5, .3)
 def daisy(W, F, s=1., seed=0, c='bone'):
-    r = random.Random(seed); o = []
-    for i in range(3):
-        a = i*TAU/3+r.random(); h = r.uniform(.14, .26); e = V(math.cos(a)*.10, math.sin(a)*.10, h); o.append(stem([(0, 0, 0), e*V(.6, .6, .6), e], .011, .009, 'moss', 4)); o.append(cyl(.032, .022, 'mustard', 7, .02, hull=.5).move(*e).set(line=0)); T = []
-        for j in range(6): b = j*TAU/6; u, v = V(math.cos(b), math.sin(b), .25), V(-math.sin(b), math.cos(b), 0); T += [[e, e+u*.05-v*.026, e+u*.088], [e, e+u*.088, e+u*.05+v*.026]]
-        T = np.array(T); o.append(Soup(np.concatenate([T, T[:, ::-1]-V(0, 0, .004)]), c, smooth=30, ink=180, line=0, hull=.6))
-    put(W, F, (o, []), s, .4, .3)
+    seed %= 3
+    def make():
+        r = random.Random(seed); o = []
+        for i in range(3):
+            a = i*TAU/3+r.random(); h = r.uniform(.14, .26); e = V(math.cos(a)*.10, math.sin(a)*.10, h); o.append(stem([(0, 0, 0), e*V(.6, .6, .6), e], .011, .009, 'moss', 4)); o.append(cyl(.032, .022, 'mustard', 7, .02, hull=.5).move(*e).set(line=0)); T = []
+            for j in range(6): b = j*TAU/6; u, v = V(math.cos(b), math.sin(b), .25), V(-math.sin(b), math.cos(b), 0); T += [[e, e+u*.05-v*.026, e+u*.088], [e, e+u*.088, e+u*.05+v*.026]]
+            T = np.array(T); o.append(Soup(np.concatenate([T, T[:, ::-1]-V(0, 0, .004)]), c, smooth=30, ink=180, line=0, hull=.6))
+        return o, []
+    put(W, F, proto(('daisy', c, seed), make), s, .4, .3)
 def coral_plant(W, F, s=1., c='coral', c2='corallt', seed=0, n=9):
     """a fistful of fat fingers, some of them forked"""
     def make():

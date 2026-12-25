@@ -22,7 +22,7 @@ def read_glb(path):
         r = np.frombuffer(b, np.uint8, count=st*(a['count']-1)+k*sz, offset=o); r = np.lib.stride_tricks.as_strided(r, (a['count'], k*sz), (st, 1)); return np.ascontiguousarray(r).view(t).reshape(-1, k)
     P, C, G, W, N = [], [], [], [], []
     for x in j['nodes']:
-        if 'mesh' not in x or x['name'].endswith('__ink'): continue
+        if 'mesh' not in x or x['name'].endswith('__ink') or x['name'].startswith('plant_'): continue
         for p in j['meshes'][x['mesh']]['primitives']:
             if p.get('mode', 4) != 4: continue
             at = p['attributes']; I = acc(p['indices']).reshape(-1, 3).astype(int); q = acc(at['POSITION']).astype(float); y = x.get('extras', {}).get('yaw', 0)

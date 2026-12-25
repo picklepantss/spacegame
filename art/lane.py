@@ -160,7 +160,7 @@ def glasshouse(W, m, houses, mouth):
             yaw = math.degrees(math.atan2(-u[0], u[1])); F_ = Frame(D.c[0]+(D.r[0]-.06)*math.cos(mid), D.c[1]+(D.r[1]-.06)*math.sin(mid), yaw, z+1.12); m.add(front(circ(.36, 14), -.05, .05, 'edge', smooth=20), xf=F_); m.add(front(circ(.26, 14), -.07, -.04, 'ink', smooth=20, hull=.2), xf=F_)
 
 # ------------------------------------------------------------------ the tram
-TRAM = [(-26.6, 13.6, 9.7), (-33.0, 15.0, 9.3), (-40.0, 17.0, 8.8), (-47.0, 18.6, 8.6), (-54.0, 18.9, 8.8), (-61.0, 18.2, 9.3), (-67.0, 16.4, 9.9), (-74.0, 13.0, 10.8)]
+TRAM = [(38., 22.6, 11.6), (24., 23.6, 11.2), (13., 22.0, 10.9), (5., 19.4, 10.6), (-3., 16.0, 10.3), (-11., 14.2, 10.1), (-18.5, 13.6, 9.9), (-26.6, 13.6, 9.7), (-33.0, 15.0, 9.3), (-40.0, 17.0, 8.8), (-47.0, 18.6, 8.6), (-54.0, 18.9, 8.8), (-61.0, 18.2, 9.3), (-67.0, 16.4, 9.9), (-74.0, 13.0, 10.8)]
 def tramline(W, pts, r=1.22, step=3.1, hang=None):
     """the Number 3 goes over the rooftops in a glass tube. You can wave at it. It has right of way over the washing"""
     l = LineString(crom(pts, 12)); P = lambda t: V(*l.interpolate(np.clip(t, 0, l.length)).coords[0]); n = int(l.length/step); q = np.array([P(t) for t in np.linspace(0, l.length, int(l.length/1.05)+1)]); W.bubble.append((I, tube(q, r, 'glassblue', 16, smooth=80, ink=180, line=0)))
@@ -207,6 +207,7 @@ def middle(W, F):
     K = at(-3.4, 2.6, 20); W.add(K, loft([ring(circ(1.05, 18, 0, .72), 0), ring(circ(1.16, 18, 0, .82), .16), ring(circ(1.10, 18, 0, .77), .24), ring(circ(.98, 18, 0, .66), .20), ring(circ(.94, 18, 0, .62), .07)], ['aqua', 'aqualt', 'aqua', 'aqua'], caps=(True, False), smooth=50, ink=60), plate(Polygon(circ(.97, 18, 0, .65)), .10, .13, 'glassblue', ink=180, hull=0), gball(.13, 'mustard', 9, 7).move(.3, .1, .20), gball(.07, 'mustard', 7, 6).move(.40, .02, .34)); W.ccyl(K, 0, 0, .95, 0, .24, 'low'); W.anchor('pool', K)
     Q = at(-5.3, .6, 78); W.add(Q, *[cyl(.045, 1.7, 'pale', 6).move(x, 0, 0) for x in (-1.1, 1.1)], tube([(-1.1, 0, 1.62), (1.1, 0, 1.62)], .03, 'pale', 5), *[Soup(np.array([[(-1.0, 0, 1.63), (1.0, 0, 1.63), (1.25, s_*1.15, .02)], [(-1.0, 0, 1.63), (1.25, s_*1.15, .02), (-1.25, s_*1.15, .02)]])[:, ::s_], 'petal3' if s_ > 0 else 'petal', smooth=20, ink=30) for s_ in (1, -1)], *[Soup(np.array([[(-1.0, 0, 1.63), (1.0, 0, 1.63), (1.25, s_*1.15, .02)], [(-1.0, 0, 1.63), (1.25, s_*1.15, .02), (-1.25, s_*1.15, .02)]])[:, ::-s_], 'plumdk' if 'plumdk' in IDX else 'reddk', smooth=20, ink=30, hull=0) for s_ in (1, -1)]); W.lamp(Q, (0, 0, .7), 2.6, .5); W.anchor('den', Q, (1.9, 0, 0)); W.col(Q, [(-1.1, -.9), (1.1, -.9), (1.1, .9), (-1.1, .9)], 0, 1.2, 'low')
     for x, y, a, kind in ((4.9, -.4, 0, 0), (-1.8, 4.9, 70, 1), (-4.6, 4.2, 40, 2), (5.6, 3.6, 10, 0), (.4, 5.4, 0, 1), (-6.0, -1.6, 0, 2)): g = at(x, y, a, .01); (crozier(W, g, 1.25, int(abs(x)*3)), strap(W, g.sub(.4, .1), 1.1, 1, 0), bells(W, g.sub(-.2, .4), 1.1, 2, 'petal')) if kind == 0 else (tulip(W, g, 1.0, int(abs(x)*3) % 9, 3), strap(W, g.sub(-.4, .2), 1.0, 2, 1), cushion_(W, g.sub(.35, .3), 1.2, 1, 'bush')) if kind == 1 else (strap(W, g, 1.3, 3, 2), bells(W, g.sub(.4, 0), 1.2, 4, 'mustard'), cushion_(W, g.sub(-.3, -.3), 1.3, 2, 'moss'))
+    W.anchor('garden', G, (-2.9, 0, 0), 90)
     P = F.sub(-4.6, -3.4, 62); [(W.add(P.sub(x, 0), cyl(.06, 2.3, 'pale', 8), gball(.09, 'coral', 8, 6).move(0, 0, 2.34).set(line=0)), W.ccyl(P, x, 0, .10, 0, 2.3)) for x in (-1.9, 1.9)]; W.add(P, tube(bez([(-1.9, 0, 2.2), (0, 0, 2.02), (1.9, 0, 2.2)], 8), .014, 'black', 4)); laundry(W, P, [(-1.75, 0, 2.12), (1.75, 0, 2.12)], 11, ('towel', 'sock', 'tee', 'sock', 'four'))
     bench(W, F.sub(-2.4, -6.3, 205), 'bench', 2.0, 'midbench'); gnome(W, F.sub(2.3, -4.7, 30)); lightbulb(W, F.sub(5.2, .6, 0), .9, 2); mushroom(W, F.sub(4.9, 2.6, 0), 1.2, 'coral', seed=3); mushroom(W, F.sub(5.5, 2.1, 0), .7, 'mustard', seed=1)
 
@@ -303,6 +304,7 @@ class Lane:
         """the glass, and what's under the floor"""
         s.mouth = ft(GATE, -4.6, -8, 4.6, 8); glasshouse(W, m, s.built, s.mouth); D = D2; hull = Polygon(D.ring(1, 72, 9)).difference(Polygon(D.ring(1, 72, .6))).difference(Polygon(Dome((5.5, 12), (31, 39), 30).ring(1, 72, .5))); m.add(plate(hull, -1.5, -1.1, 'bulk3', ink=30)); m.add(loft([ring(D.ring(1, 72, .9), -1.3), ring(D.ring(1, 72, .9), -.2)], 'bulk', caps=(False, False), smooth=30, ink=30))
         l = tramline(W, TRAM); s.tram = [[round(float(v), 3) for v in g3(l.interpolate(t).coords[0])] for t in np.arange(0, l.length, .8)]
+    def route(s): return [g3((*(q := L_.interpolate(t).coords[0]), up(*q)+.13)) for t in np.arange(0, L_.length, 1.5)]
     def heights(s, X, Y):
         """for the height map: how high the ground is"""
         h = np.full(np.shape(X), np.nan); m = X < -5.2; r = rise(X, Y); ins = shapely.contains_xy(in2.buffer(.6), X, Y); h[ins] = (r+.14)[ins]
@@ -310,6 +312,6 @@ class Lane:
         return h
 if __name__ == '__main__':
     W = World(); W.glass = []; W.tubes = {}; W.dome = D2; G = Model(); dm = Model(); L = Lane(W); L.houses(); L.ground(G); L.verge(); L.life(); L.shut(W, dm)
-    l = LineString(crom(TRAM, 12)); a, b, c = (V(*l.interpolate(.52, normalized=True).coords[0]), V(*l.interpolate(.52*l.length-.1).coords[0]), V(*l.interpolate(.52*l.length+.1).coords[0])); W.add(Frame(a[0], a[1], math.degrees(math.atan2(c[1]-b[1], c[0]-b[0])), a[2]), *tram()); say('planted', sum(len(p.P) for p in W.static.parts)); RECT = (-78., -20., 74., 56.)
+    l = LineString(crom(TRAM, 12)); a, b, c = (V(*l.interpolate(.74*l.length+e).coords[0]) for e in (0, -.1, .1)); W.add(Frame(a[0], a[1], math.degrees(math.atan2(c[1]-b[1], c[0]-b[0])), a[2]), *tram()); say('planted', sum(len(p.P) for p in W.static.parts)); RECT = (-78., -20., 74., 56.)
     def height(X, Y): h = L.heights(X, Y); return np.where(np.isfinite(h), h, .1)
     bake(W, G, dm, height, in2, RECT, '_lane_ground.png', '_lane_height.png'); export(W, G, dm, RECT, '_lane.glb'); describe(W, D2, RECT, '_lane.json')

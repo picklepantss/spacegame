@@ -92,8 +92,8 @@ def sow(W, g, seed, at, dens=1., tall=True, skip=None, lamps=8.0):
             if not ok.contains(Point(x, y)) or not far(x, y, R) or (skip and skip(x, y)): continue
             f(x, y); put_.append((x, y, R*.72)); k += 1
     A = g.area; R_ = lambda: r.uniform(0, 360)
-    if tall: scatter(max(1, round(A/lamps)), .55, lambda x, y: tulip(W, at(x, y, R_()), r.uniform(.80, 1.0), r.randint(0, 9), 2 if r.random() < .7 else 3, lamp=r.random() < .6))
-    scatter(round(A/6.*dens), .42, lambda x, y: crozier(W, at(x, y, R_()), r.uniform(.72, 1.30), r.randint(0, 7)), .1)
-    scatter(round(A/6.*dens), .32, lambda x, y: r.choice((lambda: bells(W, at(x, y, R_()), r.uniform(.8, 1.1), r.randint(0, 5), r.choice(('petal', 'mustard', 'coral'))), lambda: leafy(W, at(x, y, R_()), r.uniform(.6, .85), 'leafblue', 7, r.randint(0, 9))))())
-    scatter(round(A*.95*dens), .30, lambda x, y: strap(W, at(x, y, R_()), r.uniform(.80, 1.15), r.randint(0, 4), r.choice((0, 0, 1, 1, 2))))
-    scatter(round(A*.85*dens), .17, lambda x, y: cushion_(W, at(x, y, R_()), r.uniform(.8, 1.15), r.randint(0, 3), r.choice(('moss', 'bush', 'fern'))))
+    if tall: scatter(max(1, round(A/lamps)), .55, lambda x, y: tulip(W, at(x, y, R_()), r.uniform(.80, 1.0), r.randint(0, 2), 2 if r.random() < .7 else 3, lamp=r.random() < .6))
+    scatter(round(A/6.*dens), .42, lambda x, y: crozier(W, at(x, y, R_()), r.uniform(.72, 1.30), r.randint(0, 3)), .1)
+    scatter(round(A/6.*dens), .32, lambda x, y: r.choice((lambda: bells(W, at(x, y, R_()), r.uniform(.8, 1.1), r.randint(0, 1), r.choice(('petal', 'mustard', 'coral'))), lambda: leafy(W, at(x, y, R_()), r.uniform(.6, .85), 'leafblue', 7, r.randint(0, 9))))())
+    scatter(round(A*.95*dens), .30, lambda x, y: strap(W, at(x, y, R_()), r.uniform(.80, 1.15), r.randint(0, 2), r.choice((0, 0, 1, 1, 2))))
+    scatter(round(A*.85*dens), .17, lambda x, y: cushion_(W, at(x, y, R_()), r.uniform(.8, 1.15), r.randint(0, 1), r.choice(('moss', 'bush', 'fern'))))
