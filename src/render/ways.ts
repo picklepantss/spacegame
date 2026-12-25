@@ -32,6 +32,29 @@ export const WAYS_F = /* glsl */`
     c += (t.k * s1 + t.l * s2) * uFormW.z * mix(vec3(1.0), p * 3.0, 0.4); c += (t.s + t.l * 0.35) * pow(1.0 - nv, 4.0) * uFormW.w * ao;
     return film(c * t.night);
   }
+  /** what a polished surface has in front of it. Indoors: the floor, the walls, the ceiling, and whichever lamp it's facing. Outdoors: a line of light all round, where everybody lives, and over that nothing at all */
+  uniform float uMatter;
+  vec3 seenIn(vec3 W, vec3 N, vec3 R, float reach, float blurred) {
+    vec4 a = airA(W + N * 0.25 + R * reach); vec3 e = mix(uDim, uAmb, a.a); float up = R.y, w = mix(0.13, 0.42, blurred), band = exp(-(up - 0.05) * (up - 0.05) / (w * w));
+    vec3 room = e * mix(uFloor * 0.8, uDome * 1.2, smoothstep(-0.7, 0.8, up)), space = e * (vec3(0.26, 0.28, 0.34) + vec3(1.75, 1.68, 1.55) * band + uFloor * 0.9 * smoothstep(0.1, -0.6, up));
+    return mix(room, space, smoothstep(0.30, 0.85, a.a)) + mix(vec3(lum(a.rgb)), a.rgb, 0.75) * mix(0.75, 0.55, blurred); }
+  /** the same surface, once it's known what it's made of. m: 0 plaster 1 hull 2 enamel 3 rubber 4 cloth 5 floor 6 leaf 7 bright metal 8 wood 9 glazed */
+  vec3 stuffPlace(vec3 base, vec3 N, vec3 W, float ao, float occ, float shut, float m) {
+    bool cloth = m > 3.5 && m < 4.5, leaf = m > 5.5 && m < 6.5; vec4 form = uFormW; if (cloth) form.y += 0.35; if (leaf) form.y += 0.55;
+    Lit t = arriving(N, W, 0.34, ao, occ, shut, form); vec3 p = pow(base, vec3(2.2)), V = normalize(cameraPosition - W), c = p * (t.s + t.k + t.l), li = t.l * t.dl;
+    float nv = max(dot(N, V), 0.0), f = 1.0 - nv, h1 = max(dot(N, normalize(V + uKey)), 0.0), h2 = max(dot(N, normalize(V + t.d)), 0.0);
+    if (m < 0.5) c += (t.k * pow(h1, 14.0) + li * pow(h2, 12.0)) * 0.035 + (t.s + t.l * 0.35) * pow(f, 4.0) * 0.20 * ao;
+    else if (cloth) { vec3 nap = mix(p, vec3(lum(p)), 0.25) + 0.02; c = c * 0.94 + nap * (t.s * 1.2 + t.l * 0.8) * pow(f, 1.8) * 0.85 * ao; } /* the pile of it catches the light at the edges */
+    else if (m < 3.5 && m > 2.5) c = c * 0.90 + (t.s * 0.9 + t.l * 0.45) * (pow(f, 2.4) * 0.20 + pow(h2, 5.0) * 0.06 * t.dl) * ao; /* rubber */
+    else if (leaf) { c += p * vec3(1.25, 1.20, 0.65) * t.l * pow(max(dot(-N, t.d) * 0.5 + 0.5, 0.0), 2.0) * t.dl * 0.55; c += (t.s + t.l * 0.4) * pow(f, 3.0) * 0.16 * ao + li * pow(h2, 14.0) * 0.05; } /* light comes through */
+    else {
+      /* x how much of it is mirror and not paint, y how sharp, z what you see in it straight on, w and along it */ vec4 k = m < 1.5 ? vec4(0.34, 0.70, 0.17, 0.62) : m < 2.5 ? vec4(0.0, 0.12, 0.045, 0.62) : m < 5.5 ? vec4(0.0, 0.45, 0.035, 0.50) : m < 7.5 ? vec4(0.62, 0.40, 0.36, 0.85) : m < 8.5 ? vec4(0.0, 0.60, 0.035, 0.28) : m < 9.5 ? vec4(0.10, 0.05, 0.10, 0.80) : vec4(0.06, 0.55, 0.045, 0.34);
+      vec3 R = reflect(-V, N), e = seenIn(W, N, R, mix(2.4, 1.1, k.y), k.y) * mix(0.45, 1.0, ao), tint = mix(vec3(1.0), p / max(lum(p), 0.04), min(k.x * 1.4, 0.75)); float F = k.z + (k.w - k.z) * pow(f, mix(4.5, 2.6, k.x));
+      c = c * (1.0 - k.x * 0.62) * (1.0 - F * 0.45) + e * mix(tint, vec3(1.0), pow(f, 3.0) * 0.7) * F * mix(1.0, 2.3, k.x);
+      float sharp = mix(120.0, 16.0, k.y), gl = mix(0.70, 0.16, k.y) * (m < 1.5 ? 0.9 : m > 4.5 && m < 5.5 ? 0.5 : 1.0); c += (t.k * pow(h1, sharp) * occ + li * pow(h2, sharp)) * gl * tint;
+    }
+    return film(c * t.night);
+  }
   vec3 filmBody(vec3 base, vec3 N, vec3 W, float ao) {
     Air a = air(W + N * 0.22); float o = smoothstep(0.03, 0.45, a.sky), ll = lum(a.l); vec3 V = normalize(cameraPosition - W), d = normalize(a.d * ll * 1.5 + uKey * (lum(uKeyC) * o + 0.05) + vec3(0.0, 0.10, 0.0) + V * 0.10);
     vec3 f = (mix(uDim, uAmb, a.sky) + uKeyC * o) * a.k + a.l * 1.05; float e = lum(f); f = mix(vec3(e), f, uFace.z) * (clamp(e, uFace.x * mix(0.22, 1.0, a.k), uFace.y) / max(e, 0.001));
@@ -63,7 +86,7 @@ export const WAYS_F = /* glsl */`
     Air a = air(W + N * 0.22); float o = smoothstep(0.03, 0.45, a.sky), ll = lum(a.l); vec3 V = normalize(cameraPosition - W), d = normalize(a.d * ll * 1.5 + uKey * (lum(uKeyC) * o + 0.05) + vec3(0.0, 0.10, 0.0)), f = (mix(uDim, uAmb, a.sky) + uKeyC * o) * a.k + a.l; float n = dot(N, d) * mix(0.7, 1.0, ao), r = 1.0 - max(dot(N, V), 0.0);
     vec3 tint = clamp(mix(vec3(1.0), f / max(lum(f), 0.01), uFace.z), 0.6, 1.5), c = mix(base * uShade, base * tint, smoothstep(uForm.x - 0.10, uForm.x + 0.10, n)); c = mix(c, min(base * tint * 1.16 + vec3(0.05, 0.045, 0.03), vec3(1.0)), smoothstep(0.62, 0.86, n)); c += base * uForm.w * smoothstep(0.62, 0.80, r) * smoothstep(-0.2, 0.5, N.y); return c * mix(0.35, 1.0, a.k) * mix(0.75, 1.0, uPower);
   }
-  vec3 placeWay(vec3 base, vec3 N, vec3 W, float ao, float occ, float shut, float brush) { if (uStyle < 2.5) return filmPlace(base, N, W, ao, occ, shut, brush); if (uStyle < 3.5) return celPlace(base, N, W, ao, occ, shut, brush); return gouachePlace(base, N, W, ao, occ, shut, brush); }
+  vec3 placeWay(vec3 base, vec3 N, vec3 W, float ao, float occ, float shut, float brush, float stuff) { if (uMatter > 0.5) return stuffPlace(base, N, W, ao, occ, shut, stuff); if (uStyle < 2.5) return filmPlace(base, N, W, ao, occ, shut, brush); if (uStyle < 3.5) return celPlace(base, N, W, ao, occ, shut, brush); return gouachePlace(base, N, W, ao, occ, shut, brush); }
   vec3 bodyWay(vec3 base, vec3 N, vec3 W, float ao) { if (uStyle < 2.5) return filmBody(base, N, W, ao); if (uStyle < 3.5) return celBody(base, N, W, ao); return gouacheBody(base, N, W, ao); }
 `
 

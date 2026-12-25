@@ -38,7 +38,7 @@ export function dress(root: THREE.Object3D, kind: 'world' | 'actor' = 'world', o
     }
     const m = n as THREE.SkinnedMesh; if (!m.isMesh || n.name === 'mouth') continue
     m.material = toon(kind === 'actor' ? 'actor' : o.ground?.(n.name) ? 'ground' : STILL.test(n.name) ? 'world' : 'prop', { unique: o.unique })
-    if (kind === 'world') stockUp(m.geometry)
+    if (kind === 'world') stockUp(m.geometry, !/^(windows|panes|spill|pools|bubbles|waters)|glass$/.test(n.name))
     if (o.hull && !o.hull(n.name)) continue
     const mu = (m.material as THREE.ShaderMaterial).uniforms, hm = kind === 'actor' ? actorHull({ uMouldC: mu.uMouldC as any, uMouldV: mu.uMouldV as any }) : STILL.test(n.name) ? hullMat : hullProp, hg = inked(m.geometry), h: THREE.Mesh = m.isSkinnedMesh ? new THREE.SkinnedMesh(hg, hm) : new THREE.Mesh(hg, hm)
     if (m.isSkinnedMesh) (h as unknown as THREE.SkinnedMesh).bind(m.skeleton, m.bindMatrix)

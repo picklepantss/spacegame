@@ -145,7 +145,7 @@ class Way:
 def partition(W, F, x0, y0, x1, y1, z0, z1, ways=(), c='wallin', th=.16):
     """an inside wall from (x0, y0) to (x1, y1)"""
     a, b = V(x0, y0), V(x1, y1); L = np.linalg.norm(b-a); d = (b-a)/L; yaw = math.degrees(math.atan2(d[1], d[0])); G = F.sub(x0, y0, yaw); q = box(L, th, z1-z0, c, ink=40).move(L/2, 0, z0); T = sorted(((V(w.x, w.y)-a)@d, w) for w in ways)
-    if T: q = cut(q, *[front(octway(w.w, w.h), -1, 1, 'trimin').move(t, 0, w.z) for t, w in T])
+    if T: q = cut(q, *[(front(w.out(), -1, 1, c) if hasattr(w, 'out') else front(octway(w.w, w.h), -1, 1, 'trimin')).move(t, 0, w.z) for t, w in T])
     W.add(G, q); u = 0.
     for t, w in T: w.line(W, F, th+.10); W.cbox(G, (u+t-w.w/2)/2, 0, t-w.w/2-u, th, z0, z1, 'wall'); W.cbox(G, t, 0, w.w, th, w.z+w.h, z1, 'wall'); u = t+w.w/2
     W.cbox(G, (u+L)/2, 0, L-u, th, z0, z1, 'wall')

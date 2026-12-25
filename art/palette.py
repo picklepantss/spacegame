@@ -83,6 +83,15 @@ PAL = dict(
     hwcream='#e6d0b1', hwcreamlt='#f3e2c8', hwcreamdk='#c5ab8f', hwbutter='#eccb7e', hwbutterlt='#f8dd9c', hwbutterdk='#c9a660', hwpeach='#e9ad8b', hwpeachlt='#f6c6a8', hwpeachdk='#c58a6d', hwrose='#dd98ad', hwroselt='#efb4c4', hwrosedk='#b9778e',
     hwlilac='#b4a5da', hwlilaclt='#ccc0ea', hwlilacdk='#9182ba', hwsky='#98bcdf', hwskylt='#b6d2ee', hwskydk='#7699be', hwmint='#9fcdb6', hwmintlt='#bfe0cd', hwmintdk='#7ca994', hwpista='#c3cc84', hwpistalt='#d9dfa4', hwpistadk='#9fa866',
     frm='#f4ead6', frmdk='#a48fae', bump='#54478a', bumpdk='#40366c', garage='#7a5f86', tunnel='#d9a985', pave='#a79ccb', pavedk='#8a7fb1', street='#7e76b3', streetdk='#6b639e', kerb='#c3b8df', felt='#6fa05f', feltdk='#56814b', leafy='#3f9079', leafylt='#67b592', leafydk='#2f7161', spar='#8f86b8', spardk='#6f669a',
+    # what homes are really made of (craft.py): hulls first, then everything that gets put in one
+    craft='#afc0cb', craftlt='#c4d2da', craftdk='#8293a4', craftb='#6c9dad', craftblt='#8bb6c1', craftbdk='#4f7c8d', crafto='#dc8a52', craftolt='#e8a671', craftodk='#b2693c', craftt='#5f9a9c', crafttlt='#7fb3b2', crafttdk='#457779',
+    trim='#dde2e6', trimlt='#eff2f4', trimdk='#8e99a8', seal='#39425c', sealdk='#2b3248', seam='#63708a', glowwarm='#ffe3a8', glowcool='#bfeaf2', glowred='#ff8f78', glowteal='#8ef0dc', glowdoor='#f3cf90', glowoven='#f59a55', glowamber='#ffb766', ice='#a9cbd8',
+    # things that grow here
+    aliena='#3e9583', alienalt='#69bd9f', alienadk='#28665f', alienb='#5b8fa6', alienblt='#8bbac6', alienbdk='#3c6480', alienc='#8b83c4', alienclt='#b3abdf', aliencdk='#5d5696', aliend='#cf8a5a', aliendlt='#e6b07f', alienddk='#9b5d40', aliene='#9fb45a', alienelt='#c6d283', alienedk='#6c8046', barka='#6d6480', barkadk='#4c4560', barkb='#8d8596', glowbud='#a8f0d6', glowseed='#ffd9a0', slidey='#f2bd55',
+    enam='#dc5f49', enamlt='#ec8468', enamdk='#b3473c', enamt='#2f8a93', enamtlt='#58b0b2', enamtdk='#226a74', enamc='#eee6d6', enamcdk='#c9beab', enamy='#e6ab45', enamydk='#bf8733', enaml='#a9a3cf', enamldk='#827cac', enamb='#5a7fae', enambdk='#446490',
+    deckin='#67748a', deckinl='#7d8a9c', deckink='#a8b3b8', deckinb='#6d7f93', deckinp='#8a86a6', deckinw='#8fc0bd', deckindk='#525e75',
+    cabinh='#c3cad3', cabinhl='#4f8791', cabinl='#cfd3d3', cabinll='#7a93a8', cabink='#d3d8d2', cabinkl='#8db4b1', cabinb='#8fb3bd', cabinbl='#4b6f8c', cabinp='#c3bfd6', cabinpl='#8f89b8', cabinw='#bfdcd6', cabinwl='#5fa9a6', cabinc='#a8b3c2', cabinr='#aab4c1', cabinn='#323c5a', cabinck='#c3cacc',
+    plush='#d8614c', plushlt='#e98a6e', plushdk='#b04a40', plusht='#2f8089', plushtlt='#5fb0ad', plushy='#e2a645', plushb='#5d86a6', plushl='#9d97c8', plushc='#e8dfcf', plushn='#3b4a72', shelfin='#b07d58', shelfindk='#8c6044',
 )
 NAMES = list(PAL)
 IDX = {n: i for i, n in enumerate(NAMES)}

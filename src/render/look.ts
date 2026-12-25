@@ -2,6 +2,7 @@
  * about lines and shade, and it can be changed while you stand there. 'classic' is the game as it was, left exactly alone. */
 import * as THREE from 'three'
 import type { Air, Tint } from './air'
+import { stuffOf } from './matter'
 import PAL from './palette.json'
 import { U } from './shared'
 
@@ -13,7 +14,7 @@ export interface Look {
   lamps: Record<string, Tint>; shade: Tint; tones: [number, number, number, number]; face: [number, number, number, number]; ink: number; far: [number, number, number, number]; halo: number; /** see uMood and uGrit in shared.ts */ mood: [number, number, number, number]; grit: [number, number]; /** see uWash */ wash?: [number, number]; /** things that move are drawn as cels */ cel?: boolean; /** one of the newer ways of drawing altogether: see ways.ts, and the notes beside each of these in shared.ts */ way?: Way
 }
 type V4 = [number, number, number, number]
-export interface Way { style: 2 | 3 | 4; dome: Tint; floor: Tint; hollow: Tint; form: V4; formW: V4; film?: V4; coat?: V4; penP: V4; penW: V4; penI: number; blur: number; /** stars, planets: see uSky */ sky?: [number, number, number] }
+export interface Way { style: 2 | 3 | 4; dome: Tint; floor: Tint; hollow: Tint; form: V4; formW: V4; film?: V4; coat?: V4; penP: V4; penW: V4; penI: number; blur: number; /** stars, planets: see uSky */ sky?: [number, number, number]; /** does it matter what things are made of? See matter.ts */ matter?: number }
 const t = (k: number, r = 1, g = 1, b = 1): Tint => [k * r, k * g, k * b]
 
 /** what the station is made of, without the violet varnish */
@@ -48,11 +49,16 @@ const EVENING: Look['paint'] = {
 /** the light that goes with it. Cool and even from the sky, and every lamp only as big as the thing it's for */
 const DUSK = { amb: [0.090, 0.122, 0.196] as Tint, dim: [0.20, 0.19, 0.23] as Tint, key: [0.20, 0.255, 0.375] as Tint, lamps: { lobby: [1.5, 1.35, 1.1], court: [1.8, 1.6, 1.3], hall: [1.5, 1.35, 1.1], flat: [1.4, 1.25, 1.0], bridge: [1.5, 1.35, 1.1], wash: t(1), street: [0.36, 0.295, 0.21], low: [0.91, 0.66, 0.39], signs: t(0.85), shop: [1.0, 0.87, 0.64], homes: [1.45, 1.32, 1.05], satout: [0.17, 0.155, 0.135], housebig: [0.8, 0.75, 0.66], houselamp: [2.7, 2.45, 2.0], bedbig: [0.7, 0.68, 0.64], bedlamp: [3.4, 3.0, 2.4] } as Record<string, Tint>,
   shade: [0.40, 0.42, 0.62] as Tint, tones: [1, 0.5, 0, 0] as V4, face: [0.72, 1.25, 0.45, 0.3] as V4, ink: 0, far: [0.022, 0.028, 0.055, 0.30] as V4, halo: 1.0, mood: [0.50, 1.05, 0.5, 0.55] as V4, grit: [0.05, 0.02] as [number, number] }
+/** the same evening, once people stopped leaving everything on. Bulbs are paler and there are more of them, each doing one small job; what they shine on keeps its own colour */
+const NIGHTSHIFT = { dim: [0.115, 0.125, 0.165] as Tint, mood: [0.50, 0.82, 0.5, 0.55] as V4,
+  lamps: { ...DUSK.lamps, street: [0.32, 0.285, 0.23], low: [0.55, 0.45, 0.33], shop: [0.86, 0.78, 0.62], homes: [1.05, 0.98, 0.84], housebig: [0.52, 0.49, 0.43], houselamp: [0.80, 0.70, 0.54], bedbig: [0.44, 0.44, 0.43], bedlamp: [1.0, 0.86, 0.64] } as Record<string, Tint> }
 export const LOOKS: Look[] = [
   { id: 'film', name: 'The film', say: 'no outlines anywhere: soft light, soft shade, and shapes that hold themselves up', grey: 0, paint: { ...EVENING }, ...DUSK,
     way: { style: 2, dome: [0.94, 1.0, 1.14], floor: [0.56, 0.54, 0.64], hollow: [0.23, 0.24, 0.36], form: [0.35, 0.62, 0.16, 0.5], formW: [0.10, 0.55, 0.10, 0.30], film: [1.05, 0.35, 1.14, 0.2], penP: [0, 0, 0, 1e5], penW: [0, 0, 0, 1e5], penI: 0, blur: 1, sky: [1.9, 1, 1] } },
   { id: 'both', name: 'Two departments', say: 'the place is painted with light and has no lines; the people are drawn, each in a darker version of their own colours', grey: 0, paint: { ...EVENING }, ...DUSK,
     way: { style: 2, dome: [0.94, 1.0, 1.14], floor: [0.56, 0.54, 0.64], hollow: [0.23, 0.24, 0.36], form: [0.35, 0.62, 0.12, 0.35], formW: [0.10, 0.55, 0.10, 0.30], film: [1.05, 0.35, 1.14, 0.2], penP: [1.05, 0.45, 0.8, 40], penW: [0, 0, 0, 1e5], penI: 0, blur: 1, sky: [1.9, 1, 1] } },
+  { id: 'aboard', name: 'Aboard', say: 'the same two departments, and now it matters what things are made of: metal, enamel, rubber, cloth, leaves', grey: 0, paint: { ...EVENING }, ...DUSK, ...NIGHTSHIFT,
+    way: { style: 2, dome: [0.94, 1.0, 1.14], floor: [0.56, 0.54, 0.64], hollow: [0.23, 0.24, 0.36], form: [0.35, 0.62, 0.12, 0.35], formW: [0.10, 0.55, 0.10, 0.30], film: [1.05, 0.35, 1.14, 0.2], penP: [1.05, 0.45, 0.8, 40], penW: [0, 0, 0, 1e5], penI: 0, blur: 1, sky: [1.9, 1, 1], matter: 1 } },
   { id: 'cel', name: 'Saturday morning', say: 'paint out of a pot: one colour in the light, one in the shade, people in thick ink', grey: 0, paint: { ...EVENING },
     amb: [0.3, 0.32, 0.42], dim: [0.42, 0.40, 0.44], key: [0.5, 0.5, 0.6], lamps: { street: [2.4, 2.0, 1.4], low: [2.6, 2.0, 1.3], signs: t(1.4), shop: [2.2, 2.0, 1.5], homes: [1.6, 1.4, 1.0], housebig: [0.9, 0.85, 0.75], houselamp: [2.8, 2.6, 2.1], bedbig: [0.8, 0.8, 0.75], bedlamp: [3.6, 3.2, 2.6], hall: [1.4, 1.3, 1.1], lobby: [1.4, 1.3, 1.1], court: [1.7, 1.5, 1.3], flat: [1.3, 1.2, 1.0], bridge: [1.4, 1.3, 1.1] },
     shade: [0.62, 0.60, 0.80], tones: [1, 0, 0, 0], face: [0.95, 1.3, 0.3, 0], ink: 0, far: [0.035, 0.040, 0.075, 0.30], halo: 1, mood: [0.2, 1, 0.5, 0.45], grit: [0, 0],
@@ -120,14 +126,21 @@ function table(L: Look) { let m = tables.get(L.id); if (!m) { m = new Map(); for
 /** the paint list has changed: mix it again (for trying things out) */
 export const forget = () => tables.clear()
 /** everything that has been painted so far, with what it was painted to begin with */
-const stock = new Map<THREE.BufferAttribute, Uint8Array>(); export let look = LOOKS[0]
-function coat(a: THREE.BufferAttribute, was: Uint8Array) { const o = a.array as Uint8Array; if (look.id === 'classic') o.set(was); else { const m = table(look); let k0 = -1, v0 = 0; for (let i = 0; i < was.length; i += 4) { const k = (was[i] << 16) | (was[i + 1] << 8) | was[i + 2]; if (k !== k0) { k0 = k; v0 = m.get(k) ?? k } o[i] = v0 >> 16; o[i + 1] = (v0 >> 8) & 255; o[i + 2] = v0 & 255 } } a.needsUpdate = true }
+interface Was { c: Uint8Array; /** the spare byte: how it was, what it's made of, and which of those is in there now */ f?: THREE.BufferAttribute; warm?: Uint8Array; stuff?: Uint8Array; on?: boolean }
+const stock = new Map<THREE.BufferAttribute, Was>(); export let look = LOOKS[0]
+function coat(a: THREE.BufferAttribute, w: Was) {
+  if (w.f && w.on !== !!look.way?.matter) { w.on = !w.on; if (w.on) w.stuff ??= stuffOf(w.c); const o = w.f.array as Uint8Array, from = (w.on ? w.stuff : w.warm)!; for (let i = 0, k = 0; k < from.length; i += 4, k++) o[i] = from[k]; w.f.needsUpdate = true }
+  const was = w.c, o = a.array as Uint8Array; if (look.id === 'classic') o.set(was); else { const m = table(look); let k0 = -1, v0 = 0; for (let i = 0; i < was.length; i += 4) { const k = (was[i] << 16) | (was[i + 1] << 8) | was[i + 2]; if (k !== k0) { k0 = k; v0 = m.get(k) ?? k } o[i] = v0 >> 16; o[i + 1] = (v0 >> 8) & 255; o[i + 2] = v0 & 255 } } a.needsUpdate = true }
 /** new scenery on its way in */
-export function stockUp(g: THREE.BufferGeometry) { const a = g.getAttribute('color') as THREE.BufferAttribute | undefined; if (!a || stock.has(a) || !(a.array instanceof Uint8Array) || a.itemSize !== 4) return; stock.set(a, a.array.slice()); if (look.id !== 'classic') coat(a, stock.get(a)!) }
+export function stockUp(g: THREE.BufferGeometry, /** windows keep something else in the spare byte */ solid = true) {
+  const a = g.getAttribute('color') as THREE.BufferAttribute | undefined; if (!a || stock.has(a) || !(a.array instanceof Uint8Array) || a.itemSize !== 4) return; const w: Was = { c: a.array.slice() }, f = g.getAttribute('_fx') as THREE.BufferAttribute | undefined
+  if (solid && f && f.array instanceof Uint8Array && f.itemSize === 4 && f.count === a.count) { w.f = f; w.warm = new Uint8Array(f.count); for (let i = 0; i < f.count; i++) w.warm[i] = f.array[i * 4]; w.on = false }
+  stock.set(a, w); if (look.id !== 'classic') coat(a, w)
+}
 /** anybody else who wants to know when everything's been repainted */
 export const relit = new Set<(l: Look) => void>()
 export function setLook(id: string, air: Air | null) {
   look = LOOKS.find(l => l.id === id) ?? LOOKS[0]; const L = look; for (const [a, was] of stock) coat(a, was); const w = L.way; U.uStyle.value = w ? w.style : L.id === 'classic' ? 0 : 1
-  U.uPenP.value.fromArray(w?.penP ?? [1, 0, 0, 1e5]); U.uPenW.value.fromArray(w?.penW ?? [1, 0, 0, 1e5]); U.uPenI.value = w?.penI ?? 1; U.uCutI.value.x = w ? w.penW[0] : 1; U.uBlur.value = w?.blur ?? 0; U.uSky.value.fromArray(w?.sky ?? [1, 0, 0]); if (w) { U.uDome.value.fromArray(w.dome); U.uFloor.value.fromArray(w.floor); U.uHollow.value.fromArray(w.hollow); U.uForm.value.fromArray(w.form); U.uFormW.value.fromArray(w.formW); U.uFilm.value.fromArray(w.film ?? [1, 0, 1, 0]); U.uCoat.value.fromArray(w.coat ?? [0, 0, 0, 0]) }
+  U.uPenP.value.fromArray(w?.penP ?? [1, 0, 0, 1e5]); U.uPenW.value.fromArray(w?.penW ?? [1, 0, 0, 1e5]); U.uPenI.value = w?.penI ?? 1; U.uCutI.value.x = w ? w.penW[0] : 1; U.uBlur.value = w?.blur ?? 0; U.uMatter.value = w?.matter ?? 0; U.uSky.value.fromArray(w?.sky ?? [1, 0, 0]); if (w) { U.uDome.value.fromArray(w.dome); U.uFloor.value.fromArray(w.floor); U.uHollow.value.fromArray(w.hollow); U.uForm.value.fromArray(w.form); U.uFormW.value.fromArray(w.formW); U.uFilm.value.fromArray(w.film ?? [1, 0, 1, 0]); U.uCoat.value.fromArray(w.coat ?? [0, 0, 0, 0]) }
   U.uAmb.value.fromArray(L.amb); U.uDim.value.fromArray(L.dim); U.uKeyC.value.fromArray(L.key); U.uShade.value.fromArray(L.shade); U.uTones.value.fromArray(L.tones); U.uFace.value.fromArray(L.face); U.uInkLit.value = L.ink; U.uFar.value.fromArray(L.far); U.uHalo.value = L.halo; U.uMood.value.fromArray(L.mood); U.uGrit.value.fromArray(L.grit); U.uCel.value = L.cel ? 1 : 0; U.uWash.value.fromArray(L.wash ?? [0, 0]); air?.mix(L.lamps); for (const f of relit) f(L)
 }

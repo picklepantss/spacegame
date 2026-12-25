@@ -28,3 +28,15 @@ export function spill(m: THREE.Mesh, state: THREE.Texture) {
       }`,
   }); return m.material as THREE.ShaderMaterial
 }
+
+/** Small lamps doing small jobs. The strip over the kitchen counter, the line of light the ceiling hides, the glow under the sofa: each one lights the thing right next to it and
+ * nothing else. The big soft light in the room comes from air.ts; this is the part with an edge to it. Shapes, colours and strengths are cut out by art/scene.py (`pool`) */
+export function pools(m: THREE.Mesh) {
+  m.renderOrder = 1; m.castShadow = m.receiveShadow = false
+  m.material = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -6, blending: THREE.CustomBlending, blendSrc: THREE.OneMinusDstColorFactor, blendDst: THREE.OneFactor,
+    uniforms: { uPower: U.uPower, uPools: U.uPools },
+    vertexShader: `attribute vec4 color; varying vec4 vC; void main() { vC = color; gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `varying vec4 vC; uniform float uPower, uPools; void main() { gl_FragColor = vec4(vC.rgb * vC.a * uPools * mix(0.25, 1.0, uPower), 1.0); }`,
+  }); return m.material as THREE.ShaderMaterial
+}

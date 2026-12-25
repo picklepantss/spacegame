@@ -68,7 +68,7 @@ const FRAG = /* glsl */`
         #ifdef GROUND
           occ *= mix(1.0, t.g, u);
         #endif
-        c = placeWay(base, N, vW, o, occ, sh, wet); } else c = placeLit(base, N, vW, o, k, sh, wet);
+        c = placeWay(base, N, vW, o, occ, sh, wet, floor(vFx.x * 31.875 + 0.5)); } else c = placeLit(base, N, vW, o, k, sh, wet);
         #ifdef PROP
           if (uCel > 0.5) c = bodyLit(base, N, vW, vAO);
         #endif

@@ -152,4 +152,4 @@ def piece(name):
         if n.startswith('room') or (n == 'lamp' and indoor.get(tuple(round(float(x), 2) for x in p), 0)): return 'homes'
         return 'street'
     warm = dict(street=(1., .80, .50), signs=(.5, .8, .8), homes=(1., .82, .52)); bake(name, list(warm), group, arg('--h', .5), arg('--rays', 64), warm, y0, y1, lambda c, n: 1.6 if n == 'windows' else 6. if cool(c) else 2.2)
-if __name__ == '__main__': {'town': town, 'saturnino': saturnino, 'meridian': meridian, '_lane': lambda: town('_lane'), 'roomy': lambda: town('roomy')}.get(sys.argv[1], lambda: piece(sys.argv[1]))()
+if __name__ == '__main__': {'town': town, 'saturnino': saturnino, 'meridian': meridian, '_lane': lambda: town('_lane'), '_lot': lambda: town('_lot'), 'roomy': lambda: town('roomy')}.get(sys.argv[1], lambda: piece(sys.argv[1]))()

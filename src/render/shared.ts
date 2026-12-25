@@ -42,7 +42,7 @@ export const U = {
   /** people: x darkest and y brightest they're allowed to get, z how much coloured light they take, w edge light */
   uFace: { value: new THREE.Vector4(0.5, 1.2, 0.5, 0.5) },
   /** lines on scenery: how far from black (0) towards the colour of the light they sit in */
-  /** how much of a window's light gets out on to the pavement */ uSpill: { value: 0.5 }, uInkLit: { value: 0 }, uHalo: { value: 1 }, /** what's outside. x how big the stars are, y how softly day turns to night on a planet, z a thin glow round its edge */ uSky: { value: new THREE.Vector3(1, 0, 0) },
+  /** how much of a window's light gets out on to the pavement */ uSpill: { value: 0.5 }, /** and how much the small lamps do to whatever's beside them */ uPools: { value: 1 }, uInkLit: { value: 0 }, uHalo: { value: 1 }, /** what's outside. x how big the stars are, y how softly day turns to night on a planet, z a thin glow round its edge */ uSky: { value: new THREE.Vector3(1, 0, 0) },
   /** somebody nearer the lens than this many metres goes thin, so you can see past them */
   uThin: { value: 0 },
   /** and somebody standing right in front of Ham goes thin just there: where he is on the picture (x, y), how big he is (z), and how near is in front (w) */
@@ -57,6 +57,7 @@ export const U = {
   uDome: { value: new THREE.Vector3(1, 1, 1) }, uFloor: { value: new THREE.Vector3(1, 1, 1) }, uHollow: { value: new THREE.Vector3(0.4, 0.4, 0.4) }, uForm: { value: new THREE.Vector4(0.3, 0.6, 0.1, 0.2) }, uFormW: { value: new THREE.Vector4(0.2, 0.5, 0.1, 0.1) }, uFilm: { value: new THREE.Vector4(1, 0, 1, 0) }, uCoat: { value: new THREE.Vector4(0, 0, 0, 0) },
   /** the pen, for people and for places */
   uPenP: { value: new THREE.Vector4(1, 0, 0, 1e5) }, uPenW: { value: new THREE.Vector4(1, 0, 0, 1e5) }, /** and for the lines inside a shape */ uPenI: { value: 1 }, /** how blurred a shadow is: 0 cut out, 1 soft */ uBlur: { value: 0 },
+  /** 1: metal looks like metal and cloth like cloth, see matter.ts */ uMatter: { value: 0 },
   uSoft: { value: 0 }, // 0: orange street lamps, 1: the calmer light indoors
 }
 
@@ -130,6 +131,8 @@ export const LIGHT_F = /* glsl */`
   struct Air { vec3 l; vec3 d; float sky; float k; };
   Air air(vec3 p) { Air r; vec3 u; float on; if (upstairs(p, u, on)) { vec4 a = textureLod(uUpA, u, 0.0), b = textureLod(uUpB, u, 0.0); r.l = a.rgb * a.rgb * 4.0 * uUpP.x; r.k = uUpP.y; r.sky = a.a; r.d = b.xyz * 2.0 - 1.0; if (on > 0.5) r.d.xz = vec2(r.d.x * uTurn.z + r.d.z * uTurn.w, r.d.z * uTurn.z - r.d.x * uTurn.w); } else { float hi = step(uAirG.y, p.y), no = step(uAirG.x, p.y) * (1.0 - hi); vec3 q = ((p - vec3(0.0, hi * (uAirG.y - uAirG.x), 0.0) - uAirO) * uAirS).zyx, e = abs(q - 0.5); float i = (1.0 - smoothstep(0.47, 0.5, max(e.x, max(e.y, e.z)))) * (1.0 - no); vec4 a = textureLod(uAirA, q, 0.0), b = textureLod(uAirB, q, 0.0); r.k = 1.0; r.l = a.rgb * a.rgb * 4.0 * i * uPower; r.sky = mix(1.0, a.a, i); r.d = (b.xyz * 2.0 - 1.0) * i; }
     for (int k = 0; k < 4; k++) { vec3 e_ = uSpark[k].xyz - p; float s = dot(e_, e_) / (uSpark[k].w * uSpark[k].w); if (s < 1.0) { vec3 c = uSparkC[k] * (1.0 - s) * (1.0 - s) / (1.0 + s * 9.0); float a1 = dot(r.l, vec3(0.3, 0.59, 0.11)), a2 = dot(c, vec3(0.3, 0.59, 0.11)); r.d = (r.d * a1 + normalize(e_) * a2) / max(a1 + a2, 1e-4); r.l += c; } } return r; }
+  /** the same again, but only how bright and what colour (and how much sky): enough to see it reflected */
+  vec4 airA(vec3 p) { vec3 u; float on; if (upstairs(p, u, on)) { vec4 a = textureLod(uUpA, u, 0.0); return vec4(a.rgb * a.rgb * 4.0 * uUpP.x, a.a); } float hi = step(uAirG.y, p.y), no = step(uAirG.x, p.y) * (1.0 - hi); vec3 q = ((p - vec3(0.0, hi * (uAirG.y - uAirG.x), 0.0) - uAirO) * uAirS).zyx, e = abs(q - 0.5); float i = (1.0 - smoothstep(0.47, 0.5, max(e.x, max(e.y, e.z)))) * (1.0 - no); vec4 a = textureLod(uAirA, q, 0.0); return vec4(a.rgb * a.rgb * 4.0 * i * uPower, mix(1.0, a.a, i)); }
   float lum(vec3 c) { return dot(c, vec3(0.30, 0.59, 0.11)); }
   /** light adds up the way light does; this puts it on a screen. Bright things keep their colour instead of going white */
   float band(float a, float v, float w); 
