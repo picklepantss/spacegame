@@ -48,8 +48,8 @@ export class Guest {
 
 // ---------------------------------------------------------------- what hands do
 /** a fork, a mouthful, a think, another mouthful */
-export const eats = (o: { with?: 'fork' | 'slice'; every?: [number, number] } = {}): Layer => {
-  const ev = o.every ?? [3.2, 7.5], len = o.with === 'slice' ? 0.19 : 0.14, r = V(), l = V(), m = V(); let bite = 0, next = rnd(0.5, ev[1]), chew = 0
+export const eats = (o: { with?: 'fork' | 'slice'; every?: [number, number]; len?: number } = {}): Layer => {
+  const ev = o.every ?? [3.2, 7.5], len = o.len ?? (o.with === 'slice' ? 0.19 : 0.14), r = V(), l = V(), m = V(); let bite = 0, next = rnd(0.5, ev[1]), chew = 0
   return (g, dt) => {
     const e = g.e, talk = e.talking > 0, arm = e.kind.arm; if (!talk) next -= dt; if (next < 0) { bite = 1; next = rnd(ev[0], ev[1]) } bite = Math.max(0, bite - dt / 1.9)
     const p = 1 - bite, up = bite > 0 ? smooth(0.16, 0.40, p) * smooth(0.86, 0.66, p) : 0; if (p > 0.55 && bite > 0) chew = 2; chew = Math.max(0, chew - dt)
@@ -130,7 +130,7 @@ export class Party {
   get up() { return this.all.filter(g => !g.asleep) }
   update(dt: number) { if (!this.on) return; this.seen -= dt; if (this.ears.face && this.seen < 0 && this.ears.near > 0.25 && this.up.length) { this.seen = rnd(35, 60); void this.dir.run('hi', this.spot(this.ears.face)) } this.dir.update(dt) }
   /** a line of something. Returns how long it takes to say */
-  say(g: Guest, text: string, e?: Emotion, act?: Gesture) { const secs = 0.35 + text.length * 0.052; g.perf.say(text, e, 1); if (act) g.perf.brief(act, { pri: 3 }); g.e.talking = secs; this.ears.say(g, text, secs + 1.2); for (const o of this.up) if (o !== g) o.perf.hear(() => g.face, e); return secs }
+  say(g: Guest, text: string, e?: Emotion, act?: Gesture, k = 1) { const secs = 0.35 + text.length * 0.052; g.perf.say(text, e, k); if (act) g.perf.brief(act, { pri: 3 }); g.e.talking = secs; this.ears.say(g, text, secs + 1.2); for (const o of this.up) if (o !== g) o.perf.hear(() => g.face, e); return secs }
   /** the shape of a line, with no words in it: 'x', 'x!', 'x?' or 'x\u2026' */
   mumble(g: Guest, secs: number, how = 'x', e?: Emotion) { g.perf.say(how, e, 1); g.e.talking = secs; this.ears.hum(g, how === 'x!' ? 1 : 0.7); return secs }
   others(...not: Guest[]) { return this.up.filter(g => !not.includes(g)) }

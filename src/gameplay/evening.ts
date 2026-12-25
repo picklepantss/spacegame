@@ -3,6 +3,7 @@
  * One evening is seven o'clock and one is nearly closing. It's the same people. That's the point of them.
  */
 import * as THREE from 'three'
+import type { Script } from '../acting/director'
 import type { Emotion } from '../acting/expressions'
 import type { Gesture } from '../acting/clips'
 import { Known } from '../characters/known'
@@ -39,6 +40,8 @@ export class Evening {
   /** something is happening, and it isn't supper */ busy = 0; private quiet = 0; private look = 0; private solids: Solid[] = []; private hum = 0; private who: { p: THREE.Vector3 }[] = []
   constructor(private G: Game, private L: Perigee, private U: Upstairs) { this.top = new Spread(U.ring); this.service = new Service(this.house()) }
   get you() { return this.G.player }
+  /** he's sat down with them. While he has, nobody else's conversation is any of his business, except whoever's in here */ dining = false; heard: Set<Guest> | null = null
+  /** is anybody in a position to listen? */ private get open() { const m = this.G.mode; return m === 'play' || m === 'title' || (this.dining && m === 'talk') }
 
   async load() {
     const { L, G } = this, slow = () => new Promise<void>(ok => setTimeout(ok, 8)); await L.crowd.things.load(); await Promise.all([...new Set(Object.values(PEOPLE).map(p => p.kind))].map(kindOf)); let n = 0
@@ -62,14 +65,16 @@ export class Evening {
   private sit(g: Guest, c: { p: number[]; yaw: number }, top = 0) { const U = this.U, r = g.e.root; r.position.set(c.p[0], U.y, c.p[2]); r.rotation.y = c.yaw; g.e.perch(c.p[1] - U.y, { swing: g.kid ? 1 : 0.1, spread: 0.08 }); g.top = top; U.riders.delete(r) }
   private gather(id: string, who: Guest[], o: ConstructorParameters<typeof Party>[1], ring: boolean): Sit {
     const mid = V(); for (const g of who) mid.add(g.e.root.position); mid.divideScalar(who.length); mid.y += 0.9; const party = new Party(who, o), S: Sit = { id, party, who, ring, mid: ring ? this.U.back(mid) : mid, at: mid.clone(), table: null, d: 99, cup: null, keep: new Set() }
-    party.ears = { near: 0, face: null, say: (g, s, secs) => this.bubble(g, s, secs), hum: (g, k) => { if (this.G.mode !== 'play' || this.quiet > 0 || g.face.distanceTo(this.you.pos) > 7) return; this.quiet = 0.24; this.G.sound.chat(g.voice.hz * (0.8 + 0.3 * k), g.voice.wave ?? 'triangle', g.face) } }; this.sits.push(S); return S
+    party.ears = { near: 0, face: null, say: (g, s, secs) => this.bubble(g, s, secs), hum: (g, k) => { if (!this.open || this.quiet > 0 || g.face.distanceTo(this.you.pos) > 7) return; this.quiet = 0.24; this.G.sound.chat(g.voice.hz * (0.8 + 0.3 * k), g.voice.wave ?? 'triangle', g.face) } }; this.sits.push(S); return S
   }
-  private bubble(g: Guest, s: string, secs: number) { const G = this.G; if (G.mode !== 'play' && G.mode !== 'title') return; G.ui.bark(g, () => V(g.face.x, g.face.y + 0.42 * Math.max(0.6, g.e.size), g.face.z), s, secs); if (G.mode === 'play') G.sound.blip(g.voice.hz, g.voice.wave, g.face) }
+  private bubble(g: Guest, s: string, secs: number) { if (!this.open || (this.heard && !this.heard.has(g))) return; this.talk(g, () => V(g.face.x, g.face.y + 0.42 * Math.max(0.6, g.e.size), g.face.z), s, secs, g.voice.hz, g.voice.wave) }
+  /** words, over somebody's head */
+  talk(who: object, at: () => THREE.Vector3, s: string, secs: number, hz: number, wave?: OscillatorType) { const G = this.G; G.ui.bark(who, at, s, secs, this.dining); if (G.mode !== 'title') G.sound.blip(hz, wave, at()) }
   /** how well he can hear that from there */
-  near(p: THREE.Vector3, r = 8) { return this.U.in && (this.G.mode === 'play' || this.G.mode === 'title') ? clamp(1.3 - this.you.pos.distanceTo(p) / r, 0, 1) : 0 }
+  near(p: THREE.Vector3, r = 8) { return this.U.in && this.open ? clamp(1.3 - this.you.pos.distanceTo(p) / r, 0, 1) : 0 }
   /** somebody who works here says something. Returns how long it takes, or 0 if there was no point */
   say(g: Guest, s: string, e: Emotion = 'neutral', act?: Gesture, r = 8) {
-    const secs = 0.45 + s.length * 0.052, k = this.near(g.face, r); if (k <= 0.02 || (k < 0.75 && this.G.ui.voices > 2)) return 0; g.perf.say(s, e, 1); if (act) g.perf.brief(act, { pri: 3 }); g.e.talking = secs; g.perf.after(secs, () => g.perf.hush()); this.bubble(g, s, secs + 1.0); return secs
+    const secs = 0.45 + s.length * 0.052, k = this.heard && !this.heard.has(g) ? 0 : this.near(g.face, r); if (k <= 0.02 || (k < 0.75 && this.G.ui.voices > 2)) return 0; g.perf.say(s, e, 1); if (act) g.perf.brief(act, { pri: 3 }); g.e.talking = secs; g.perf.after(secs, () => g.perf.hush()); this.bubble(g, s, secs + 1.0); return secs
   }
 
   /** whoever's in at this hour, wherever they'd got to */
@@ -84,7 +89,7 @@ export class Evening {
     S.hands = []; if (hour === 'full') { S.pace = 1; for (const [id, x, z, y] of [['lumley', -1.7, 1.0, 2.6], ['dibs', -0.3, 1.45, 3.1], ['mabel', 1.1, 1.4, 3.4]] as const) S.hands.push(on(id, x, z, y)) } else { S.pace = 2; H.lumley.off = H.mabel.off = true; on('dibs', -2.0, 5.55, 0.3, 'off') }
     on('ledger', -3.28, 3.42, 1.01, 'off'); on('basil', KITCHEN[0] - 0.4, KITCHEN[1] - 2.25, Math.PI, 'off'); H.basil.idle = polishes(); H.ledger.idle = writes(); H.lumley.idle = droops(); H.dibs.idle = bobs(); H.mabel.idle = folds()
     const n = this.nino; n.away = hour === 'late'; n.put(this.U.c.x + 0.17, this.U.y + 0.10, this.U.c.z - 0.36, 0); n.home = 0; n.a.root.visible = !n.away; this.disc.visible = !n.away; const v = this.verbatim; v.away = false; v.at(this.mid(-4.6, 0.9), 0.6); v.tray = 'drinks'; v.mood = 'plain'; U.riders.add(v.root)
-    this.busy = 6; this.began = 0; for (const g of [...this.by.values()]) if (g.e.shown) g.e.tick(0.05); U.light(hour === 'full' ? {} : { sathall: [0.34, 0.30, 0.42], satceil: [0.30, 0.28, 0.44], satoven: [0.55, 0.42, 0.36], satbooth: [0.92, 0.80, 0.70], satsign: [0.7, 0.7, 0.8] })
+    this.busy = 6; this.began = 0; for (const g of [...this.by.values()]) if (g.e.shown) g.e.tick(0.05); U.light(hour === 'full' ? {} : EVENING)
   } seven!: Sit; began = 0
   /** a table, and everybody at it */
   private table(id: string, b: Booth) {
@@ -112,7 +117,7 @@ export class Evening {
     }
   } shelf: THREE.Vector3[] | null = null
   /** Nino, to the room */
-  shout(s: string, e: Emotion = 'neutral', act?: Gesture) { const n = this.nino, G = this.G; if (n.away || this.near(n.pos, 10) <= 0 || G.ui.voices > 2) return; n.perf?.say(s, e, 1.1); if (act) n.perf?.brief(act, { pri: 3 }); G.bark(n, s, 0.9 + s.length * 0.05); n.perf?.after(0.8 + s.length * 0.05, () => { n.perf?.hush(); n.perf?.settle() }) }
+  shout(s: string, e: Emotion = 'neutral', act?: Gesture) { const n = this.nino, G = this.G; if (n.away || this.dining || this.near(n.pos, 10) <= 0 || G.ui.voices > 2) return; n.perf?.say(s, e, 1.1); if (act) n.perf?.brief(act, { pri: 3 }); G.bark(n, s, 0.9 + s.length * 0.05); n.perf?.after(0.8 + s.length * 0.05, () => { n.perf?.hush(); n.perf?.settle() }) }
 
   /** out by the organ or out by the crayons, then keep to the edge of the carpet, then in */
   way = (from: THREE.Vector3, to: () => THREE.Vector3) => {
@@ -127,9 +132,9 @@ export class Evening {
   update(dt: number, x: Ctx) {
     if (!this.ready || !this.hour) return; const U = this.U, on = U.shown, G = this.G, me = this.you, inn = U.in; this.quiet -= dt; this.busy -= dt; this.began += dt
     // from the street you can only make out the ones by the window
-    if (inn !== this.wasIn) { this.wasIn = inn; for (const h of Object.values(this.hands)) if (!h.off) h.g.e.shown = inn; for (const s of this.sits) if (!s.ring) for (const g of s.who) g.e.shown = inn; this.nino.a.root.visible = inn && !this.nino.away; this.disc.visible = inn && !this.nino.away; this.top.on = this.hatch.on = this.loose.on = inn; for (const s of this.solids) s.off = !inn } if (on !== this.wasOn) { this.wasOn = on; for (const s of this.sits) if (s.ring) { for (const g of s.who) g.e.shown = on; s.party.on = on } } if (!on) return
+    if (inn !== this.wasIn) { this.wasIn = inn; for (const h of Object.values(this.hands)) if (!h.off) h.g.e.shown = inn; for (const s of this.sits) if (!s.ring) for (const g of s.who) g.e.shown = inn; this.nino.a.root.visible = inn && !this.nino.away; this.disc.visible = inn && !this.nino.away; this.top.on = this.hatch.on = this.loose.on = inn; for (const g of this.seven.who) g.e.shown = inn; /* who are also, at this moment, down there */ this.seven.party.on = inn; for (const s of this.solids) s.off = !inn } if (on !== this.wasOn) { this.wasOn = on; for (const s of this.sits) if (s.ring && s !== this.seven) { for (const g of s.who) g.e.shown = on; s.party.on = on } } if (!on) return
     for (const s of this.sits) { if (s.ring) U.out(s.mid, s.at); s.d = inn ? s.at.distanceTo(me.pos) : 99 }
-    if ((this.look -= dt) < 0) { this.look = 0.4; const L = [...this.sits].sort((a, b) => a.d - b.d); L.forEach((s, i) => { const E = s.party.ears, open = G.mode === 'play' && inn; E.near = open ? (i < 2 && s.d < 5.5 && G.ui.voices < 3 ? clamp(1.35 - s.d / 5.5, 0.31, 1) : clamp(0.9 - s.d / 9, 0, 0.24)) : 0; E.face = open && i < 2 && s.d < 5 && me.a.root.visible ? me.a.bonePos('head').add(V(0, 0.15, 0)) : null }) }
+    if ((this.look -= dt) < 0) { this.look = 0.4; const L = [...this.sits].sort((a, b) => a.d - b.d); L.forEach((s, i) => { const E = s.party.ears, dine = this.dining, open = inn && (G.mode === 'play' || dine); E.near = dine ? (s === this.seven ? 0.9 : clamp(0.9 - s.d / 9, 0, 0.24)) : open ? (i < 2 && s.d < 5.5 && G.ui.voices < 3 ? clamp(1.35 - s.d / 5.5, 0.31, 1) : clamp(0.9 - s.d / 9, 0, 0.24)) : 0; E.face = open && !dine && i < 2 && s.d < 5 && me.a.root.visible ? me.a.bonePos('head').add(V(0, 0.15, 0)) : null }) }
     for (const s of this.sits) s.party.update(dt); for (const k of Object.keys(this.bodies) as Friend[]) { const b = this.bodies[k]; if (b.shown) b.tick(dt) } if (!inn) return
     this.top.update(dt); this.hatch.update(dt); this.loose.update(dt); const Vb = this.verbatim, feet = this.who; feet.length = 0; feet.push({ p: me.pos }); if (!Vb.away) feet.push({ p: Vb.p }); this.service.update(dt, feet); for (const h of Object.values(this.hands)) { if (h.off) continue; if (!this.service.hands.includes(h)) { h.mind(feet, dt); h.update(dt) } if (!h.lifted) { const p = h.p, f = this.floor(p); p.y = damp(p.y, f, 14, dt) } }
     if (!Vb.away) { if (!Vb.lifted) Vb.p.y = damp(Vb.p.y, this.floor(Vb.p), 14, dt); Vb.update(dt) } if (!this.nino.away) { this.nino.update(x) } this.bodiesInTheWay(); if ((this.hum -= dt) < 0) { this.hum = rnd(0.12, 0.5) * (this.hour === 'full' ? 1 : 5); this.clatter() }
@@ -140,6 +145,20 @@ export class Evening {
   /** a room full of cutlery */
   private clatter() { const G = this.G; if (G.mode === 'pause') return; const a = rnd(TAU), r = rnd(6, 10), p = this.mid(Math.cos(a) * r, Math.sin(a) * r, 1); if (Math.random() < 0.6) G.sound.chat(rnd(110, 380), choose(['triangle', 'sawtooth', 'sine'] as OscillatorType[]), p); else G.sound.act('clink', p) }
   leave() { for (const s of this.sits) s.party.dir.cancel('hi') }
+
+  // ---------------------------------------------------------------- Verbatim, and the rest of the room
+  /** the end of the pass nobody else uses */ sill() { const a = -135 * Math.PI / 180; return this.mid(KITCHEN[0] + Math.cos(a) * 4.02, KITCHEN[1] - Math.sin(a) * 4.02) }
+  /** where he waits to be told something */ post() { return this.mid(-4.6, 0.9) }
+  /** to wherever that's got to, the way anybody who works here would */
+  *roll(to: () => THREE.Vector3, v = 1.5): Script { const B = this.verbatim; for (const leg of this.way(B.p, to)) yield dt => { const q = leg(B.p); if (!q) return true; B.to(q, dt, v, 0.05); return false }; yield dt => B.to(to(), dt, v, 0.12) }
+  /** hands empty, elbows on the table */
+  idle(g: Guest) { g.layer = waits(); g.e.held = [] }
+  /** something small, made to last */
+  nibbles(g: Guest) { g.has('chip', 'handR'); g.layer = eats({ every: [1.1, 2.4], len: 0.075 }) }
+  /** everybody within earshot of that has a look at it */
+  gasp(p: THREE.Vector3, r = 5.5) { this.G.sound.act('ooh', p); for (const s of this.sits) { if (s === this.seven || s.at.distanceTo(p) > r) continue; for (const g of s.who) if (!g.asleep) { g.look(p.clone(), rnd(1.8, 3)); g.perf.feel(choose<Emotion>(['amazement', 'shocked', 'curious']), 1, 2.6) } } }
+  /** and somebody's just found it */
+  shriek() { const s = this.sits.filter(q => q !== this.seven && q.ring && q.who.some(g => !g.asleep)).sort((a, b) => a.at.distanceTo(this.seven.at) - b.at.distanceTo(this.seven.at))[0]; if (!s) return; const g = s.who.filter(q => !q.asleep)[0]; this.G.sound.act('shriek', g.face); g.perf.feel('panicked', 1.3, 3); g.perf.do('startle', { pri: 5 }); this.talk(g, () => V(g.face.x, g.face.y + 0.42 * Math.max(0.6, g.e.size), g.face.z), 'Something\u2019s sitting on my FOOT!', 2.6, g.voice.hz, g.voice.wave); for (const o of s.who) if (o !== g) o.look(g, 2.4) }
 }
 const polar = (a: number, r: number, y = 0) => V(Math.cos(a) * r, y, -Math.sin(a) * r), long = (a: number) => polar(a, 9.92, TOPS.long)
 
@@ -154,6 +173,8 @@ const droops = (): Layer => { const r = V(), l = V(); return g => { const e = g.
 const bobs = (): Layer => { const r = V(), l = V(); return g => { const e = g.e; e.act.mark('chest', -1, r); e.act.mark('chest', 1, l); r.z += 0.06; l.z += 0.06; const q = Math.abs(Math.sin(g.T * 5)) * 0.03; r.y += q; l.y += q; g.hold(r, l); e.posture.hip += Math.sin(g.T * 5) * 0.012; e.headYaw += Math.sin(g.T * 1.3) * 0.5 } }
 /** two on her hips, two folded. She's got the arms for it */
 const folds = (): Layer => { const r = V(), l = V(), q = V(); return g => { const e = g.e, arm = e.kind.arm; e.act.mark('hip', -1, r); e.act.mark('hip', 1, l); r.x *= 1.15; l.x *= 1.15; e.act.mark('belly', 1, q); q.z += arm * 0.05; e.lowReach = { L: { p: V(-q.x * 0.5, q.y + 0.03, q.z), w: 1 }, R: { p: V(q.x * 0.5, q.y, q.z + 0.03), w: 1 } }; g.hold(r, l) } }
+/** most of the lamps have gone home */
+export const EVENING: Record<string, [number, number, number]> = { sathall: [0.10, 0.09, 0.20], satceil: [0.09, 0.09, 0.22], satoven: [0.60, 0.42, 0.30], satbooth: [0.66, 0.47, 0.33], satsign: [0.6, 0.6, 0.75] }
 export { TOPS, polar }
 export type { Says }
 void CARDS

@@ -156,7 +156,7 @@ def octo(w, h, ch, chb=0.):
     return np.array(p, float)
 def front(p2, y0, y1, c, s1=1., cy=None, **k):
     """extrude an xz outline along y, from y0 (near, -y) to y1; far end scaled by s1 about its centre"""
-    p2 = np.asarray(p2, float); m = p2.mean(0) if cy is None else np.array([p2[:, 0].mean(), cy]); q = (p2-m)*s1+m
+    p2 = np.asarray(p2, float); p2 = p2 if np.sum(p2[:, 0]*np.roll(p2[:, 1], -1)-np.roll(p2[:, 0], -1)*p2[:, 1]) >= 0 else p2[::-1]; m = p2.mean(0) if cy is None else np.array([p2[:, 0].mean(), cy]); q = (p2-m)*s1+m
     a = np.column_stack([p2[:, 0], np.full(len(p2), y0), p2[:, 1]]); b = np.column_stack([q[:, 0], np.full(len(q), y1), q[:, 1]])
     return loft([b, a], c, **k)   # counter-clockwise in xz seen from -y
 def ball(r, c, n=16, m=10, sq=(1, 1, 1), **k):

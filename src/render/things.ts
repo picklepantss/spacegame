@@ -5,6 +5,7 @@ import { CAST } from './shadow'
 
 export type Thing = 'mug' | 'glass' | 'fork' | 'slice' | 'paper' | 'book' | 'ladle' | 'phone' | 'game' | 'knit' | 'menu' | 'tray' | 'drinks' | 'balloon' | 'can' | 'bag' | 'box' | 'bins'
   | 'pizza' | 'pizza5' | 'pizza2' | 'pan' | 'cake' | 'flames' | 'bread' | 'jug' | 'candle' | 'margherita' | 'melt' | 'soup' | 'wobbler' | 'horizon' | 'comet' | 'lasagne' | 'chips' | 'sundae' | 'plate' | 'crumbs' | 'plates' | 'cloche' | 'sign' | 'present' | 'pad' | 'pencil' | 'cloth' | 'spoon' | 'crayon'
+  | 'margherita2' | 'margherita3' | 'melt2' | 'melt3' | 'comet2' | 'comet3' | 'lasagne2' | 'lasagne3' | 'sundae2' | 'sundae3' | 'pizza1' | 'minute' | 'strand' | 'soup2' | 'soup3' | 'wobbler2' | 'wobbler3' | 'chips3' | 'chips1' | 'chips0' | 'chip' | 'spoon2'
 /** on: which bone. at and turn: how it sits there, in that bone's own terms. level: whatever the hand's up to, this end stays up */
 export interface Held { what: Thing; on: string; at?: [number, number, number]; turn?: [number, number, number]; level?: boolean; size?: number }
 interface Lot { body: THREE.InstancedMesh; ink: THREE.InstancedMesh | null; n: number }
@@ -21,6 +22,8 @@ export class Things {
     const mk = (s: THREE.Mesh) => { const q = new THREE.InstancedMesh(s.geometry, s.material, ROOM); q.frustumCulled = false; q.count = 0; q.instanceMatrix.setUsage(THREE.DynamicDrawUsage); q.name = s.name; this.g.add(q); return q }
     l = { body: mk(m), ink: h ? mk(h) : null, n: 0 }; l.body.layers.enable(CAST); if (l.ink) { l.ink.instanceMatrix = l.body.instanceMatrix; l.ink.renderOrder = 1 } this.lots.set(what, l); return l
   }
+  /** one of these to keep, not to share */
+  one(what: Thing) { const m = this.all!.get(what)!.clone(); m.position.set(0, 0, 0); m.visible = true; m.traverse(c => { c.visible = true }); return m }
   begin() { for (const l of this.lots.values()) l.n = 0 }
   put(what: string, m: THREE.Matrix4) { const l = this.lot(what); if (l && l.n < ROOM) l.body.setMatrixAt(l.n++, m) }
   end() { for (const l of this.lots.values()) { for (const o of [l.body, l.ink]) if (o) { o.count = l.n; o.visible = l.n > 0 } if (l.n) l.body.instanceMatrix.needsUpdate = true } }

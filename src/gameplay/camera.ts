@@ -23,13 +23,15 @@ export class Rig {
   snap(p: THREE.Vector3, yaw: number) { this.px.copy(p); this.yaw = yaw; this.pitch = rad(5); this.free = 1; this.first = true }
   hoist(dy: number) { this.px.y += dy }
   /** the floor's going round, and the view goes with it */
-  turn(c: THREE.Vector3, d: number) { const p = this.px, s = Math.sin(d), k = Math.cos(d), x = p.x - c.x, z = p.z - c.z; p.x = c.x + x * k + z * s; p.z = c.z - x * s + z * k; this.yaw = wrap(this.yaw + d); if (this.focus?.yaw !== undefined) this.focus.yaw += d }
+  turn(c: THREE.Vector3, d: number) { const p = this.px, s = Math.sin(d), k = Math.cos(d), x = p.x - c.x, z = p.z - c.z; p.x = c.x + x * k + z * s; p.z = c.z - x * s + z * k; this.yaw = wrap(this.yaw + d); if (this.focus?.yaw !== undefined) this.focus.yaw += d
+    const go = (q: THREE.Vector3) => { const x = q.x - c.x, z = q.z - c.z; q.x = c.x + x * k + z * s; q.z = c.z - x * s + z * k }; if (this.shot) { go(this.shot.from); if (!this.shot.far) go(this.shot.at) } if (this.bt < 1) { go(this.was.p); this.was.q.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), d)) } if (this.orbit) { this.orbit.yaw += d; if (this.orbit.from) go(this.orbit.from) } }
   /** flat forward, for movement */
   forward(out = new THREE.Vector3()) { return out.set(-Math.sin(this.yaw), 0, -Math.cos(this.yaw)) }
   /** a picture somebody composed: glide to it, hold it, glide back. sway is how much of a say the player gets; hide takes Ham out of the way */
-  shot: { from: THREE.Vector3; at: THREE.Vector3; fov: number; sway: number; hide: boolean; /** how wide the subject is, so upright screens can step back */ wide: number } | null = null; private was = { p: new THREE.Vector3(), q: new THREE.Quaternion(), f: 48 }; private bt = 1; private bs = 1
-  frame(from: THREE.Vector3, at: THREE.Vector3, o: { fov?: number; secs?: number; sway?: number; hide?: boolean; wide?: number } = {}) { this.keep(o.secs ?? 0.75); if (!this.shot) this.oy = this.op = 0; this.shot = { from: from.clone(), at: at.clone(), fov: o.fov ?? 42, sway: o.sway ?? 0, hide: !!o.hide, wide: o.wide ?? 1.25 } }
-  release(secs = 0.6) { if (this.shot) { this.keep(secs); this.shot = null; this.first = true; const d = this.cam.getWorldDirection(new THREE.Vector3()); if (Math.abs(d.y) < 0.8) this.yaw = Math.atan2(-d.x, -d.z); this.pitch = rad(9); this.idle = 0 } }
+  shot: { from: THREE.Vector3; at: THREE.Vector3; fov: number; sway: number; hide: boolean; /** how wide the subject is, so upright screens can step back */ wide: number; /** it's looking at something that isn't on the same roundabout */ far: boolean } | null = null; private was = { p: new THREE.Vector3(), q: new THREE.Quaternion(), f: 48 }; private bt = 1; private bs = 1
+  /** somebody's got their head on one side, and so have you */ tip = 0; private tp = 0
+  frame(from: THREE.Vector3, at: THREE.Vector3, o: { fov?: number; secs?: number; sway?: number; hide?: boolean; wide?: number; far?: boolean } = {}) { this.keep(o.secs ?? 0.75); if (!this.shot) this.oy = this.op = 0; this.shot = { from: from.clone(), at: at.clone(), fov: o.fov ?? 42, sway: o.sway ?? 0, hide: !!o.hide, wide: o.wide ?? 1.25, far: !!o.far } }
+  release(secs = 0.6) { this.tip = this.tp = 0; if (this.shot) { this.keep(secs); this.shot = null; this.first = true; const d = this.cam.getWorldDirection(new THREE.Vector3()); if (Math.abs(d.y) < 0.8) this.yaw = Math.atan2(-d.x, -d.z); this.pitch = rad(9); this.idle = 0 } }
   /** doors that are closed: how far along here you'd get before walking into one */ shut: (a: THREE.Vector3, b: THREE.Vector3) => number = () => 1; /** and somebody else's front window, from the street side */ glass: (a: THREE.Vector3, b: THREE.Vector3) => number = () => 1
   private keep(secs: number) { this.was.p.copy(this.cam.position); this.was.q.copy(this.cam.quaternion); this.was.f = this.cam.fov; this.bt = secs > 0 ? 0 : 1; this.bs = secs }
   update(dt: number, target: THREE.Vector3, look: { x: number; y: number }, heading: number, speed: number, eyeH = 1.30) {
@@ -39,7 +41,7 @@ export class Rig {
     if (this.shot) {
       const s = this.shot, c = this.cam, k = Math.max(1, s.wide / c.aspect); this.oy = clamp(this.oy - look.x * 0.45, -s.sway, s.sway); this.op = clamp(this.op + look.y * 0.45, -s.sway * 0.6, s.sway * 0.6); this.idle = 0; this.px.copy(target); this.free = 1; const d = s.from.clone().sub(s.at), l = d.length(); this.pull = s.hide ? 0 : Math.max(l, 1)
       const e = new THREE.Euler(-this.op, this.oy, 0, 'YXZ'); if (s.hide || l < 0.4) { c.position.copy(s.from); c.lookAt(s.at); c.quaternion.premultiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, this.oy * 1.6, 0))).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-this.op * 1.6, 0, 0))) } else { c.position.copy(s.at).add(d.applyEuler(e)); c.lookAt(s.at) }
-      c.fov = 2 * Math.atan(Math.tan(rad(s.fov / 2)) * k) * 180 / Math.PI; c.updateProjectionMatrix(); c.updateMatrixWorld(); return
+      this.tp = damp(this.tp, this.tip, 4, dt); if (Math.abs(this.tp) > 0.001) c.rotateZ(this.tp); c.fov = 2 * Math.atan(Math.tan(rad(s.fov / 2)) * k) * 180 / Math.PI; c.updateProjectionMatrix(); c.updateMatrixWorld(); return
     }
     if (this.orbit) { // a cut, then a slow drift, with a little say in it
       const o = this.orbit; this.oy = clamp(this.oy - look.x * 0.6, -o.sway, o.sway); this.op = clamp(this.op + look.y * 0.6, -0.35, 0.5); const y = o.yaw + this.oy, t = 0.17 + this.op, r = o.r * (this.portrait ? 1.22 : 1); this.yaw = wrap(y); this.pitch = rad(5); this.px.copy(target); this.free = 1; this.pull = r

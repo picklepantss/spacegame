@@ -38,23 +38,35 @@ def jug(c='petal2'): return [lathe([(.060, 0), (.066, .006), (.078, .06), (.058,
 def candle(): return [lathe([(.034, 0), (.042, .010), (.042, .055), (.036, .055), (.034, .012)], 'satred', 10, smooth=30, ink=50), cyl(.026, .040, 'satcream', 8, hull=0), fl(lathe([(.002, 0), (.012, .014), (.008, .032), (.001, .052)], 'satglow', 6, glow=1, hull=.5, smooth=80, ink=180)).move(0, 0, .042)]
 
 # ------------------------------------------------------------------ the specials
-def margherita():
+def bites(P, L):
+    """what's left of a shape, once somebody's been at it from these places"""
+    for x, y, r in L: P = P.difference(Point(x, y).buffer(r, 5))
+    return P
+def margherita(part=0):
     """the Upside-Down Margherita. Don't turn it over. It knows"""
-    z = .150; q = plate_(.165)+[disc(.055, .013, 'cheese', 12), plate(Point(0, 0).buffer(.128, 7), z, z+.014, 'crust', side='crust', ink=60), sweep(np.array([(.130*math.cos(t), .130*math.sin(t), z+.006) for t in np.arange(19)*TAU/18]), circ(.019, 6), 'crust', smooth=70, ink=120), fl(plate(Point(0, 0).buffer(.116, 7), z-.006, z, 'cheese', bottom=True, hull=0))]
+    B = [[], [(-.11, -.10, .060), (-.03, -.135, .052), (-.145, -.02, .050)], [(-.11, -.10, .085), (.00, -.13, .075), (-.13, .01, .075), (-.09, .10, .062), (.09, -.10, .050)]][part]; arc = lambda t: not any(math.hypot(.130*math.cos(t)-x, .130*math.sin(t)-y) < r for x, y, r in B)
+    z = .150; q = plate_(.165)+[disc(.055, .013, 'cheese', 12), plate(bites(Point(0, 0).buffer(.128, 7), B), z, z+.014, 'crust', side='toastin' if B else 'crust', ink=60), fl(plate(bites(Point(0, 0).buffer(.116, 7), B), z-.006, z, 'cheese', bottom=True, hull=0))]
+    if not B: q.append(sweep(np.array([(.130*math.cos(t), .130*math.sin(t), z+.006) for t in np.arange(19)*TAU/18]), circ(.019, 6), 'crust', smooth=70, ink=120))
+    else:
+        T = np.linspace(-1.2, TAU-1.2, 73); run = []
+        for t in [*T, None]:
+            if t is not None and arc(t): run.append(t); continue
+            if len(run) > 3: q.append(sweep(np.array([(.130*math.cos(a), .130*math.sin(a), z+.006) for a in run[::3]+[run[-1]]]), circ(.019, 6), 'crust', smooth=70, ink=120))
+            run = []
     for x, y, a, b in ((.03, .02, .02, .01), (-.045, .03, -.018, .02), (.00, -.05, .006, -.024), (.06, -.035, .03, -.012), (-.07, -.03, -.03, -.014)): q.append(tube([(x, y, z), ((x+a)/2, (y+b)/2, z*.52), (a, b, .014)], .006, 'cheese', 5, rs=np.array([1.9, .7, 1.8])*.006, smooth=80, ink=180, hull=.6))
     q += [cyl(.026, .007, 'red', 9, hull=.6).move(x, y, z-.016) for x, y in ((.08, .03), (-.055, .065), (-.065, -.055), (.045, -.085))]
-    return q+[gball(1, 'leaf', 7, 4, sq=(.026, .014, .004), hull=.6).rot(ax, d).move(x, y, zz) for ax, d, x, y, zz in (('y', 30, .03, .02, .200), ('x', -35, -.045, -.015, .232), ('y', -24, .012, -.045, .262))]
-def melt():
-    """the Moon Melt: one moon, on toast"""
-    a = np.linspace(40, 320, 22); out_ = [(.115*math.cos(math.radians(t)), .115*math.sin(math.radians(t))) for t in a]; b = np.linspace(302, 58, 14); inn = [(.040+.092*math.cos(math.radians(t)), .092*math.sin(math.radians(t))) for t in b]; M_ = np.array(out_+inn)
-    q = plate_(.165)+[bevel(box(.20, .15, .030, 'toast'), .008).move(0, 0, .014), fl(box(.175, .125, .003, 'toastin', hull=0)).move(0, 0, .044), bevel(front(M_, -.034, .034, 'cheese', smooth=30, ink=60), .008).rot('y', -12).move(0, 0, .150)]
-    q += [fl(cyl(r, .003, 'crust', 9, hull=0).rot('x', 90)).move(x, -.0355, .150+z) for x, z, r in ((-.075, .02, .016), (-.055, -.055, .012), (-.045, .072, .010), (.0, -.092, .011))]
-    return q+drips(.060, .047, 'cheese', 5, .030, 5)+[gball(1, 'cheese', 10, 5, sq=(.095, .062, .010), hull=.6).move(0, 0, .046)]
-def soup():
+    return q+[gball(1, 'leaf', 7, 4, sq=(.026, .014, .004), hull=.6).rot(ax, d).move(x, y, zz) for ax, d, x, y, zz in (('y', 30, .03, .02, .200), ('x', -35, -.045, -.015, .232), ('y', -24, .012, -.045, .262))[:3-part]]
+def melt(phase=0):
+    """the Moon Melt: one moon, on toast. It's on the wane from the first bite"""
+    d, k = ((.040, .092), (.022, .101), (.013, .108))[phase]; a = np.linspace((40, 52, 66)[phase], (320, 308, 294)[phase], 22); out_ = [(.115*math.cos(math.radians(t)), .115*math.sin(math.radians(t))) for t in a]; x0, y0 = out_[-1]; b0 = math.degrees(math.atan2(y0, x0-d)); b1 = math.degrees(math.atan2(-y0, x0-d)); b0 += 360 if b0 < b1 else 0; b = np.linspace(b0, b1, 16)[1:-1]; k = math.hypot(x0-d, y0); inn = [(d+k*math.cos(math.radians(t)), k*math.sin(math.radians(t))) for t in b]; M_ = np.array(out_+inn)
+    t = (.20, .16, .115)[phase]; q = plate_(.165)+[bevel(box(t, .15, .030, 'toast'), .008).move((.20-t)/2, 0, .014), fl(box(t-.025, .125, .003, 'toastin', hull=0)).move((.20-t)/2, 0, .044), bevel(front(M_, -.034, .034, 'cheese', smooth=30, ink=60), .008).rot('y', -12).move(0, 0, .150)]
+    q += [fl(cyl(r, .003, 'crust', 9, hull=0).rot('x', 90)).move(x, -.0355, .150+z) for x, z, r in ((-.075, .02, .016), (-.055, -.055, .012), (-.045, .072, .010), (.0, -.092, .011))[:4-phase*2]]
+    return q+([gball(1, 'cheese', 10, 5, sq=(.095, .062, .010), hull=.6).move(0, 0, .046)]+drips(.060, .047, 'cheese', 5, .030, 5) if phase == 0 else [gball(1, 'cheese', 10, 5, sq=(.055, .055, .010), hull=.6).move((.20-t)/2, 0, .046)])
+def soup(c='petal2', hr=.17):
     """the Soup of the Hour. It's quarter past tomato"""
-    q = [lathe([(.060, 0), (.066, .008), (.128, .070), (.134, .078), (.126, .080), (.110, .066)], 'satteallt', 16, smooth=30, ink=50), disc(.118, .066, 'petal2', 16)]
+    q = [lathe([(.060, 0), (.066, .008), (.128, .070), (.134, .078), (.126, .080), (.110, .066)], 'satteallt', 16, smooth=30, ink=50), disc(.118, .066, c, 16)]
     q += [fl(box(.026 if i % 3 == 0 else .013, .010, .009, 'toastin', hull=.5)).rot('z', i*30).move(.094*math.cos(i*TAU/12), .094*math.sin(i*TAU/12), .067) for i in range(12)]
-    return q+[tube([(0, 0, .073), (.074*math.cos(a), .074*math.sin(a), .074)], .0065, 'crust', 5, ink=180, hull=.6) for a in (1.571,)]+[tube([(0, 0, .076), (.048, .012, .077)], .0075, 'crust', 5, ink=180, hull=.6), gball(.011, 'leaf', 6, 4, hull=.5).move(0, 0, .078)]
+    return q+[tube([(0, 0, .073), (.074*math.cos(a), .074*math.sin(a), .074)], .0065, 'crust', 5, ink=180, hull=.6) for a in (1.571,)]+[tube([(0, 0, .076), (.050*math.cos(hr), .050*math.sin(hr), .077)], .0075, 'crust', 5, ink=180, hull=.6), gball(.011, 'leaf', 6, 4, hull=.5).move(0, 0, .078)]
 def wobbler(c='mint'):
     """one of three. Eat them in order of nervousness"""
     q = [lathe([(.040, 0), (.058, .012), (.060, .034), (.048, .062), (.026, .080), (.010, .088), (.012, .098), (.002, .104)], c, 13, smooth=70, ink=180)]
@@ -66,9 +78,11 @@ def horizon():
     ringd = lambda a, b, z0, z1, c, **k: plate(Point(0, 0).buffer(b, 9).difference(Point(0, 0).buffer(a, 7)), z0, z1, c, side=c, bottom=True, **k); disk = [ringd(.114, .215, -.006, .006, 'crust', ink=60), *[fl(ringd(a, b, z, z+.0012, c, glow=1, hull=0)) for (a, b, c), z in ((R[0], .006), (R[1], .0072))], *[fl(ringd(a, b, -z-.0012, -z, c, glow=1, hull=0)) for (a, b, c), z in ((R[0], .006), (R[1], .0072))]]
     q += [x.rot('x', 15).rot('y', -9).move(0, 0, .152) for x in disk]; g = np.random.default_rng(8)
     return q+[fl(gball(1, 'satcream', 5, 3, sq=(.007, .005, .0035), hull=0)).move(*(V(.082*math.cos(a)*s, .082*math.sin(a)*s, .152+.092*math.sqrt(max(.05, 1-(.76*s)**2))))) for a, s in zip(g.uniform(0, TAU, 13), g.uniform(.2, .95, 13))]
-def comet():
+def comet(left=1.):
     """the Comet Float. Comes round every seventy-six years, or if you ask"""
-    q = [lathe([(.046, 0), (.050, .008), (.016, .022), (.016, .038), (.040, .070), (.058, .215), (.061, .225)], 'glassblue', 13, smooth=40, ink=60), lathe([(.036, .072), (.053, .205), (.053, .207)], 'aqualt', 11, smooth=40, ink=180, hull=0), gball(.057, 'satcream', 13, 9).move(0, 0, .250), disc(.052, .214, 'foam', 11)]
+    q = [lathe([(.046, 0), (.050, .008), (.016, .022), (.016, .038), (.040, .070), (.058, .215), (.061, .225)], 'glassblue', 13, smooth=40, ink=60), lathe([(.036, .072), (.036+.017*left, .072+.133*left), (.036+.017*left, .074+.133*left)], 'aqualt', 11, smooth=40, ink=180, hull=0)]
+    if left < 1: return q+[disc(.036+.016*left, .075+.133*left, 'foam', 11), gball(1, 'satcream', 9, 5, sq=(.030, .026, .012), hull=.6).move(.004, 0, .078+.133*left), tube([(-.018, .012, .10), (-.052, .02, .330), (-.085, .025, .345)], .0062, 'satred', 5, ink=180)]
+    q += [gball(.057, 'satcream', 13, 9).move(0, 0, .250), disc(.052, .214, 'foam', 11)]
     for i, (a, l, r) in enumerate(((0, .26, .024), (16, .19, .015), (-15, .20, .015), (4, .32, .008))): e = V(math.cos(math.radians(38+a))*l, math.sin(math.radians(a*2))*.05, math.sin(math.radians(38+a))*l); q.append(tube([(0, 0, .262), V(0, 0, .262)+e*.5+V(0, 0, .018), V(0, 0, .262)+e], r, ('aqualt', 'foam', 'foam', 'satglow')[i], 6, rs=np.array([1.6, .9, .08])*r, smooth=80, ink=180, hull=.7))
     return q+[gball(.0125, 'satred', 7, 5).move(-.022, -.02, .308), tube([(-.018, .012, .10), (-.052, .02, .330), (-.085, .025, .345)], .0062, 'satred', 5, ink=180)]
 def lasagne(floors=13):
@@ -80,14 +94,28 @@ def lasagne(floors=13):
         z += h-.002
     q += drips(.060, z, 'cheese', 7, .055, 4)+[gball(1, 'cheese', 12, 5, sq=(.068, .054, .012)).move(0, 0, z), tube([(0, 0, z), (0, 0, z+.115)], .003, 'wood', 4), front(np.array([(0, .070), (.058, .092), (0, .114)])+V(0, z), -.002, .002, 'satred', hull=.6)]
     return q
-def chips(): return [loft([circ(.040, 12), circ(.062, 12)], 'satcream', caps=(True, False), smooth=30, ink=60).map(lambda P: P*V(1, 1, 1)+V(0, 0, 1)*(np.hypot(P[..., 0], P[..., 1]) > .05)[..., None]*.105) if False else lathe([(.040, 0), (.064, .110), (.058, .110), (.036, .006)], 'satcream', 12, smooth=30, ink=60), *[fl(front(np.array([(-.007, 0), (.007, 0), (.010, .108), (-.010, .108)]), -.0015, .0015, 'satred', hull=0)).rot('x', -12.5).move(0, -.0418, .001).rot('z', a) for a in range(0, 360, 45)], *[bevel(box(.015, .015, .105, 'fry', ink=40), .002).rot('x', x*900).rot('y', y*900).move(y*1.5, -x*1.5, .058) for x, y in ((0, 0), (.018, .008), (-.014, .016), (.006, -.020), (-.020, -.008), (.016, -.014), (.002, .022), (-.006, .004))]]
-def sundae():
+CHIPS = ((0, 0), (.018, .008), (-.014, .016), (.006, -.020), (-.020, -.008), (.016, -.014), (.002, .022), (-.006, .004))
+def chips(n=8):
+    """Just Chips. There used to be more. There always used to be more"""
+    return [lathe([(.040, 0), (.064, .110), (.058, .110), (.036, .006)], 'satcream', 12, smooth=30, ink=60), *[fl(front(np.array([(-.007, 0), (.007, 0), (.010, .108), (-.010, .108)]), -.0015, .0015, 'satred', hull=0)).rot('x', -12.5).move(0, -.0418, .001).rot('z', a) for a in range(0, 360, 45)], *[bevel(box(.015, .015, .105, 'fry', ink=40), .002).rot('x', x*900).rot('y', y*900).move(y*1.5, -x*1.5, .058) for x, y in CHIPS[1:1+n]]]
+def chip(): return [bevel(box(.018, .018, .115, 'fry', ink=40), .002).move(0, 0, -.09)]
+def spoon2():
+    """not one of ours"""
+    return [tube([(0, 0, .05), (0, -.004, -.10)], .0068, 'satbrass', 6, ink=180), torus(.017, .005, 'satbrass', 10, 4, ink=180).rot('x', 90).move(0, 0, .066), gball(.008, 'petal', 6, 4).move(0, 0, .066), gball(1, 'satbrass', 9, 6, sq=(.022, .009, .032)).move(0, -.004, -.124)]
+def sundae(left=2):
     """the Big Bang Sundae. In the beginning there was cream"""
     q = [lathe([(.062, 0), (.068, .008), (.018, .024), (.018, .060), (.080, .110), (.118, .185), (.124, .195), (.116, .195)], 'glassblue', 16, smooth=40, ink=60), disc(.112, .180, 'foam', 16)]
+    if left == 0: q[-1] = disc(.060, .100, 'petallt', 12); return q+[gball(1, 'petallt', 9, 5, sq=(.034, .028, .012), hull=.6).move(.01, 0, .104)]
+    if left == 1: return q+[gball(1, c, 11, 7, sq=(r, r, r*.62)).move(x, y, z) for x, y, z, r, c in ((-.045, -.030, .186, .050, 'petallt'), (.050, .012, .184, .046, 'mint'))]+[front(np.array([(-.022, 0), (.022, 0), (.034, .13), (-.034, .13)]), -.004, .004, 'crust', ink=40).rot('y', 24).rot('x', -14).move(.050, .05, .20)]
     q += [gball(r, c, 13, 9).move(x, y, z) for x, y, z, r, c in ((-.052, -.030, .215, .054, 'petallt'), (.055, -.022, .212, .052, 'mint'), (0, .048, .218, .055, 'choc' if 'choc' in IDX else 'wood'), (0, -.004, .292, .056, 'satcream'))]
     q += [torus(.084, .008, 'satbrass', 20, 4, ink=180).scale(1, 1, .5).rot('x', 20).rot('y', 14).move(0, -.004, .294), gball(.017, 'red', 8, 6).move(.006, -.008, .358), front(np.array([(-.022, 0), (.022, 0), (.034, .13), (-.034, .13)]), -.004, .004, 'crust', ink=40).rot('y', 24).rot('x', -14).move(.050, .05, .24)]
     for a in range(0, 360, 45): q.append(fl(tube([(0, 0, .0), (.036*math.cos(math.radians(a)), 0, .036*math.sin(math.radians(a)))], .0032, 'satglow', 4, glow=1, hull=0)).move(-.050, .010, .415))
     return q+[tube([(-.050, .010, .24), (-.050, .010, .415)], .003, 'satbrass', 4, ink=180)]
+
+def minute():
+    """you did ask for one"""
+    q = [cyl(.040, .010, 'wood', 10, bev=.003, smooth=30, ink=60), cyl(.040, .010, 'wood', 10, bev=.003, smooth=30, ink=60).move(0, 0, .112), lathe([(.026, .010), (.030, .030), (.006, .061), (.030, .092), (.026, .112)], 'glassblue', 10, smooth=50, ink=90), lathe([(.024, .0105), (.022, .024), (.002, .040)], 'satglow', 8, smooth=50, hull=0).set(line=0)]
+    return q+[tube([(.034*math.cos(a), .034*math.sin(a), .008), (.034*math.cos(a), .034*math.sin(a), .114)], .0035, 'wood', 5, ink=180) for a in (.4, 2.5, 4.6)]
 
 # ------------------------------------------------------------------ what's left, and what it came on
 def plate1(): return plate_()
@@ -109,4 +137,4 @@ def spoon(): return [tube([(0, 0, .05), (0, -.004, -.10)], .0062, 'chrome', 5, i
 def crayon(c='satred'): return [cyl(.0105, .085, c, 7).move(0, 0, -.06), lathe([(.002, 0), (.0100, .020)], c, 7, ink=180).move(0, 0, -.080), fl(cyl(.0108, .008, 'ink', 7, hull=0)).move(0, 0, -.045)]
 def flat_(q): return [x.rot('x', 90) for x in q]        # laid on its back, for putting down
 
-DISHES = dict(pizza=pizza, pizza5=lambda: pizza(5), pizza2=lambda: pizza(2, 4), pan=pan, cake=cake, flames=flames, bread=bread, jug=jug, candle=candle, margherita=margherita, melt=melt, soup=soup, wobbler=wobbler, horizon=horizon, comet=comet, lasagne=lasagne, chips=chips, sundae=sundae, plate=plate1, crumbs=crumbs, plates=plates, cloche=cloche, sign=sign, present=present, pad=pad, pencil=pencil, cloth=cloth, spoon=spoon, crayon=crayon)
+DISHES = dict(pizza=pizza, pizza5=lambda: pizza(5), pizza2=lambda: pizza(2, 4), pizza1=lambda: pizza(1, 4), pan=pan, cake=cake, flames=flames, bread=bread, jug=jug, candle=candle, margherita=margherita, margherita2=lambda: margherita(1), margherita3=lambda: margherita(2), melt=melt, melt2=lambda: melt(1), melt3=lambda: melt(2), soup=soup, soup2=lambda: soup('mint', 2.27), soup3=lambda: soup('aqua', 4.36), wobbler=wobbler, wobbler2=lambda: wobbler('petallt'), wobbler3=lambda: wobbler('cheese'), horizon=horizon, comet=comet, comet2=lambda: comet(.55), comet3=lambda: comet(.12), lasagne=lasagne, lasagne2=lambda: lasagne(9), lasagne3=lambda: lasagne(4), sundae2=lambda: sundae(1), sundae3=lambda: sundae(0), chips=chips, chips3=lambda: chips(3), chips1=lambda: chips(1), chips0=lambda: chips(0), chip=chip, spoon2=spoon2, minute=minute, strand=lambda: [tube([(0, 0, 0), (0, 0, 1)], .0075, 'cheese', 6, smooth=80, ink=180, hull=.7)], sundae=sundae, plate=plate1, crumbs=crumbs, plates=plates, cloche=cloche, sign=sign, present=present, pad=pad, pencil=pencil, cloth=cloth, spoon=spoon, crayon=crayon)

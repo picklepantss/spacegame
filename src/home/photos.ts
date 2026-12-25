@@ -4,21 +4,17 @@ import type { Emotion } from '../acting/expressions'
 import type { Gesture } from '../acting/clips'
 import type { Performer } from '../acting/performer'
 import type { Biped } from '../characters/actor'
-import { rad } from '../core/math'
-import { U } from '../render/shared'
+import { still } from '../render/still'
 import { INK, Pen, Sheet } from './pen'
 
 export interface Sitter { a: Biped; perf: Performer; x: number; z?: number; y?: number; yaw?: number; feel: Emotion; k?: number; /** 1 wide awake, 0 blinking at exactly the wrong moment */ open?: number; scale?: number; head?: number; roll?: number; reach?: Biped['reach']; do?: Gesture }
-const flat = (() => { let t: THREE.DataTexture | null = null; return (v: number) => { t = new THREE.DataTexture(new Uint8Array([v, 255, 255, 255]), 1, 1); t.needsUpdate = true; return t } })()
 /** stand these people together, say cheese, and hand back the picture with nothing behind them */
 export function snap(r: THREE.WebGLRenderer, who: Sitter[], eye: [number, number, number], at: [number, number, number], fov: number, w: number, h: number): HTMLCanvasElement {
   const s = new THREE.Scene(), cam = new THREE.PerspectiveCamera(fov, w / h, 0.1, 60); cam.position.set(...eye); cam.lookAt(new THREE.Vector3(...at)); const back: (() => void)[] = []
   for (const q of who) { const { a, perf } = q, R = a.root, was = { p: R.parent, pos: R.position.clone(), ry: R.rotation.y, sc: R.scale.clone(), v: R.visible, m: a.model.visible, sit: a.sit, reach: a.reach, mood: a.mood, blend: a.armBlend, speed: a.speed, post: { ...a.posture }, hy: a.headYaw, hp: a.headPitch, roll: a.headRoll }
     s.add(R); R.position.set(q.x, q.y ?? 0, q.z ?? 0); R.rotation.y = q.yaw ?? 0; R.visible = a.model.visible = true; if (q.scale) R.scale.multiplyScalar(q.scale); a.sit = 0; a.speed = 0; a.reach = q.reach ?? {}; a.armBlend = 0; Object.assign(a.posture, { lean: 0, chest: 0, neck: 0, hip: 0, side: 0 }); a.headYaw = 0; a.headPitch = 0.02; a.headRoll = q.roll ?? 0; a.mood = { open: 0.9, low: 0, mouth: 'smile' }; perf.feel(q.feel, q.k ?? 1.4, 9); if (q.do) perf.do(q.do); for (let i = 0; i < 24; i++) { if (q.open !== undefined) a.mood.open = q.open; perf.update(1 / 30, false); a.update(1 / 30) } if (q.head) a.bones.head.scale.multiplyScalar(q.head)
     back.push(() => { perf.stop(); perf.settle(); a.bones.head.scale.set(1, 1, 1); was.p?.add(R); R.position.copy(was.pos); R.rotation.y = was.ry; R.scale.copy(was.sc); R.visible = was.v; a.model.visible = was.m; a.sit = was.sit; a.reach = was.reach; a.mood = was.mood; a.armBlend = was.blend; a.speed = was.speed; Object.assign(a.posture, was.post); a.headYaw = was.hy; a.headPitch = was.hp; a.headRoll = was.roll; a.update(0.001); R.updateMatrixWorld(true) }) }
-  const keep = { g: U.uGround.value, s: U.uShadow.value, on: U.uShadowOn.value, ink: U.uInk.value.clone(), res: U.uRes.value.clone() }; U.uGround.value = flat(60); U.uShadow.value = flat(255); U.uShadowOn.value = 0; U.uInk.value.z = ((2 * Math.tan(rad(fov / 2))) / h) * 0.9; U.uRes.value.set(w, h)
-  const rt = new THREE.WebGLRenderTarget(w, h, { samples: 4 }), col = r.getClearColor(new THREE.Color()), al = r.getClearAlpha(); r.setRenderTarget(rt); r.setClearColor(0x000000, 0); r.clear(); r.render(s, cam); const px = new Uint8Array(w * h * 4); r.readRenderTargetPixels(rt, 0, 0, w, h, px); r.setRenderTarget(null); r.setClearColor(col, al); rt.dispose(); U.uGround.value = keep.g; U.uShadow.value = keep.s; U.uShadowOn.value = keep.on; U.uInk.value.copy(keep.ink); U.uRes.value.copy(keep.res); for (const f of back) f()
-  const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d')!, im = x.createImageData(w, h); for (let j = 0; j < h; j++) im.data.set(px.subarray((h - 1 - j) * w * 4, (h - j) * w * 4), j * w * 4); x.putImageData(im, 0, 0); return c
+  const c = still(r, s, cam, w, h); for (const f of back) f(); return c
 }
 /** Dad blinked, Nib didn't stand still, and somebody was made to wear the jumper */
 export function family(p: Pen, cut: HTMLCanvasElement) {

@@ -12,7 +12,7 @@ const svg = (k: string) => `<svg viewBox="0 0 48 48">${icons[k] ?? icons.use}</s
 
 /** Everything drawn over the picture. Nothing is on screen unless it is needed. */
 export class UI {
-  root = el('div', 'ui', '', document.body); private stars: HTMLElement[] = []; private prompt: HTMLElement; private cap: HTMLElement; private box: HTMLElement; private text: HTMLElement; private name: HTMLElement; private opts: HTMLElement; private more: HTMLElement; frame: HTMLElement; private place: HTMLElement; private menu: HTMLElement; private title: HTMLElement; private bubbles = new Map<object, { e: HTMLElement; t: number; at: () => THREE.Vector3; w: number; h: number }>(); private lens: HTMLElement; private lensCap: HTMLElement; private fade: HTMLElement; private pauseBtn: HTMLElement
+  root = el('div', 'ui', '', document.body); private stars: HTMLElement[] = []; private prompt: HTMLElement; private cap: HTMLElement; private box: HTMLElement; private text: HTMLElement; private name: HTMLElement; private opts: HTMLElement; private more: HTMLElement; frame: HTMLElement; private place: HTMLElement; private menu: HTMLElement; private title: HTMLElement; private bubbles = new Map<object, { e: HTMLElement; t: number; at: () => THREE.Vector3; w: number; h: number; edge: boolean; n: number; r: number[] | null }>(); private said = 0; private lens: HTMLElement; private lensCap: HTMLElement; private fade: HTMLElement; private pauseBtn: HTMLElement
   touchEls: { zone: HTMLElement; base: HTMLElement; knob: HTMLElement; jump: HTMLElement; run: HTMLElement; act: HTMLElement }; private skip: (() => void) | null = null; private pick: ((i: number) => void) | null = null; private sel = 0; private actKind = ''; input!: Input; sound!: Sound; talking = false; private pending = 0
   constructor() {
     const R = this.root, st = el('div', 'stars', '', R); st.setAttribute('aria-hidden', 'true'); for (let i = 0; i < 3; i++) this.stars.push(el('div', 'star', `<svg viewBox="-6 -6 112 112"><path d="${STAR}" class="s"/><path d="M50 14 L60 37 Q54 33 44 36z" class="g"/><g class="face"><ellipse cx="41" cy="50" rx="4" ry="6"/><ellipse cx="59" cy="50" rx="4" ry="6"/><path d="M40 62 Q50 72 60 62" /></g></svg>`, st))
@@ -21,7 +21,7 @@ export class UI {
     this.box = el('div', 'talk', '', R); this.frame = el('div', 'frame', '', this.box); const body = el('div', 'body', '', this.box); this.name = el('div', 'name', '', body); this.text = el('div', 'text', '', body); this.text.setAttribute('aria-live', 'polite'); this.opts = el('div', 'opts', '', body); this.more = el('div', 'more', '', body)
     this.pauseBtn = el('button', 'pausebtn', '<svg viewBox="0 0 48 48"><path d="M13 9h8v30h-8zM27 9h8v30h-8z"/></svg>', R); this.pauseBtn.ariaLabel = 'Pause'; this.menu = el('div', 'menu', '', R); this.title = el('div', 'title', '', R); this.fade = el('div', 'fade on', '', R)
     this.box.addEventListener('pointerdown', e => { if ((e.target as HTMLElement).closest('.opt')) return; e.stopPropagation(); this.advance() }); this.cap.addEventListener('pointerdown', () => this.advance())
-    addEventListener('keydown', e => { if (!this.pick) return; const n = this.opts.children.length; if (/^Digit[1-9]$/.test(e.code)) { const i = Number(e.code[5]) - 1; if (i < n) this.pick(i) } if (['ArrowDown', 'KeyS', 'ArrowRight', 'KeyD'].includes(e.code)) this.mark((this.sel + 1) % n); if (['ArrowUp', 'KeyW', 'ArrowLeft', 'KeyA'].includes(e.code)) this.mark((this.sel + n - 1) % n) })
+    addEventListener('keydown', e => { if (this.chosen) { const n = this.pills.children.length, d = e.code === 'ArrowRight' || e.code === 'KeyD' ? 1 : e.code === 'ArrowLeft' || e.code === 'KeyA' ? -1 : 0; if (/^Digit[1-9]$/.test(e.code) && Number(e.code[5]) <= n) this.chosen(Number(e.code[5]) - 1); else if (d) { this.csel = (this.csel + d + n) % n; [...this.pills.children].forEach((c, k) => c.classList.toggle('sel', k === this.csel)); this.sound.tick() } return } if (!this.pick) return; const n = this.opts.children.length; if (/^Digit[1-9]$/.test(e.code)) { const i = Number(e.code[5]) - 1; if (i < n) this.pick(i) } if (['ArrowDown', 'KeyS', 'ArrowRight', 'KeyD'].includes(e.code)) this.mark((this.sel + 1) % n); if (['ArrowUp', 'KeyW', 'ArrowLeft', 'KeyA'].includes(e.code)) this.mark((this.sel + n - 1) % n) })
   }
   onPause(f: () => void) { this.pauseBtn.addEventListener('click', f) }
   onQuit(f: () => void) { el('button', 'quit', 'Put it down', this.root).addEventListener('click', f) }
@@ -44,10 +44,14 @@ export class UI {
   saying(who: object) { return (this.bubbles.get(who)?.t ?? 0) > 0 }
   /** how many people are talking at once */
   get voices() { let n = 0; for (const b of this.bubbles.values()) if (b.t > 0) n++; return n }
-  bark(who: object, at: () => THREE.Vector3, s: string, secs = 2.6) { let b = this.bubbles.get(who); if (!b) { b = { e: el('div', 'bark', '', this.root), t: 0, at, w: 0, h: 0 }; this.bubbles.set(who, b) } b.at = at; b.t = secs; b.e.textContent = s; b.e.classList.remove('pop'); b.w = b.e.offsetWidth / 2; b.h = b.e.offsetHeight; b.e.classList.add('pop') }
+  bark(who: object, at: () => THREE.Vector3, s: string, secs = 2.6, edge = false) { let b = this.bubbles.get(who); if (!b) { b = { e: el('div', 'bark', '', this.root), t: 0, at, w: 0, h: 0, edge, n: 0, r: null }; this.bubbles.set(who, b) } b.at = at; b.t = secs; b.edge = edge; b.n = ++this.said; b.e.textContent = s; b.e.classList.remove('pop'); b.w = b.e.offsetWidth / 2; b.h = b.e.offsetHeight; b.e.classList.add('pop') }
+  /** enough of that one */
+  trail(who: object, secs = 0.3) { const b = this.bubbles.get(who); if (b) b.t = Math.min(b.t, secs) }
   clearBarks() { for (const b of this.bubbles.values()) b.e.remove(); this.bubbles.clear() }
   update(dt: number, cam: THREE.PerspectiveCamera, w: number, h: number, quiet: boolean) {
-    this.calling(dt); for (const [k, b] of this.bubbles) { b.t -= dt; const p = b.at().clone(), d = p.distanceTo(cam.position); p.project(cam); const vis = b.t > 0 && !quiet && p.z < 1 && Math.abs(p.x) < 1.05 && Math.abs(p.y) < 1.1; b.e.style.opacity = vis ? '1' : '0'; if (vis) { const s = THREE.MathUtils.clamp(7 / (d + 2.5), 0.72, 1.05); const m = Math.min(b.w * s + 6, w / 2), x = THREE.MathUtils.clamp((p.x * 0.5 + 0.5) * w, m, w - m), y = Math.max((0.5 - p.y * 0.5) * h, b.h * s + 8); b.e.style.transform = `translate(${x}px,${y}px) translate(-50%,-100%) scale(${s.toFixed(3)})` } if (b.t < -1) { b.e.remove(); this.bubbles.delete(k) } }
+    this.calling(dt); for (const [k, b] of this.bubbles) { b.t -= dt; const p = b.at().clone(), d = p.distanceTo(cam.position); if (b.edge) { const q = p.clone().applyMatrix4(cam.matrixWorldInverse); p.project(cam); if (q.z > -0.1) p.set(q.x < 0 ? -2 : 2, 0.35, 0) } else p.project(cam); const vis = b.t > 0 && !quiet && (b.edge || (p.z < 1 && Math.abs(p.x) < 1.05 && Math.abs(p.y) < 1.1)); b.e.style.opacity = vis ? '1' : '0'; b.r = null; if (vis) { const s = THREE.MathUtils.clamp(7 / (d + 2.5), b.edge ? 0.92 : 0.72, 1.05); const m = Math.min(b.w * s + 6, w / 2), up = (0.5 - p.y * 0.5) * h, low = b.h * s + 8, /* no room above them: say it from beside them, on the side with more picture */ by = d < 14 && Math.abs(p.x) < 1.02 ? THREE.MathUtils.clamp((low - up) / 26, 0, 1) * (p.x > 0 ? -1 : 1) * (b.w * s + (0.24 * h) / (2 * d * Math.tan((cam.fov * Math.PI) / 360))) : 0, x = THREE.MathUtils.clamp((p.x * 0.5 + 0.5) * w + by, m, w - m), y = Math.min(Math.max(up, low), b.edge ? h * 0.74 : 1e5); b.r = [x - b.w * s, y - b.h * s, x + b.w * s, y, b.n]; b.e.style.transform = `translate(${x}px,${y}px) translate(-50%,-100%) scale(${s.toFixed(3)})` } if (b.t < -1) { b.e.remove(); this.bubbles.delete(k) } }
+    // whoever spoke last gets the air; the one before has been read by now
+    const L = [...this.bubbles.values()].filter(b => b.r); for (const a of L) for (const b of L) if (a.n < b.n && a.t < 1.4 && a.t > 0.12 && Math.min(a.r![2], b.r![2]) - Math.max(a.r![0], b.r![0]) > 14 && Math.min(a.r![3], b.r![3]) - Math.max(a.r![1], b.r![1]) > 10) a.t = 0.12
   }
   // --- speech
   private advance() { if (this.skip) this.skip() }
@@ -56,14 +60,14 @@ export class UI {
   /** Escape, while busy with something. True if that meant something here */
   decline() { if (this.chosen) { this.chosen(this.pills.children.length - 1); return true } if (this.turn) { this.turn(0); return true } return false }
   // --- small choices that don't stop the picture: a row of pills along the bottom
-  private pills = el('div', 'pills'); private chosen: ((k: number) => void) | null = null; private csel = 0
+  private pills = el('div', 'pills'); private chosen: ((k: number, sure?: boolean) => void) | null = null; private csel = 0
   offer(items: string[], o: { quiet?: boolean } = {}): Promise<number> {
     const P = this.pills; if (!P.isConnected) this.root.append(P); P.innerHTML = ''; this.csel = 0; items.forEach((t, i) => { const b = el('button', i ? 'pill' : 'pill first', `${i ? '' : '<kbd>E</kbd>'}<span>${t}</span>`, P); b.addEventListener('click', e => { e.stopPropagation(); this.chosen?.(i) }) }); P.classList.add('on'); if (!o.quiet) this.sound.tick()
-    return new Promise(ok => { const t0 = performance.now(); this.chosen = k => { if (performance.now() - t0 < 160) return; this.chosen = null; P.classList.remove('on'); this.sound.pop(); ok(k) } })
+    return new Promise(ok => { const t0 = performance.now(); this.chosen = (k, sure) => { if (!sure && performance.now() - t0 < 160) return; this.chosen = null; P.classList.remove('on'); if (!sure) this.sound.pop(); ok(k) } })
   }
   get offering() { return !!this.chosen }
   /** never mind, then */
-  withdraw(k = -1) { const f = this.chosen; if (f) { this.chosen = null; this.pills.classList.remove('on'); f(k) } }
+  withdraw(k = -1) { const f = this.chosen; if (f) { f(k, true) } }
   // --- somebody calling from another room
   private calls = el('div', 'calls'); private queue: { n: string; s: string; c: string; secs: number }[] = []; private callT = 0
   shout(name: string, text: string, colour: string, secs = 1.6 + text.length * 0.055) { if (!this.calls.isConnected) this.root.append(this.calls); if (this.queue.length < 3) this.queue.push({ n: name, s: text, c: colour, secs }) } onShout = (_name: string) => {}
@@ -75,6 +79,12 @@ export class UI {
     const B = this.book; if (!B.isConnected) this.root.append(B); B.innerHTML = '<div class="leaf"></div><button class="shut">Put it down</button>'; const leaf = B.firstElementChild as HTMLElement; let i = 0; const show = (d: number) => { leaf.innerHTML = ''; leaf.append(pages[i]); leaf.style.setProperty('--d', String(d)); leaf.classList.remove('flip'); void leaf.offsetWidth; leaf.classList.add('flip') }; show(1); B.classList.add('on'); document.body.classList.add('talking')
     return new Promise(ok => { const t0 = performance.now(), end = (all: boolean) => { this.turn = null; B.classList.remove('on'); document.body.classList.remove('talking'); ok(all) }; this.turn = d => { if (performance.now() - t0 < 200) return; if (d === 0) return end(i === pages.length - 1); if (i + d >= pages.length) return end(true); if (i + d < 0) return; i += d; this.onPage(); show(d) }; leaf.onclick = e => { const r = leaf.getBoundingClientRect(); this.turn?.(e.clientX < r.left + r.width * 0.3 ? -1 : 1) }; (B.querySelector('.shut') as HTMLElement).onclick = () => this.turn?.(0) })
   } onPage = () => {}
+  /** something else that's being held up to his face, and what a yes or a no means to it */
+  hold(f: ((d: 1 | -1 | 0) => void) | null) { this.turn = f }
+  /** a line that can be hurried along: called if somebody presses something before it's over */
+  await(f: (() => void) | null) { this.skip = f }
+  /** get on with it */
+  hurry() { this.advance() }
   /** the act button stays up, with this on it, while there's a game on */
   pad(on: boolean) { const a = this.touchEls.act; if (on) { this.actKind = 'pad'; a.innerHTML = svg('bump'); a.classList.add('on') } else a.classList.remove('on') }
   private mark(i: number) { this.sel = i; [...this.opts.children].forEach((c, k) => c.classList.toggle('sel', k === i)); this.sound.tick() }

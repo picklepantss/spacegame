@@ -14,7 +14,7 @@ export interface Anchor { p: number[]; yaw: number; w?: number; d?: number }
 export class Town {
   g = new THREE.Group(); data!: any; col!: Collide; nodes!: Map<string, THREE.Object3D>; clear!: THREE.ShaderMaterial; private win = new Float32Array(256).fill(1); private winGoal = new Float32Array(256).fill(1); private winT = 4; private halos!: THREE.InstancedMesh; private light!: THREE.Texture; air: Air | null = null; /** everything that grows */ plants: Plants | null = null
   /** smart glass: x fogs a pane over, y opens its shutter */
-  private pane = Array.from({ length: 256 }, () => new THREE.Vector2(0, 1)); private paneGoal = Array.from({ length: 256 }, () => new THREE.Vector2(0, 1)); /** how many are in, behind each pane: 0 nobody, 1 somebody, 2 the lot */ private who = new Float32Array(256).fill(2);
+  private pane = Array.from({ length: 256 }, () => new THREE.Vector2(0, 1)); private paneGoal = Array.from({ length: 256 }, () => new THREE.Vector2(0, 1)); /** how many are in, behind each pane: 0 nobody, 1 somebody, 2 the lot */ private who = new Float32Array(256).fill(2); /** and whether they've left the light on */ private lamps = new Float32Array(256).fill(1); private lampGoal = new Float32Array(256).fill(1);
   /** every window in the district, for the shaders: panes (fog, open, who's in) on the first row, lit portholes on the second */
   private state = new THREE.DataTexture(new Float32Array(256 * 2 * 4), 256, 2, THREE.RGBAFormat, THREE.FloatType); private paneT = 3; private kinds: number[] = []
   /** how far away you can still see into a room; past that the glass is simply lit */
@@ -64,8 +64,8 @@ export class Town {
     // one in nine has steamed up. Not his, though, nor Early's: there are people in there you know
     const q = m.geometry.getAttribute('position'), own = new Set<number>(), p = new THREE.Vector3(), mine = ['room6', 'room1'].filter(n => n in this.data.anchors).map(n => this.at(n)); for (let i = 0; i < q.count; i++) { p.fromBufferAttribute(q, i).applyMatrix4(m.matrixWorld); if (mine.some(a => Math.hypot(a.x - p.x, a.z - p.z) < 7.6)) own.add(Math.round(c.getX(i) * 255)) }
     this.kinds.forEach((k, i) => { const v = this.paneGoal[i]; v.set(k === 3 ? 1 : k === 0 && i % 9 === 4 && !own.has(i) ? 1 : 0, k === 1 ? 0.42 : k === 2 ? [0.55, 1, 0.75][i % 3] : k === 5 ? 0.45 : 1); this.pane[i].copy(v) })
-    m.renderOrder = 3; m.material = new THREE.ShaderMaterial({ transparent: true, side: THREE.DoubleSide, uniforms: { uState: { value: this.state }, uPower: U.uPower, uTime: U.uTime, uReach: this.reach, uStyle: U.uStyle }, vertexShader: `attribute vec4 color; uniform highp sampler2D uState; varying vec2 vU; varying vec2 vH; varying float vK; varying vec3 vS; varying vec3 vW; varying float vI; void main() { vI = color.r * 255.0; vU = uv; vH = color.yz * 255.0 / vec2(30.0, 60.0); vK = floor(color.a * 255.0 / 20.0 + 0.5); vS = texelFetch(uState, ivec2(int(color.r * 255.0 + 0.5), 0), 0).xyz; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
-      fragmentShader: `varying vec2 vU; varying vec2 vH; varying float vK; varying vec3 vS; varying vec3 vW; varying float vI; uniform float uPower, uTime, uReach, uStyle;
+    m.renderOrder = 3; m.material = new THREE.ShaderMaterial({ transparent: true, side: THREE.DoubleSide, uniforms: { uState: { value: this.state }, uPower: U.uPower, uTime: U.uTime, uReach: this.reach, uStyle: U.uStyle }, vertexShader: `attribute vec4 color; uniform highp sampler2D uState; varying vec2 vU; varying vec2 vH; varying float vK; varying vec4 vS; varying vec3 vW; varying float vI; void main() { vI = color.r * 255.0; vU = uv; vH = color.yz * 255.0 / vec2(30.0, 60.0); vK = floor(color.a * 255.0 / 20.0 + 0.5); vS = texelFetch(uState, ivec2(int(color.r * 255.0 + 0.5), 0), 0); vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+      fragmentShader: `varying vec2 vU; varying vec2 vH; varying float vK; varying vec4 vS; varying vec3 vW; varying float vI; uniform float uPower, uTime, uReach, uStyle;
         ${SHADOWS}
         float ln(float d, float w) { float f = fwidth(d); return 1.0 - smoothstep(w, w + f * 1.2, abs(d)); }
         void main() {
@@ -84,6 +84,7 @@ export class Town {
             }
             fog *= mix(1.0, 1.05, gl) * mix(0.55, 1.0, uPower); c = vec4(vec3(1.0, 0.93, 0.76), (0.02 + 0.15 * gl) * mix(0.35, 1.0, side));
           }
+          fog = mix(vec3(0.115, 0.100, 0.175) * mix(1.0, 1.25, gl), fog, vS.w); // out like a light
           if (vK > 4.5) c.a *= 1.0 - smoothstep(0.3, 0.9, vS.y); // this one has no glass in it when it is up
           c = mix(c, vec4(fog, 0.97), max(vS.x, away * (vK > 4.5 ? 1.0 - vS.y : 1.0)) * mix(0.6, 1.0, side));
           vec3 ink = vec3(0.055, 0.045, 0.080);
@@ -118,6 +119,8 @@ export class Town {
   /** the nearest window of one sort: 1 is the kind that looks back */
   paneOf(kind: number, p: THREE.Vector3) { const m = this.nodes.get('panes') as THREE.Mesh | undefined; if (!m) return -1; const c = m.geometry.getAttribute('color'), q = m.geometry.getAttribute('position'); let b = 1e9, k = -1; const v = new THREE.Vector3(); for (let i = 0; i < q.count; i++) { if (Math.round((c.getW(i) * 255) / 20) !== kind) continue; const d = v.fromBufferAttribute(q, i).applyMatrix4(m.matrixWorld).distanceToSquared(p); if (d < b) { b = d; k = Math.round(c.getX(i) * 255) } } return k }
   setPane(i: number, fog: number, open = this.paneGoal[i].y) { this.paneGoal[i].set(fog, open) }
+  /** somebody's at the switch */
+  lamp(i: number, on: boolean) { if (i >= 0) this.lampGoal[i] = on ? 1 : 0 }
   private outs: { i: number; c: THREE.Vector3; r: number; b: THREE.Box3 }[] | null = null; private sight = new THREE.Ray()
   /** every pane, where it is and how big */
   get outlooks() {
@@ -155,7 +158,7 @@ export class Town {
     for (let i = 0; i < this.kinds.length; i++) { const p = this.pane[i], g = this.paneGoal[i]; p.x = damp(p.x, g.x, 3, dt); const v = dt * (this.kinds[i] === 5 ? 5.5 : 0.5); p.y += Math.max(-v, Math.min(v, g.y - p.y)) }
     this.winT -= dt; if (this.winT < 0) { this.winT = rnd(3.5, 9); const i = Math.floor(rnd(this.data.windows)); this.winGoal[i] = this.winGoal[i] > 0.5 && this.winGoal.slice(0, this.data.windows).reduce((a, b) => a + b, 0) > this.data.windows * 0.72 ? 0 : 1 }
     for (let i = 0; i < this.win.length; i++) this.win[i] = damp(this.win[i], this.winGoal[i], 14, dt)
-    { const S = this.state.image.data as unknown as Float32Array; for (let i = 0; i < 256; i++) { S[i * 4] = this.pane[i].x; S[i * 4 + 1] = this.pane[i].y; S[i * 4 + 2] = this.who[i]; S[1024 + i * 4] = this.win[i] } this.state.needsUpdate = true } if (this.gel) this.gel.visible = look.id === 'lamplit'
+    { const S = this.state.image.data as unknown as Float32Array; for (let i = 0; i < 256; i++) { S[i * 4] = this.pane[i].x; S[i * 4 + 1] = this.pane[i].y; S[i * 4 + 2] = this.who[i]; this.lamps[i] = damp(this.lamps[i], this.lampGoal[i], 24, dt); S[i * 4 + 3] = this.lamps[i]; S[1024 + i * 4] = this.win[i] } this.state.needsUpdate = true } if (this.gel) this.gel.visible = look.id === 'lamplit'
   }
 }
 /** Perigee Lane's own moving parts: the pizza, the shop doors, the dome gate, the vending machines and the swing. */

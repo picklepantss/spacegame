@@ -4,9 +4,9 @@ import { clamp } from './math'
 /** Keyboard, mouse, touch and gamepad folded into one small set of intentions. */
 export class Input {
   move = new THREE.Vector2(); run = false; private look = { x: 0, y: 0 }; private keys = new Set<string>(); private jumpAt = -9; private acts = 0
-  touch = false; locked = false; free = false /* true while a menu or dialogue owns the pointer */; sens = 1; invert = false
-  onPause = () => {}; onTouch = () => {}; onAny = () => {}; onLockLost = () => {}
-  private stick: { id: number; x: number; y: number } | null = null; private drag: { id: number; x: number; y: number } | null = null; private tMove = new THREE.Vector2(); private tRun = false; private padJump = false; private padAct = false; private padStart = false; private releasing = false; private fresh = false; private lockedAt = 0; private lastMove = 0; private spikes = 0
+  touch = false; locked = false; free = false /* true while a menu or dialogue owns the pointer */; /** but he can still look round, by dragging */ peek = false; sens = 1; invert = false
+  onPause = () => {}; onTouch = () => {}; onAny = () => {}; onLockLost = () => {}; /** a touch on the picture that wasn't a drag */ onTap = () => {}
+  private stick: { id: number; x: number; y: number } | null = null; private drag: { id: number; x: number; y: number; t?: number; d?: number } | null = null; private tMove = new THREE.Vector2(); private tRun = false; private padJump = false; private padAct = false; private padStart = false; private releasing = false; private fresh = false; private lockedAt = 0; private lastMove = 0; private spikes = 0
   constructor(private canvas: HTMLElement, private els: { zone: HTMLElement; base: HTMLElement; knob: HTMLElement; jump: HTMLElement; run: HTMLElement; act: HTMLElement }) {
     const typing = (e: KeyboardEvent) => (e.target as HTMLElement)?.tagName === 'INPUT'
     addEventListener('keydown', e => { if (typing(e) || e.metaKey || e.ctrlKey) return; if (/^(Space|Arrow|Tab)/.test(e.code)) e.preventDefault(); if (e.repeat) return; this.setTouch(false); this.onAny(); this.keys.add(e.code)
@@ -16,9 +16,9 @@ export class Input {
     document.addEventListener('mousemove', e => { if (!this.locked) return; if (this.fresh || performance.now() - this.lockedAt < 90) { this.fresh = false; return } const m = Math.hypot(e.movementX, e.movementY); if (m > 220 && m > this.lastMove * 6 + 60 && this.spikes < 2) { this.spikes++; return } this.spikes = 0; this.lastMove = m; this.turn(e.movementX, e.movementY, 0.0023) })
     document.addEventListener('pointerlockchange', () => { const was = this.locked; this.locked = document.pointerLockElement === canvas; if (this.locked && !was) { this.fresh = true; this.lockedAt = performance.now(); this.lastMove = 0 } if (was && !this.locked && !this.releasing) this.onLockLost(); this.releasing = false }); document.addEventListener('pointerlockerror', () => { this.locked = false })
     canvas.addEventListener('contextmenu', e => e.preventDefault())
-    canvas.addEventListener('pointerdown', e => { this.onAny(); if (e.pointerType === 'touch') this.setTouch(true); else { this.setTouch(false); if (!this.free) this.lock() } if (this.free || this.drag) return; this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; try { canvas.setPointerCapture(e.pointerId) } catch { /* synthetic */ } })
-    canvas.addEventListener('pointermove', e => { if (this.drag?.id !== e.pointerId || this.locked) return; this.turn(e.clientX - this.drag.x, e.clientY - this.drag.y, e.pointerType === 'touch' ? 0.0062 : 0.0042); this.drag.x = e.clientX; this.drag.y = e.clientY })
-    for (const n of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) canvas.addEventListener(n, e => { if (this.drag?.id === e.pointerId) this.drag = null })
+    canvas.addEventListener('pointerdown', e => { this.onAny(); if (e.pointerType === 'touch') this.setTouch(true); else { this.setTouch(false); if (!this.free) this.lock() } if ((this.free && !this.peek) || this.drag) return; this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), d: 0 }; try { canvas.setPointerCapture(e.pointerId) } catch { /* synthetic */ } })
+    canvas.addEventListener('pointermove', e => { if (this.drag?.id !== e.pointerId || this.locked) return; this.drag.d! += Math.abs(e.clientX - this.drag.x) + Math.abs(e.clientY - this.drag.y); this.turn(e.clientX - this.drag.x, e.clientY - this.drag.y, e.pointerType === 'touch' ? 0.0062 : 0.0042); this.drag.x = e.clientX; this.drag.y = e.clientY })
+    for (const n of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) canvas.addEventListener(n, e => { const g = this.drag; if (g?.id !== e.pointerId) return; this.drag = null; if (n === 'pointerup' && performance.now() - g.t! < 300 && g.d! < 14) this.onTap() })
     // --- touch controls
     const { zone, jump, run, act } = els
     zone.addEventListener('pointerdown', e => { e.preventDefault(); this.setTouch(e.pointerType === 'touch' || this.touch); this.onAny(); if (this.stick) return; this.stick = { id: e.pointerId, x: e.clientX, y: e.clientY }; try { zone.setPointerCapture(e.pointerId) } catch { /* synthetic */ } this.els.base.classList.add('on'); this.els.base.style.left = e.clientX + 'px'; this.els.base.style.top = e.clientY + 'px'; this.moveStick(e.clientX, e.clientY) })
@@ -37,7 +37,7 @@ export class Input {
   /** call once per frame */
   update(dt: number) {
     const k = (...c: string[]) => (c.some(x => this.keys.has(x)) ? 1 : 0); this.move.set(k('KeyD') - k('KeyA'), k('KeyW', 'ArrowUp') - k('KeyS', 'ArrowDown')); this.run = !!k('ShiftLeft', 'ShiftRight') || (this.tRun && this.touch)
-    this.look.x += (k('ArrowRight') - k('ArrowLeft')) * 2.2 * dt; if (this.touch) this.move.add(this.tMove)
+    if (!this.peek) this.look.x += (k('ArrowRight') - k('ArrowLeft')) * 2.2 * dt; if (this.touch) this.move.add(this.tMove)
     const p = navigator.getGamepads?.()?.find(g => g && g.mapping === 'standard'); if (p) { const z = (v: number) => (Math.abs(v) < 0.16 ? 0 : v); const x = z(p.axes[0]), y = z(p.axes[1]); this.move.x += x; this.move.y -= y; this.look.x += z(p.axes[2]) * 2.8 * dt; this.look.y += z(p.axes[3]) * 2.0 * dt; this.run ||= p.buttons[2]?.pressed || p.buttons[7]?.pressed || Math.hypot(x, y) > 0.95; const j = p.buttons[0]?.pressed, a = p.buttons[3]?.pressed || p.buttons[1]?.pressed, s = p.buttons[9]?.pressed; if (j && !this.padJump) { this.jumpAt = performance.now(); this.onAny() } if (a && !this.padAct) this.acts++; if (s && !this.padStart) this.onPause(); this.padJump = !!j; this.padAct = !!a; this.padStart = !!s }
     if (this.move.lengthSq() > 1) this.move.normalize()
   }
