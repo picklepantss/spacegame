@@ -23,6 +23,7 @@ import { Shadow } from './render/shadow'
 import { forget, LOOKS, setLook } from './render/look'
 import { U } from './render/shared'
 import type { Studio } from './studio/studio'
+import type { Shelf } from './gameplay/shelf'
 import { UI } from './ui/ui'
 import { Space, SPACE } from './world/space'
 
@@ -32,7 +33,7 @@ type Mode = 'title' | 'play' | 'talk' | 'scope' | 'pause' | 'toy' | 'yoo'
 
 export class Game {
   diary = new Diary(); /** let people be heard over whatever he's busy with */ airy = false; /** how brightly the station's lit; and how fast it's getting there */ power = 1; ui = new UI(); sound = new Sound(); input!: Input; r!: THREE.WebGLRenderer; scene = new THREE.Scene(); space = new Space(); places: Partial<Record<PlaceId, Place>> = {}; place!: Place; player!: Player; rig!: Rig; shadow!: Shadow
-  /** what's in his pocket */ yoo!: Yoo; bits!: Map<string, THREE.Object3D>; /** drawn effects, and whoever is directing the small scenes */ fx = new Fx(); dir = new Director(); private studio: Studio | null = null; private rehearsing = false; private party: Npc[] = []
+  /** what's in his pocket */ yoo!: Yoo; bits!: Map<string, THREE.Object3D>; /** drawn effects, and whoever is directing the small scenes */ fx = new Fx(); dir = new Director(); private studio: Studio | null = null; private rehearsing = false; /** the models of everywhere else, and whether somebody's looking at them */ shelf: Shelf | null = null; private shelving = false; private party: Npc[] = []
   mode: Mode = 'title'; private before: Mode = 'play'; private near: Spot | null = null; private cool = 0; quest: Quest = { met: false, found: 0, done: false, hummed: false, bits: [false, false, false] }; settings = { sound: true, sens: 1, invert: false, quality: 'Auto', /** which paint box */ look: 'lamplit' }
   private face3 = new THREE.PerspectiveCamera(22, 1, 0.1, 30); private speaker: Npc | null = null; private lastSpeaker: Npc | null = null; private w = 1; private h = 1; private scale = 1; private maxScale = 1; private ft = 16; private ftN = 0; time = 0; counterTop = 1.24; private flick = 0; private timers: { t: number; ok: () => void; f?: (dt: number) => void }[] = []; private loose: { o: THREE.Object3D; v: THREE.Vector3; t: number; spin: number }[] = []; private dragHint = false; manual = false
 
@@ -45,9 +46,16 @@ export class Game {
     const bits = track(loadGLB('bits.glb')), home = (this.places.perigee = new Perigee(this)); this.player = new Player(); this.rig = new Rig(); await Promise.all([this.space.load(), this.player.load(), bits.then(b => { this.bits = dress(b, 'world') })]); await home.build(); this.scene.add(this.space.g, this.player.a.root, this.fx.mesh); this.acts(this.player.perf)
     this.shadow = new Shadow(touch ? 1024 : 2048, 13)
     this.enter(home); this.yoo = new Yoo(this); this.yoo.meet(home); this.wire(); this.resize(); addEventListener('resize', () => this.resize()); await home.home.ready(); this.recall(); home.titleShot(); addEventListener('resize', () => { if (this.mode === 'title') home.titleShot() })
-    for (let i = 0; i < 40; i++) this.step(0.033); this.r.compile(this.scene, this.rig.cam); this.render(); this.ui.loading(1); this.ui.mode('title'); this.ui.showTitle(() => void this.begin(), this.diary.fresh ? { tag: 'Perigee Lane. Saturday, probably.', go: 'Wake up' } : { tag: 'Still Saturday, on Perigee Lane.', go: 'Carry on' }); void home.home.later().then(() => home.sat?.load()).catch(e => console.error(e)); await this.ui.dark(false); let last = performance.now()
-    const loop = (t: number) => { requestAnimationFrame(loop); if (this.manual) return; const ms = t - last; last = t; if (document.hidden) return; if (this.rehearsing) { this.studio?.frame(clamp(ms / 1000, 0.001, 0.05)); return } this.pace(ms); this.step(clamp(ms / 1000, 0.001, 0.05)); this.render() }; requestAnimationFrame(loop)
+    for (let i = 0; i < 40; i++) this.step(0.033); this.r.compile(this.scene, this.rig.cam); this.render(); this.ui.loading(1); this.ui.mode('title'); this.front(); { const q = new URLSearchParams(location.search).get('models'); if (q !== null) await this.shelve(q) } void home.home.later().then(() => home.sat?.load()).catch(e => console.error(e)); await this.ui.dark(false); let last = performance.now()
+    const loop = (t: number) => { requestAnimationFrame(loop); if (this.manual) return; const ms = t - last; last = t; if (document.hidden) return; if (this.rehearsing) { this.studio?.frame(clamp(ms / 1000, 0.001, 0.05)); return } if (this.shelving) { this.shelf?.frame(clamp(ms / 1000, 0.001, 0.05)); return } this.pace(ms); this.step(clamp(ms / 1000, 0.001, 0.05)); this.render() }; requestAnimationFrame(loop)
   }
+  /** the title */
+  private front() { this.ui.showTitle(() => void this.begin(), { ...(this.diary.fresh ? { tag: 'Perigee Lane. Saturday, probably.', go: 'Wake up' } : { tag: 'Still Saturday, on Perigee Lane.', go: 'Carry on' }), also: { n: 'The other neighbourhoods', f: () => { this.sound.start(); this.sound.pop(); void this.shelve() } } }) }
+  /** the shelf of models: what the rest of the station might be like. Fetched the first time somebody asks */
+  async shelve(id = '') {
+    if (this.shelving) return; await this.ui.dark(true); try { this.shelf ??= new (await import('./gameplay/shelf')).Shelf(this, () => void this.shelved()); this.shelf.resize(this.w, this.h); await this.shelf.open(id); this.shelving = true } catch (e) { console.error(e); this.front() } await this.ui.dark(false)
+  }
+  private async shelved() { this.shelving = false; this.resize(); if (this.place instanceof Perigee) this.place.titleShot(); this.front() }
   private wire() {
     const I = this.input, pl = this.player; I.onPause = () => this.pause(); I.onTap = () => { if (this.mode === 'talk' && this.airy) this.ui.hurry() }; I.onLockLost = () => { if (this.mode === 'play') this.pause() }; this.ui.onPause(() => this.pause()); this.ui.onQuit(() => this.pause()); document.addEventListener('visibilitychange', () => { this.sound.suspend(document.hidden); if (document.hidden && this.mode === 'play') this.pause() })
     pl.a.onStep = h => this.sound.step(h, this.place.wood()); pl.onLand = v => this.sound.land(v); pl.onJump = () => this.sound.jump(); pl.onLost = () => this.home()
@@ -180,6 +188,7 @@ export class Game {
       if (this.party.includes(n) || !n.a?.root.visible) continue; const R = n.radius + (talk ? 0.45 : 0.12), h = n.solid.y1 - n.solid.y0, k = L ? clamp(V().subVectors(n.pos, c).dot(L) / l2, 0, 0.8) : 0, p = L ? c.clone().addScaledVector(L, k) : c; if (p.y < n.pos.y + h + 0.5 && p.y > n.pos.y - 0.2 && Math.hypot(p.x - n.pos.x, p.z - n.pos.z) < R) n.a.root.visible = false }
   }
   private scan() {
+    /* somebody else is doing the walking */ if (this.player.held && !this.player.seat) { this.near = null; return }
     const P = this.player, f = this.rig.forward(), hd = V(Math.sin(P.yaw), 0, Math.cos(P.yaw)); let best = 1e9, b: Spot | null = null; const still = Math.hypot(P.vel.x, P.vel.z) < 0.7; if (P.grounded || P.seat) for (const s of this.place.spots) { if (P.seat && (this.rig.shot || !s.seated?.()) || s.on && !s.on()) continue; const shy = !P.seat && !!s.shy?.(); if (shy && !still && s !== this.near) continue; const a = s.at(), dx = a.x - P.pos.x, dz = a.z - P.pos.z, d = Math.hypot(dx, dz), dy = a.y - P.pos.y; if (d > s.r + (s === this.near ? 0.25 : 0) || dy < -0.5 || dy > (s.tall ? 9 : 3.6)) continue; const n = Math.max(d, 0.01), v = Math.max((dx * hd.x + dz * hd.z) / n, ((dx * f.x + dz * f.z) / n) * 0.9); if (P.seat ? false : shy ? v < 0.55 : v < -0.1 && d > 0.8) continue; const sc = d / s.r + (1 - v) * 0.7 - (s === this.near ? 0.12 : 0) - (s.kind === 'talk' ? 0.22 : 0) + (shy ? 1.5 : 0) - (s.first ? 3 : 0); if (sc < best) { best = sc; b = s } }
     if (b !== this.near) { this.near = b; if (b) this.sound.tick() }
   }
@@ -211,7 +220,7 @@ export class Game {
     const r = this.r, root = n.a.root, m = n.a.model, c = this.face3, k = root.scale.y, [up, half] = n.card.face, was = [root.visible, m.visible, n.a.far], h = n.head(), D = (half * 1.10 * k) / Math.tan(rad(11)), Q = n.a.bones.head?.getWorldQuaternion(new THREE.Quaternion()) ?? new THREE.Quaternion().setFromEuler(new THREE.Euler(0, n.yaw, 0)); h.addScaledVector(V(0, 1, 0).applyQuaternion(Q).lerp(V(0, 1, 0), 0.3), up * k); root.visible = m.visible = true; n.a.distant = false; c.position.copy(h).addScaledVector(V(-0.22, 0.05, 1).normalize().applyQuaternion(Q), D); c.lookAt(h); c.layers.enableAll(); c.updateMatrixWorld(); this.booth.children = [root]
     const ink = U.uInk.value.z, res = U.uRes.value.clone(), pw = U.uPower.value; U.uPower.value = 1; U.uInk.value.z = ((2 * Math.tan(rad(11))) / s) * 0.40; U.uRes.value.set(s, s); r.setRenderTarget(F); r.setClearColor(0x000000, 0); r.clear(); r.render(this.booth, c); r.readRenderTargetPixels(F, 0, 0, s, s, q.d); r.setRenderTarget(null); r.setClearColor(SPACE, 1); U.uInk.value.z = ink; U.uRes.value.copy(res); U.uPower.value = pw; this.booth.children = []; root.visible = was[0]; m.visible = was[1]; n.a.distant = was[2]; return q.d
   }
-  resize() { this.w = innerWidth; this.h = innerHeight; this.yoo?.y.resize(this.w, this.h); if (!this.r) return; this.r.setPixelRatio(this.scale); this.r.setSize(this.w, this.h, false); this.rig?.resize(this.w, this.h); this.studio?.resize(this.w, this.h) }
+  resize() { this.w = innerWidth; this.h = innerHeight; this.yoo?.y.resize(this.w, this.h); if (!this.r) return; this.r.setPixelRatio(this.scale); this.r.setSize(this.w, this.h, false); this.rig?.resize(this.w, this.h); this.studio?.resize(this.w, this.h); this.shelf?.resize(this.w, this.h) }
   /** trade resolution for smoothness, a little at a time */
   private pace(ms: number) { if (this.settings.quality !== 'Auto' || ms > 200) return; this.ft += (ms - this.ft) * 0.05; if (++this.ftN < 70) return; const s = this.scale; if (this.ft > 21 && s > 0.7) this.scale = Math.max(0.7, s * 0.86); else if (this.ft < 17.4 && s < this.maxScale && this.ftN > 400) this.scale = Math.min(this.maxScale, s * 1.12); else if (this.ftN < 401) return; this.ftN = 0; if (this.scale !== s) this.resize() }
 }

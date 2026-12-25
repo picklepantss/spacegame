@@ -31,6 +31,7 @@ const VIEWS: Record<string, [View, View]> = {
   robot: [[[0.90, 0.32, 1.58], [-1.7, -0.32, 1.10], 44, 0.25], [[1.00, 0.24, 1.60], [-1.6, -0.26, 1.02], 58, 0.2]],
   pie: [[[-1.45, 0.12, 1.98], [0.10, 0.0, 0.98], 50, 0.2], [[-1.90, 0.0, 2.40], [0.10, 0.0, 0.86], 68, 0.2]],
   outside: [[[-0.70, 0.0, 1.62], [4, 0.0, 0.35], 58, 0.55], [[-0.80, 0.0, 1.66], [4, 0.0, 0.2], 72, 0.5]],
+  wave: [[[-2.02, 0.0, 1.66], [2.2, -0.54, 1.02], 52, 0.3], [[-2.05, -0.05, 1.80], [2.2, -0.42, 0.86], 74, 0.3]],
   up: [[[-0.9, 0.5, 1.15], [0.0, 0.0, 1.95], 50, 0.2], [[-0.9, 0.5, 1.15], [0.0, 0.0, 1.95], 62, 0.2]],
 }
 
@@ -221,7 +222,7 @@ export class Dinner {
   }
   /** it's a long way. They might not see */
   private async wave(up: THREE.Vector3) {
-    const { G, P } = this; this.shot('outside', 0); P.perf.do('bigwave', { pri: 5 }); this.all(g => { g.look(() => this.q(6, 0, 0.6), 6); g.perf.do('bigwave', { pri: 4 }) }); await this.beat(1.7); const T = G.place.town, /* the one over the front door */ w = T.paneAt(up.clone().add(V(0.3, 1.6, 0))); this.pane(up, 30); up = up.clone().add(V(0, 1.1, 0)); await G.wait(0.05); this.pane(up, 11, 1.5); await this.beat(2.3)
+    const { G, P } = this; this.shot('wave', 0); P.perf.do('bigwave', { pri: 5 }); this.all(g => { g.look(() => this.q(6, 0, 0.6), 6); g.perf.do('bigwave', { pri: 4 }) }); await this.beat(1.7); const T = G.place.town, /* the one over the front door */ w = T.paneAt(up.clone().add(V(0.3, 1.6, 0))); this.pane(up, 30); up = up.clone().add(V(0, 1.1, 0)); await G.wait(0.05); this.pane(up, 11, 1.5); await this.beat(2.3)
     for (const s of [0, 1, 0, 1]) { T.lamp(w, !!s); G.sound.tick(); await G.wait(s ? 0.42 : 0.36) } await this.beat(0.9); this.shot(this.late ? 'two' : 'table', 0); P.perf.feel('affection', 1.2, 4); this.D.did('waved home'); await this.lines(this.late ? [['early', 'They said GOODNIGHT!', 'amazement'], ['early', 'With the LIGHT!', 'delighted']] : [['early', 'They WAVED! With the LIGHT!', 'delighted', 'pump'], ['iris', 'That\u2019s your mum. She\u2019d know you anywhere.', 'affection'], ['pip', 'It\u2019s fifty-four metres.', 'proud'], ['iris', 'Anywhere, Pip.', 'affection']])
   }
 

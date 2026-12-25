@@ -13,7 +13,7 @@ from props import Dome
 from shapely.ops import unary_union
 from kit import _quads as _q, tess
 import garden
-from garden import LETTERS
+from garden import LETTERS, wide
 
 C0, ZF = V(5.6, 9.8), 15.6; S = Frame(C0[0], C0[1], 0, ZF)
 R0, R1 = 7.80, 11.72                       # the floor that turns: from here, to here
@@ -32,9 +32,9 @@ def curb(r, sec, a0, a1, z, c, n=None, **k):
 box2 = lambda w, h, b=.02: np.array([(-w/2+b, 0), (w/2-b, 0), (w/2, b), (w/2, h-b), (w/2-b, h), (-w/2+b, h), (-w/2, h-b), (-w/2, b)])
 def strokes(s, h, c, r, gap=.30, y=0., glow=1, n=5, **k):
     """lettering out of bent tube, middle at x = 0, foot at z = 0, read from -y"""
-    w = [max(p[0] for st in LETTERS[q] for p in st) if q != ' ' else .4 for q in s]; x = -(sum(w)+gap*(len(s)-1))/2; o = []
+    w = [wide(q)[1] for q in s]; x = -(sum(w)+gap*(len(s)-1))/2; o = []
     for i, q in enumerate(s):
-        if q != ' ': o += [tube([((x+p[0])*h, y, p[1]*h) for p in st], r, c, n, smooth=70, ink=180, glow=glow, **k).set(line=0) for st in LETTERS[q]]
+        if q != ' ': o += [tube([((x+p[0]-wide(q)[0])*h, y, p[1]*h) for p in st], r, c, n, smooth=70, ink=180, glow=glow, **k).set(line=0) for st in LETTERS[q]]
         x += w[i]+gap
     return o
 # ------------------------------------------------------------------ the lamp everybody eats under
@@ -86,12 +86,12 @@ def outside(W):
     W.add(S, gball(.14, 'screenpink', 8, 6, glow=1).move(.68, 0, 14.48).set(line=0)); W.glowat(S, (.68, 0, 14.48), .7, c='#ff7a6a')
     # --- the name, which goes round the other way
     for i in range(9): W.add(out(S, 13.05, i*40+6, 3.18), box(.16, .50, .10, 'sattealdk').move(0, -.12, -.02), cyl(.11, .10, 'satbrass', 10).rot('x', 90).move(0, -.30, .20))
-    L = [curb(13.46, box2(.13, .16, .02), 0, 360, 3.40, 'sattealdk', 90, ink=60), curb(13.46, box2(.13, .10, .02), 0, 360, 4.98, 'sattealdk', 90, ink=60, line=.7)]; nm = "SATURNINO'S"; h = 1.34; gap = .34; w = [max(p[0] for st in LETTERS[k] for p in st) for k in nm]
+    L = [curb(13.46, box2(.13, .16, .02), 0, 360, 3.40, 'sattealdk', 90, ink=60), curb(13.46, box2(.13, .10, .02), 0, 360, 4.98, 'sattealdk', 90, ink=60, line=.7)]; nm = "SATURNINO'S"; h = 1.34; gap = .34; w = [wide(k)[1] for k in nm]
     for k in range(4):
         x = -(sum(w)+gap*(len(nm)-1))/2; mid = k*90-90
         for i, ch in enumerate(nm):
             a = mid+math.degrees((x+w[i]/2)*h/13.5); x += w[i]+gap; F = out(I, 13.50, a, 3.60)
-            for st in LETTERS[ch]: p = [((q[0]-w[i]/2)*h, 0, q[1]*h) for q in st]; L += [Soup(F(t.P.reshape(-1, 3)).reshape(-1, 3, 3), t.c, t.smooth, t.ink, glow=t.glow, line=t.line, hull=t.hull) for t in (tube(np.array(p)+V(0, .07, 0), .155, 'sattealdk', 6, smooth=70, ink=180), tube(np.array(p)-V(0, .05, 0), .088, 'satglow', 6, smooth=70, ink=180, glow=1, hull=0).set(line=0))]
+            for st in LETTERS[ch]: p = [((q[0]-wide(ch)[0]-w[i]/2)*h, 0, q[1]*h) for q in st]; L += [Soup(F(t.P.reshape(-1, 3)).reshape(-1, 3, 3), t.c, t.smooth, t.ink, glow=t.glow, line=t.line, hull=t.hull) for t in (tube(np.array(p)+V(0, .07, 0), .155, 'sattealdk', 6, smooth=70, ink=180), tube(np.array(p)-V(0, .05, 0), .088, 'satglow', 6, smooth=70, ink=180, glow=1, hull=0).set(line=0))]
         F = out(I, 13.50, mid+45, 4.32); L += [Soup(F(t.P.reshape(-1, 3)).reshape(-1, 3, 3), t.c, t.smooth, t.ink, glow=t.glow, line=t.line, hull=t.hull) for t in pizzaface(.70)]
         for da in (-33.5, 33.5, 39.5, 50.5): L.append(tube([pol(13.46, mid+da, 3.5), pol(13.46, mid+da, 5.0)], .05, 'sattealdk', 5, ink=180))
     W.node('satsign', S, *L); [W.lamp(S, pol(13.9, a, 4.3), 5.5, .8) for a in range(0, 360, 30)]
@@ -202,9 +202,9 @@ def kitchen_(W, K):
     for a in range(0, 360, 45): z = BZ+math.sin(math.radians(a))*2.5*math.sin(math.radians(TILT)); W.add(K, tube([pol(2.1, a, z-.34), pol(2.56, a, z-.10)], .045, 'sattealdk', 5, ink=180))
     W.add(out(K, 0, CH), sweep([(0, -2.86, 3.30), (0, -3.12, 3.12), (0, -3.24, 2.70), (0, -3.20, 1.80), (0, -3.06, 1.50)], np.array([(-.27, .0), (.27, .0), (.27, .12), (.23, .12), (.23, .03), (-.23, .03), (-.23, .12), (-.27, .12)]), 'satred', up=(0, -1, .2), smooth=30, ink=40), front(crect(-.34, .34, 2.72, 3.02, .06), -3.42, -3.24, 'satteal', ink=40)); W.anchor('satbelt', K, (0, 0, BZ), tilt=TILT, r=2.76); W.anchor('satchute', out(K, 0, CH), (0, -3.02, 1.10))
     for a, t in ((-90, 'TONIGHT PIZZA'), (180, 'TOMORROW PIZZA'), (90, 'YESTERDAY PIZZA'), (0, 'SOUP')):
-        w = [max(p[0] for st in LETTERS[q] for p in st) if q != ' ' else .55 for q in t]; h = .185; x = -(sum(w)+.42*(len(t)-1))/2
+        w = [wide(q)[1] if q != ' ' else .55 for q in t]; h = .185; x = -(sum(w)+.42*(len(t)-1))/2
         for i, q in enumerate(t):
-            F = out(K, 4.05, a+math.degrees((x+w[i]/2)*h/4.05), 2.735); q != ' ' and W.add(F, *[tube([((p[0]-w[i]/2)*h, 0, p[1]*h) for p in st], .0165, 'satglow', 4, smooth=70, ink=180, glow=1, hull=0).set(line=0) for st in bends(LETTERS[q])]); x += w[i]+.42
+            F = out(K, 4.05, a+math.degrees((x+w[i]/2)*h/4.05), 2.735); q != ' ' and W.add(F, *[tube([((p[0]-wide(q)[0]-w[i]/2)*h, 0, p[1]*h) for p in st], .0165, 'satglow', 4, smooth=70, ink=180, glow=1, hull=0).set(line=0) for st in bends(LETTERS[q])]); x += w[i]+.42
     # upstairs: a rail, somebody's children, and two ways down, one of them quick
     gaps = ((38, 60),); post = [a for a in range(0, 360, 12) if not any(g0+1 < a < g1-1 for g0, g1 in gaps)]
     for a0, a1 in ((60, 398),): W.add(K, rail(3.86, a0, a1, 3.66, .036, 'satbrass'), rail(3.86, a0, a1, 3.12, .018, 'sattealdk', m=5)); [W.col(K, [pol(3.78, a)[:2], pol(3.98, a)[:2], pol(3.98, a+st)[:2], pol(3.78, a+st)[:2]], 2.95, 3.70, 'low') for st in [(a1-a0)/max(1, round((a1-a0)/18))] for a in np.arange(a0, a1-.01, st)]

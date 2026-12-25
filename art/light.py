@@ -144,4 +144,12 @@ def saturnino():
         return 'sathall'
     warm = dict(sathall=(1., .80, .50), satbooth=(1., .78, .46), satceil=(1., .90, .72), satoven=(1., .62, .30), satout=(1., .82, .54), satsign=(1., .86, .55))
     bake('saturnino', list(warm), group, arg('--h', .35), arg('--rays', 80), warm, cy-4.4, cy+12.2, lambda c, n: 5. if n == 'satsign' else 2.2, rect=(cx-14.2, cz-14.2, 28.4, 28.4), skymax=.30, also=('town', lambda q: (np.hypot(q[0]-cx, q[2]-cz) < 14.6) & (q[1] > cy-4.8)))
-if __name__ == '__main__': {'town': town, 'saturnino': saturnino, 'meridian': meridian, '_lane': lambda: town('_lane')}[sys.argv[1]]()
+def piece(name):
+    """a piece of some other neighbourhood, on its own in the dark. No dome, and nobody to switch it off at bedtime: indoors, outdoors, and anything that isn't a bulb"""
+    J = json.load(open(f'{A}/{name}.json')); indoor = {tuple(l[:3]): l[5] if len(l) > 5 else 0 for l in J['lamps']}; y0, y1 = J['span']
+    def group(p, n, c, sky):
+        if cool(c): return 'signs'
+        if n.startswith('room') or (n == 'lamp' and indoor.get(tuple(round(float(x), 2) for x in p), 0)): return 'homes'
+        return 'street'
+    warm = dict(street=(1., .80, .50), signs=(.5, .8, .8), homes=(1., .82, .52)); bake(name, list(warm), group, arg('--h', .5), arg('--rays', 64), warm, y0, y1, lambda c, n: 1.6 if n == 'windows' else 6. if cool(c) else 2.2)
+if __name__ == '__main__': {'town': town, 'saturnino': saturnino, 'meridian': meridian, '_lane': lambda: town('_lane')}.get(sys.argv[1], lambda: piece(sys.argv[1]))()

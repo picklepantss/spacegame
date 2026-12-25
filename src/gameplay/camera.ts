@@ -44,7 +44,7 @@ export class Rig {
       this.tp = damp(this.tp, this.tip, 4, dt); if (Math.abs(this.tp) > 0.001) c.rotateZ(this.tp); c.fov = 2 * Math.atan(Math.tan(rad(s.fov / 2)) * k) * 180 / Math.PI; c.updateProjectionMatrix(); c.updateMatrixWorld(); return
     }
     if (this.orbit) { // a cut, then a slow drift, with a little say in it
-      const o = this.orbit; this.oy = clamp(this.oy - look.x * 0.6, -o.sway, o.sway); this.op = clamp(this.op + look.y * 0.6, -0.35, 0.5); const y = o.yaw + this.oy, t = 0.17 + this.op, r = o.r * (this.portrait ? 1.22 : 1); this.yaw = wrap(y); this.pitch = rad(5); this.px.copy(target); this.free = 1; this.pull = r
+      const o = this.orbit; if (o.from) { const w = Math.atan2(o.from.x - o.p.x, o.from.z - o.p.z); o.yaw += wrap(w - o.yaw) * (1 - Math.exp(-5 * dt)) } this.oy = clamp(this.oy - look.x * 0.6, -o.sway, o.sway); this.op = clamp(this.op + look.y * 0.6, -0.35, 0.5); const y = o.yaw + this.oy, t = 0.17 + this.op, r = o.r * (this.portrait ? 1.22 : 1); this.yaw = wrap(y); this.pitch = rad(5); this.px.copy(target); this.free = 1; this.pull = r
       if (o.from) { const f = o.from, d = Math.hypot(f.x - o.p.x, f.z - o.p.z); this.cam.position.copy(f); this.cam.rotation.set(Math.atan2(o.p.y + o.h - f.y, d) - this.op * 0.5, y, 0, 'YXZ'); this.cam.fov = this.fov + (this.portrait ? 12 : 8); this.cam.updateProjectionMatrix(); this.cam.updateMatrixWorld(); return }
       this.cam.position.set(o.p.x + Math.sin(y) * Math.cos(t) * r, o.p.y + o.h + Math.sin(t) * r, o.p.z + Math.cos(y) * Math.cos(t) * r); this.cam.rotation.set(-t, y, 0, 'YXZ'); this.cam.fov = this.fov + 4; this.cam.updateProjectionMatrix(); this.cam.updateMatrixWorld(); return
     }
@@ -78,7 +78,8 @@ export class Rig {
   private room(a: THREE.Vector3, b: THREE.Vector3, r: number, thin = true) { return Math.min(this.col.sweep(a, b, r, thin), this.col.sweep(a, b, 0.09, thin)) } private behind = 0
   /** the way round, nearest to now, that you could stand this far back from him */
   open(p: THREE.Vector3, h: number, d: number, pitch = 0.06) { const a = p.clone(); a.y += h; let best = -9, yaw = this.yaw; for (const o of [0, 0.35, -0.35, 0.7, -0.7, 1.1, -1.1, 1.5, -1.5, 2, -2, 2.6, -2.6, 3.1]) { const y = this.yaw + o, e = a.clone().add(new THREE.Vector3(Math.sin(y) * d, Math.sin(pitch) * d, Math.cos(y) * d)), s = Math.min(1, this.room(a, e, 0.3), this.shut(a, e)) * 2 - Math.abs(o) * 0.22; if (s > best) { best = s; yaw = y } } return wrap(yaw) }
-  get gap() { return this.pull }
+  /** how far off he is. On the way from one place to another, from wherever it's got to */
+  get gap() { return this.bt < 1 ? Math.max(this.pull, Math.hypot(this.cam.position.x - this.px.x, this.cam.position.y - this.px.y - 0.9, this.cam.position.z - this.px.z)) : this.pull }
   /** somebody's come to see you, and you haven't got your hands on anything: look round. Touch anything and it stops */
   glance(p: () => THREE.Vector3) { this.minding = 5; this.mind.copy(p()); if (this.still < 0.8 || this.idle < 1.2 || this.shot || this.focus || this.orbit || this.scope) return; this.toward = p; this.towardT = 3.2 } private toward: (() => THREE.Vector3) | null = null; private towardT = 0; private still = 0
   /** somebody's talking, and his own great head is in the way: lean round it */

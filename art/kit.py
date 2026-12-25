@@ -83,19 +83,26 @@ def cut(s, *cutters):
     for c in cs: me = c.data; bpy.data.objects.remove(c); bpy.data.meshes.remove(me)
     return mend(r)
 def volume(s): return float(np.einsum('ij,ij->i', s.P[:, 0], np.cross(s.P[:, 1], s.P[:, 2])).sum()/6)
+def wound(P, q):
+    """how many times a surface goes round each point: 1 inside, 0 out"""
+    a, b, c = (P[None, :, i]-q[:, None] for i in range(3)); la, lb, lc = (np.linalg.norm(x, axis=2) for x in (a, b, c)); return np.arctan2(np.einsum('ijk,ijk->ij', a, np.cross(b, c)), la*lb*lc+(a*b).sum(2)*lc+(b*c).sum(2)*la+(c*a).sum(2)*lb).sum(1)/TAU
 def carve(s, *cutters):
     """cut many holes in one body, checking each: the volume that goes must be the volume that was there"""
     v = volume(s); lo, hi = s.P.reshape(-1, 3).min(0), s.P.reshape(-1, 3).max(0)
     for c in cutters:
         a, b = c.P.reshape(-1, 3).min(0), c.P.reshape(-1, 3).max(0)
         if (a > hi).any() or (b < lo).any(): continue
-        room = min(np.prod(np.minimum(b, hi)-np.maximum(a, lo)), volume(c))+.05; best = None
+        room = min(np.prod(np.minimum(b, hi)-np.maximum(a, lo)), volume(c))+.05; best = None; q = np.random.default_rng(5).uniform(np.maximum(a, lo), np.minimum(b, hi), (150, 3)); q = q[(wound(c.P, q) > .5)]; q = q[wound(s.P, q) > .5][:40] if len(q) else q # some of what has to go
         for solver, j in (('MANIFOLD', 0), ('EXACT', 0), ('MANIFOLD', 3e-4), ('EXACT', 7e-4), ('EXACT', 2e-3)):
             us = np.unique(np.r_[s.c, c.c]); ob = to_obj(s, used=us); co = to_obj(c.copy().move(j, -j*.7, j*.4), 'cut', us); m = ob.modifiers.new('x', 'BOOLEAN'); m.operation = 'DIFFERENCE'; m.object = co; m.solver = solver
             bpy.context.view_layer.update(); r = from_obj(ob, s); me = co.data; bpy.data.objects.remove(co); bpy.data.meshes.remove(me); w = volume(r)
-            if len(r.P) and v-room <= w <= v+.02: best = r; break
+            if len(r.P) and v-room <= w <= v+.02:
+                left = (wound(r.P, q) > .5).mean() if len(q) else 0.
+                if best is None or left < best[2]: best = (r, w, left)
+                if left < .04: break
         if best is None: print('  carve: gave up on a cutter', round(v, 2), round(w, 2), round(room, 2)); continue
-        s, v = best, w
+        if best[2] >= .04: print('  carve: only got some of it out', round(best[2], 2), 'at', np.round((a+b)/2, 1))
+        s, v = best[:2]
     ob = to_obj(s); bpy.context.view_layer.update(); m = ob.modifiers.new('d', 'DECIMATE'); m.decimate_type = 'DISSOLVE'; m.angle_limit = math.radians(.6); m.delimit = {'MATERIAL'}; r = from_obj(ob, s)
     return mend(r if abs(volume(r)-v) < .05 else s)
 def mend(s, eps=.004):

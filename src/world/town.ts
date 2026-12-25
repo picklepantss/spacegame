@@ -40,6 +40,8 @@ export class Town {
   }
   /** this district's light map is the one on the ground */
   activate() { this.air?.use(); setLook(look.id, this.air); U.uGround.value = this.light; U.uGroundRect.value.fromArray(this.data.rect); U.uSoft.value = this.soft }
+  /** give the graphics card all of it back. It can't be shown again */
+  free() { this.g.removeFromParent(); this.g.traverse(o => (o as THREE.Mesh).geometry?.dispose()); this.light.dispose(); this.state.dispose(); this.air?.free() }
   /** hang whatever moves */
   protected fit() {}
   private windows() {

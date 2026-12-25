@@ -37,6 +37,8 @@ export class Air {
   use() { U.uAirA.value = this.A; U.uAirB.value = this.B; U.uAirO.value.fromArray(this.o); U.uAirG.value.fromArray(this.gap); const { h, dim: d } = this; U.uAirS.value.set(1 / (h * d[0]), 1 / (h * d[1]), 1 / (h * d[2])) }
   /** or the one hung up inside it */
   up() { U.uUpA.value = this.A; U.uUpB.value = this.B; U.uUpO.value.fromArray(this.o); const { h, dim: d } = this; U.uUpS.value.set(1 / (h * d[0]), 1 / (h * d[1]), 1 / (h * d[2])) }
+  /** nobody's coming back here */
+  free() { this.A.dispose(); this.B.dispose() }
   private cell(p: THREE.Vector3) { const { o, h, dim: d, gap: g } = this, i = [p.x, p.y - (p.y > g[1] ? g[1] - g[0] : 0), p.z].map((v, k) => Math.max(0, Math.min(d[k] - 1, Math.floor((v - o[k]) / h)))); return (i[0] * d[1] + i[1]) * d[2] + i[2] }
   /** which way does the light come from, here? Its length is how much there is */
   from(p: THREE.Vector3, out: THREE.Vector3) { const q = this.cell(p) * 4, b = this.b; return out.set(b[q] - 127.5, b[q + 1] - 127.5, b[q + 2] - 127.5).divideScalar(127.5).multiplyScalar(this.at(p)) }

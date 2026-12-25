@@ -51,9 +51,27 @@ The older look is still there: pause, then **Colours**.
 
 ## Who's there
 
-Nine new kinds of neighbour, drawn a kind at a time so that fifty of them cost very little. They belong to homes and have reasons to be where they are. They eat, argue, knit, wave, get caught staring, and miss trams. `src/life/party.ts` is people who came together and are talking about it; `src/gameplay/folk.ts` is who lives where; `src/gameplay/outdoors.ts` is who's out. The restaurant will be made of the same parts.
+Nine new kinds of neighbour, drawn a kind at a time so that fifty of them cost very little. They belong to homes and have reasons to be where they are. They eat, argue, knit, wave, get caught staring, and miss trams. `src/life/party.ts` is people who came together and are talking about it; `src/gameplay/folk.ts` is who lives where; `src/gameplay/outdoors.ts` is who's out.
+
+The restaurant and the models are made of the same parts.
+
+## Saturnino's
+
+The kitchen lamp of the whole neighbourhood. A lamp shade the size of a house hangs over the Parade, and you have dinner inside it.
+
+- **Getting in:** a corkscrew lift from outside Nino's. No loading. The street is still going on underneath, and people in the street can see the families in its windows go by.
+- **The room:** the kitchen is in the middle, with the counter round it and a slide down from the deck above. The booths are on the outside ring, by the windows, and the ring turns once every nine minutes, because nobody has ever found the switch.
+- **Two evenings:** seven o'clock, about eighty people in fourteen parties; and nearly closing, a dozen, with the lamps down. Everybody has somebody they came with, something to eat and something to talk about.
+- **What happens:** a birthday, a robot waiter who does exactly what he's told, a pudding that leaves, a tower of plates, the bill, a choir who can't help it. One at a time, and never while you're in the middle of something.
+- **What you can do:** dinner with your friends at booth seven, a stool at the counter where Basil learns your usual, orders for the robot, the slide, the ladder, and waving at your own house from up there.
+
+`upstairs.ts` is the ring, the lift and the light. `evening.ts` is who's in and what's on the tables. `goings.ts` is what happens. `dinner.ts`, `counter.ts` and `orders.ts` are what you do. `sat-cast.ts` is everybody's names.
 
 ## The other neighbourhoods
+
+Six of them now exist as **models to choose from**: a real piece of each, at its real size, cut out and floating, with families in the windows. The game's first screen has a button for them. They're made in `art/slices.py`; `src/gameplay/shelf-cast.ts` is who lives there and what they say.
+
+Each one answers the same question: where is your front door, and what's outside it?
 
 One at a time, and each has to be recognisable from a small corner of a screenshot.
 
@@ -61,7 +79,7 @@ One at a time, and each has to be recognisable from a small corner of a screensh
 | --- | --- | --- |
 | **Perigee** | A main street and winding lanes | Everybody knows your mum |
 | **Meridian Towers** | A thousand homes, stacked. Built | You have a favourite lift |
-| **Aurora Gardens** | Terraces where the garden is the roof of the home below. Half made, on hold | Somebody's carrots are your ceiling |
+| **Aurora Gardens** | Terraces where the garden is the roof of the home below | Somebody's carrots are your ceiling |
 | **Old Perigee** | The first bit they built. Crooked, patched, shops underneath | Everything has been something else |
 | **Celestial Heights** | The hill with the view, and rules about bins | You mustn't touch the hedge |
 | **The Rim** | Homes that hang off the edge, looking down at stars | Dropped things are gone |
@@ -70,14 +88,17 @@ One at a time, and each has to be recognisable from a small corner of a screensh
 
 ## What has been checked, and what hasn't
 
-**Checked, on a computer pretending to be a phone and a desktop:** the whole loop walked with the real controls, 280 m, no errors; every home from the street and from inside; the game of It, joining and catching; the older regression scripts; the built version loading at phone size, upright and sideways. A frame of thinking costs about 1.5 ms with everybody in.
+**Checked, on a computer pretending to be a phone and a desktop:** the whole loop walked with the real controls, 280 m, no errors; every home from the street and from inside; the game of It, joining and catching; the older regression scripts; the built version loading at phone size, upright and sideways. A frame of thinking costs about 1.5 ms on the street and under 3 ms in the full restaurant.
 
-**Not checked:** a real phone. How smooth it is there is a guess, and it is the most important thing nobody has looked at. Also unwatched: a full pizza round and the guests' visit in the new layout, and the tram coming back.
+In the restaurant: both evenings left running with no errors, every incident watched from beginning to end, dinner ordered and eaten, the counter, the robot's orders, the lift both ways up a phone. In the models: every view of all six, by touch, on both shapes of phone, and starting the game afterwards.
+
+**Not checked:** a real phone. How smooth it is there is a guess, and it is the most important thing nobody has looked at. The sound has been measured, not listened to. Also unwatched: a full pizza round and the guests' visit in the new layout, and the tram coming back.
 
 ## Next
 
-1. **Saturnino's**: a big round family restaurant hanging over the Parade, with the kitchen in the middle and the booths by the windows slowly going round. Quiet late, packed at seven.
-2. Models of the other neighbourhoods, to choose from.
+1. **Choosing.** The look, the lanes, the restaurant, and which neighbourhood gets built next. Nothing goes into the live game before that.
+2. A real phone, and whatever it says about speed.
 3. More room and more life inside Ham's house, and the towers' great hall.
+4. The neighbourhood that was chosen, as a place to walk round.
 
 To look at it: `git switch art-direction`, `npm install`, `npm run dev`.

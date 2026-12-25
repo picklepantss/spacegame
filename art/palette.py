@@ -67,6 +67,18 @@ PAL = dict(
     cap='#5b63b8', caplt='#8b95de', capdk='#3d437f', cap2='#4f8a81', cap2lt='#84c0ab', cap2dk='#33605c', pale='#c9a8b4', paledk='#a07f92', tulip='#d8604f', tulipmd='#f08a62', tuliplt='#ffd08a', blade='#8a9c4d', bladedk='#55653b', blade2='#697940', blade2dk='#42512f', tram='#eaa723', tramdk='#b87515', tramlt='#ffd25a', shade='#6b3f2a', edge='#4f827e', edgedk='#396461', edgelt='#6fa39c',
     # Saturnino's, upstairs
     satfloor='#bd9c89', satfloor2='#ab8a78', satfloordk='#957868', satstone='#a59388', satstonelt='#bda99b', satstonedk='#84736a', satteal='#205d61', sattealdk='#17434a', satteallt='#31797a', satred='#d14a35', satreddk='#a53626', satredlt='#e3624b', satseat='#1c6b6d', satseatdk='#145254', satceil='#ead4b2', satceil2='#d9bf9a', satbrass='#d8a13f', sattable='#e0c8a8', satcream='#f2e0c1', satglow='#fff1a4',
+    # the other neighbourhoods. The Rim: deep water, boat varnish, and rope in the colour you can see from a rescue ship
+    rima='#3d7076', rimalt='#578d8f', rimadk='#27505a', rimb='#dcc7a4', rimblt='#ecdcbc', rimbdk='#b69e7e', rimc='#6e4a72', rimclt='#8d6690', rimo='#e27c3c', rope='#e8a552', ropedk='#b9762f',
+    # Habitat District: painted by people who were going somewhere
+    haba='#ecb540', habalt='#f7cd6c', habadk='#c08b28', habb='#e2705a', habblt='#f0957c', habbdk='#b74f3e', habc='#68aac8', habclt='#8fc6da', habcdk='#46819f', habd='#86bd99', habdlt='#a9d6b7', habddk='#5e9575', habcream='#f0dfc0', habcreamlt='#f9ecd2', habcream2='#cdb893', plank='#c79869', plankdk='#9a6c45', floaty='#4c7390',
+    # Old Perigee: whatever was left over, and copper on top
+    ox='#93473f', oxlt='#b06457', oxdk='#6c322e', och='#c2924a', ochlt='#d9ae66', ochdk='#94692f', bot='#3b6450', botlt='#557f69', botdk='#284739', pla='#d2b896', plalt='#e6d0b0', pladk='#aa9070', verd='#6fa792', verdlt='#98c6b2', verddk='#4b7f6d', oldwood='#74482f', oldwooddk='#53321f', cobble='#8c7873', cobbledk='#6d5c59',
+    # Comet Lane: undercoat, and the orange that means somebody will be back on Monday
+    prim='#a99fbe', primlt='#c6bdd7', primdk='#80769a', mnt='#a2cdb4', mntlt='#c0e0cc', mntdk='#76a389', hzo='#ee8a30', mud='#7b5f54', mudlt='#947466', muddk='#64493f', plas='#67ae4c', plaslt='#83c465', plasdk='#4b8a38', newroad='#5d5966',
+    # Celestial Heights: ivory, midnight, and a grass that has its own barber
+    ivo='#e3d3b8', ivolt='#f1e5cf', ivodk='#bca98f', mid='#31457a', midlt='#4d64a0', middk='#202e56', clip='#4f7a3c', cliplt='#7fa654', lawnp='#587f3c', lawnp2='#6f984a', pool='#3b86a8', poollt='#7cc0d4',
+    # Aurora Gardens: the inside of a shell, and everything that will grow in one
+    aur='#cfaca6', aurlt='#e4c8bd', aurdk='#a5847f', aurin='#f0cd8a', lawng='#5d8b4b', pond2='#3c7f93',
 )
 NAMES = list(PAL)
 IDX = {n: i for i, n in enumerate(NAMES)}
