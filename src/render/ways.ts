@@ -38,9 +38,15 @@ export const WAYS_F = /* glsl */`
     vec4 a = airA(W + N * 0.25 + R * reach); vec3 e = mix(uDim, uAmb, a.a); float up = R.y, w = mix(0.13, 0.42, blurred), band = exp(-(up - 0.05) * (up - 0.05) / (w * w));
     vec3 room = e * mix(uFloor * 0.8, uDome * 1.2, smoothstep(-0.7, 0.8, up)), space = e * (vec3(0.26, 0.28, 0.34) + vec3(1.75, 1.68, 1.55) * band + uFloor * 0.9 * smoothstep(0.1, -0.6, up));
     return mix(room, space, smoothstep(0.30, 0.85, a.a)) + mix(vec3(lum(a.rgb)), a.rgb, 0.75) * mix(0.75, 0.55, blurred); }
+  float dab(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); vec4 h = fract(sin(vec4(dot(i, vec2(127.1, 311.7)), dot(i + vec2(1.0, 0.0), vec2(127.1, 311.7)), dot(i + vec2(0.0, 1.0), vec2(127.1, 311.7)), dot(i + 1.0, vec2(127.1, 311.7)))) * 43758.5453); return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y); }
+  /** a lawn. Some of it's greener than the rest, and somebody's been up and down it on a Sunday. Next door go up and down the other way */
+  vec3 lawn(vec3 base, vec3 W) {
+    vec2 q = W.xz, e = q - (q.x < -28.5 ? vec2(-51.6, -6.0) : vec2(5.5, -12.0)); float se = floor(atan(e.y, e.x) * 1.2732 + 0.35), an = (se + 0.15) / 1.2732, s = dot(q, vec2(-sin(an), cos(an))) / 1.25, fw = min(fwidth(s), 0.8), st = smoothstep(0.40 - fw, 0.60 + fw, abs(fract(s) - 0.5) * 2.0), big = dab(q * 0.19) * 0.62 + dab(q * 0.47 + 9.0) * 0.38;
+    base *= 1.0 + (st - 0.5) * 0.085 * (1.0 - smoothstep(0.35, 0.8, fw)); return base * mix(vec3(0.88, 0.935, 0.98), vec3(1.11, 1.055, 0.93), smoothstep(0.24, 0.76, big));
+  }
   /** the same surface, once it's known what it's made of. m: 0 plaster 1 hull 2 enamel 3 rubber 4 cloth 5 floor 6 leaf 7 bright metal 8 wood 9 glazed */
   vec3 stuffPlace(vec3 base, vec3 N, vec3 W, float ao, float occ, float shut, float m) {
-    bool cloth = m > 3.5 && m < 4.5, leaf = m > 5.5 && m < 6.5; vec4 form = uFormW; if (cloth) form.y += 0.35; if (leaf) form.y += 0.55;
+    bool cloth = m > 3.5 && m < 4.5, leaf = m > 5.5 && m < 6.5; vec4 form = uFormW; if (cloth) form.y += 0.35; if (leaf) { form.y += 0.55; if (N.y > 0.72 && W.y < 1.3) base = lawn(base, W); }
     Lit t = arriving(N, W, 0.34, ao, occ, shut, form); vec3 p = pow(base, vec3(2.2)), V = normalize(cameraPosition - W), c = p * (t.s + t.k + t.l), li = t.l * t.dl;
     float nv = max(dot(N, V), 0.0), f = 1.0 - nv, h1 = max(dot(N, normalize(V + uKey)), 0.0), h2 = max(dot(N, normalize(V + t.d)), 0.0);
     if (m < 0.5) c += (t.k * pow(h1, 14.0) + li * pow(h2, 12.0)) * 0.035 + (t.s + t.l * 0.35) * pow(f, 4.0) * 0.20 * ao;

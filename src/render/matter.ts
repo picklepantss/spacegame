@@ -15,7 +15,7 @@ const OF: [Stuff, string][] = [
   ['rubber', 'bump+ gasket+ rubber black tread seal* hazardk benchleg wheel'],
   ['cloth', 'cushion+ rug* sheet+ cloth cloth2 cloth3 cloth4 cloth5 towel* carpet+ awnwhite satseat+ plush* sky+ petal3'],
   ['floor', 'floor* road road2 street+ pave+ deck plaza walk mfloor+ mfloor2 satfloor+ satfloor2 livfloor hallfloor kitfloor bedfloor parfloor aptfloor* newroad hatch deckin* tile+ tile2 cobble+ kerb curb'],
-  ['leaf', 'leaf* leafy+ bush* fern+ fern2+ fern3+ frond* moss+ lawn* felt+ lily+ lime+ blade+ blade2+ citytr* pale+ cap+ cap2+ tulip* stalk plum+ och+ verd+ alien*'],
+  ['leaf', 'leaf* leafy+ bush* fern+ fern2+ fern3+ frond* moss+ lawn* felt+ lily+ lime+ blade+ blade2+ citytr* pale+ cap+ cap2+ tulip* stalk plum+ och+ verd+ alien* tuft+'],
   ['metal', 'frm+ chrome+ metal+ steel brass rail+ satbrass pipe pipe2 bot+ grey+ spark* trim+'],
   ['wood', 'wood+ plank+ oldwood+ trimin shelfin* crust*'],
   ['glazed', 'glassblue screen* glassdoor soap ice*'],

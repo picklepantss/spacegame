@@ -9,6 +9,7 @@ import { paintTexture, strokeTexture, U } from '../render/shared'
 import { Collide } from './collide'
 import { Plants } from './plants'
 import { SHADOWS } from './shadows'
+import { ROOMS, uRoom } from './rooms'
 import { pools, spill } from './spill'
 import { Door, Lamp, type How, type Noise } from './doors'
 
@@ -51,12 +52,12 @@ export class Town {
   protected fit() {}
   private windows() {
     const m = this.nodes.get('windows') as THREE.Mesh
-    m.material = new THREE.ShaderMaterial({ uniforms: { uState: { value: this.state }, uTime: U.uTime, uStyle: U.uStyle }, vertexShader: `attribute vec4 color; attribute vec4 _fx; uniform highp sampler2D uState; varying vec3 vC; varying float vL; varying vec3 vW; void main() { vC = color.rgb; vL = texelFetch(uState, ivec2(int(_fx.x * 255.0 + 0.5), 1), 0).x; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
-      fragmentShader: `varying vec3 vC; varying float vL; varying vec3 vW; uniform float uStyle; void main() { float q = fract((vW.x + vW.z) * 0.33 + vW.y * 0.42), f = fwidth(q); float s = smoothstep(0.55 - f, 0.55 + f, q); vec3 on = vC * mix(vec3(0.97, 0.90, 0.86), vec3(1.0, 1.02, 1.12), s), off = mix(vec3(0.20, 0.20, 0.31), vec3(0.25, 0.25, 0.38), s) * mix(1.0, 0.7, step(vC.g, 0.6)); if (uStyle > 0.5) off = mix(vec3(0.13, 0.17, 0.20), vec3(0.17, 0.22, 0.25), s); gl_FragColor = vec4(mix(off, on, vL), 1.0); }` })
+    m.material = new THREE.ShaderMaterial({ uniforms: { uState: { value: this.state }, uTime: U.uTime, uStyle: U.uStyle, uMatter: U.uMatter }, vertexShader: `attribute vec4 color; attribute vec4 _fx; uniform highp sampler2D uState; varying vec3 vC; varying float vL; varying float vI; varying vec3 vW; void main() { vC = color.rgb; vI = floor(_fx.x * 255.0 + 0.5); vL = texelFetch(uState, ivec2(int(_fx.x * 255.0 + 0.5), 1), 0).x; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+      fragmentShader: `varying vec3 vC; varying float vL; varying float vI; varying vec3 vW; uniform float uStyle, uMatter; void main() { float q = fract((vW.x + vW.z) * 0.33 + vW.y * 0.42), f = fwidth(q); float s = smoothstep(0.55 - f, 0.55 + f, q); vec3 on = vC * mix(vec3(0.97, 0.90, 0.86), vec3(1.0, 1.02, 1.12), s), off = mix(vec3(0.20, 0.20, 0.31), vec3(0.25, 0.25, 0.38), s) * mix(1.0, 0.7, step(vC.g, 0.6)); if (uStyle > 0.5) off = mix(vec3(0.13, 0.17, 0.20), vec3(0.17, 0.22, 0.25), s); if (uMatter > 0.5) { float h = fract(sin(floor(vI + 0.5) * 12.9898) * 43758.5453); vec3 w = h < 0.45 ? vec3(0.93, 0.80, 0.56) : h < 0.75 ? vec3(0.84, 0.82, 0.76) : h < 0.90 ? vec3(0.70, 0.82, 0.84) : vec3(0.90, 0.68, 0.58); on = mix(on, w * mix(0.86, 1.04, s), 0.72) * mix(0.62, 1.0, fract(h * 7.0)); off = mix(vec3(0.075, 0.098, 0.145), vec3(0.11, 0.14, 0.20), s); } gl_FragColor = vec4(mix(off, on, vL), 1.0); }` })
   }
   private glass() {
-    const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uStyle: U.uStyle }, vertexShader: `varying vec3 vW; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
-      fragmentShader: `varying vec3 vW; uniform float uStyle; void main() { float q = fract((vW.x + vW.z) * 0.42 + vW.y * 0.5), f = fwidth(q); float s = smoothstep(0.62 - f, 0.62 + f, q) * (1.0 - smoothstep(0.80 - f, 0.80 + f, q)); float d = distance(cameraPosition, vW); gl_FragColor = uStyle > 0.5 ? vec4(1.0, 0.86, 0.62, 0.015 + 0.10 * smoothstep(6.0, 26.0, d) + 0.07 * s) : vec4(1.0, 0.80, 0.30, 0.10 + 0.24 * smoothstep(3.0, 13.0, d) + 0.10 * s); }` })
+    const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uStyle: U.uStyle, uMatter: U.uMatter }, vertexShader: `varying vec3 vW; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+      fragmentShader: `varying vec3 vW; uniform float uStyle, uMatter; void main() { float q = fract((vW.x + vW.z) * 0.42 + vW.y * 0.5), f = fwidth(q); float s = smoothstep(0.62 - f, 0.62 + f, q) * (1.0 - smoothstep(0.80 - f, 0.80 + f, q)); float d = distance(cameraPosition, vW); gl_FragColor = uStyle > 0.5 ? vec4(1.0, 0.86, 0.62, 0.015 + 0.10 * smoothstep(6.0, 26.0, d) + 0.07 * s) : vec4(1.0, 0.80, 0.30, 0.10 + 0.24 * smoothstep(3.0, 13.0, d) + 0.10 * s); if (uMatter > 0.5) gl_FragColor = vec4(mix(vec3(0.30, 0.38, 0.50), vec3(0.86, 0.94, 1.0), s), 0.03 + 0.05 * smoothstep(6.0, 26.0, d) + 0.09 * s); }` })
     for (const [k, o] of this.nodes) if (/glass$/.test(k)) { (o as THREE.Mesh).material = m; o.renderOrder = 3 }
     // domes and parcel tubes: a clear rim, a window-shaped glint, and otherwise good manners
     const bub = this.nodes.get('bubbles') as THREE.Mesh | undefined; const clear = (this.clear = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.FrontSide, vertexShader: `varying vec3 vN; varying vec3 vV; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vN = mat3(modelMatrix) * normal; vV = cameraPosition - w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
@@ -71,9 +72,10 @@ export class Town {
     // one in nine has steamed up. Not his, though, nor Early's: there are people in there you know
     const q = m.geometry.getAttribute('position'), own = new Set<number>(), p = new THREE.Vector3(), mine = ['room6', 'room1'].filter(n => n in this.data.anchors).map(n => this.at(n)); for (let i = 0; i < q.count; i++) { p.fromBufferAttribute(q, i).applyMatrix4(m.matrixWorld); if (mine.some(a => Math.hypot(a.x - p.x, a.z - p.z) < 7.6)) own.add(Math.round(c.getX(i) * 255)) }
     this.kinds.forEach((k, i) => { const v = this.paneGoal[i]; v.set(k === 3 ? 1 : k === 0 && i % 9 === 4 && !own.has(i) ? 1 : 0, k === 1 ? 0.42 : k === 2 ? [0.55, 1, 0.75][i % 3] : k === 5 ? 0.45 : 1); this.pane[i].copy(v) })
-    m.renderOrder = 3; m.material = new THREE.ShaderMaterial({ transparent: true, side: THREE.DoubleSide, uniforms: { uState: { value: this.state }, uPower: U.uPower, uTime: U.uTime, uReach: this.reach, uStyle: U.uStyle }, vertexShader: `attribute vec4 color; uniform highp sampler2D uState; varying vec2 vU; varying vec2 vH; varying float vK; varying vec4 vS; varying vec3 vW; varying float vI; void main() { vI = color.r * 255.0; vU = uv; vH = color.yz * 255.0 / vec2(30.0, 60.0); vK = floor(color.a * 255.0 / 20.0 + 0.5); vS = texelFetch(uState, ivec2(int(color.r * 255.0 + 0.5), 0), 0); vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
-      fragmentShader: `varying vec2 vU; varying vec2 vH; varying float vK; varying vec4 vS; varying vec3 vW; varying float vI; uniform float uPower, uTime, uReach, uStyle;
+    m.renderOrder = 3; m.material = new THREE.ShaderMaterial({ transparent: true, side: THREE.DoubleSide, uniforms: { uState: { value: this.state }, uPower: U.uPower, uTime: U.uTime, uReach: this.reach, uStyle: U.uStyle, uMatter: U.uMatter, uRoom }, vertexShader: `attribute vec4 color; uniform highp sampler2D uState; varying float vT; varying vec2 vU; varying vec2 vH; varying float vK; varying vec4 vS; varying vec3 vW; varying float vI; void main() { vI = color.r * 255.0; vU = uv; vH = color.yz * 255.0 / vec2(30.0, 60.0); vK = floor(color.a * 255.0 / 20.0 + 0.5); vS = texelFetch(uState, ivec2(int(color.r * 255.0 + 0.5), 0), 0); vT = texelFetch(uState, ivec2(int(color.r * 255.0 + 0.5), 1), 0).y; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+      fragmentShader: `varying float vT; varying vec2 vU; varying vec2 vH; varying float vK; varying vec4 vS; varying vec3 vW; varying float vI; uniform float uPower, uTime, uReach, uStyle, uMatter;
         ${SHADOWS}
+        ${ROOMS}
         float ln(float d, float w) { float f = fwidth(d); return 1.0 - smoothstep(w, w + f * 1.2, abs(d)); }
         void main() {
           float d = distance(cameraPosition, vW), away = smoothstep(uReach * 0.72, uReach, d), side = gl_FrontFacing ? 1.0 : 0.0, wide = clamp(d * 0.0016, 0.007, 0.05);
@@ -92,9 +94,15 @@ export class Town {
             fog *= mix(1.0, 1.05, gl) * mix(0.55, 1.0, uPower); c = vec4(vec3(1.0, 0.93, 0.76), (0.02 + 0.15 * gl) * mix(0.35, 1.0, side));
           }
           fog = mix(vec3(0.115, 0.100, 0.175) * mix(1.0, 1.25, gl), fog, vS.w); // out like a light
+          if (uMatter > 0.5) { // a room with a back to it, and a sheet of glass that knows it's glass
+            vec3 px = dFdx(vW), py = dFdy(vW); vec2 ux = dFdx(vU), uy = dFdy(vU); float det = ux.x * uy.y - ux.y * uy.x; det = abs(det) < 1e-9 ? 1e-9 : det; vec3 T = normalize((px * uy.y - py * ux.y) / det), B = normalize((py * ux.x - px * uy.x) / det), V = normalize(vW - cameraPosition); vec3 v = vec3(dot(V, T), dot(V, B), abs(dot(V, normalize(cross(T, B)))));
+            float ed = min(vH.x - abs(vU.x), vH.y - abs(vU.y)), lip = 1.0 - smoothstep(0.0, 0.20, ed), graze = pow(1.0 - clamp(v.z, 0.0, 1.0), 3.0), seen = max(vS.x, away);
+            s0 = vec3(0.46, 0.52, 0.58); s1 = vec3(0.56, 0.62, 0.68); c = vec4(mix(vec3(0.16, 0.21, 0.30), vec3(0.82, 0.92, 1.0), gl * 0.9), (0.02 + 0.11 * gl + 0.30 * graze + 0.16 * lip * (1.0 - gl)) * mix(0.35, 1.0, side));
+            if (seen > 0.02 && side > 0.5) { fog = cabin(vU, vH, v, floor(vI + 0.5) + floor(vH.x * 4.0) * 3.7, vT, vS.z, vS.w * mix(0.55, 1.0, uPower), uTime); fog = mix(fog, vec3(0.80, 0.90, 1.0), gl * 0.07); fog = mix(fog, vec3(0.10, 0.14, 0.22), 0.45 * graze) * (1.0 - 0.28 * lip); }
+          }
           if (vK > 4.5) c.a *= 1.0 - smoothstep(0.3, 0.9, vS.y); // this one has no glass in it when it is up
           c = mix(c, vec4(fog, 0.97), max(vS.x, away * (vK > 4.5 ? 1.0 - vS.y : 1.0)) * mix(0.6, 1.0, side));
-          vec3 ink = vec3(0.055, 0.045, 0.080);
+          vec3 ink = uMatter > 0.5 ? vec3(0.20, 0.235, 0.31) : vec3(0.055, 0.045, 0.080);
           if (vK > 0.5 && vK < 1.5 && vS.y < 0.995) {
             vec2 o = vU - vec2(-vH.x * 0.34, -vH.y * 1.04); float r = length(o), a = atan(o.y, o.x) + 0.30 * r / vH.x, top = 3.55 * (1.0 - vS.y), k = a / 0.36, i = floor(k), t = fract(k);
             float on = step(a, top); vec3 b = mix(s0, s1, step(0.5, fract(i * 0.5))) * mix(0.86, 1.06, t);
@@ -177,7 +185,7 @@ export class Town {
     for (let i = 0; i < this.kinds.length; i++) { const p = this.pane[i], g = this.paneGoal[i]; p.x = damp(p.x, g.x, 3, dt); const v = dt * (this.kinds[i] === 5 ? 5.5 : 0.5); p.y += Math.max(-v, Math.min(v, g.y - p.y)) }
     this.winT -= dt; if (this.winT < 0) { this.winT = rnd(3.5, 9); const i = Math.floor(rnd(this.data.windows)); this.winGoal[i] = this.winGoal[i] > 0.5 && this.winGoal.slice(0, this.data.windows).reduce((a, b) => a + b, 0) > this.data.windows * 0.72 ? 0 : 1 }
     for (let i = 0; i < this.win.length; i++) this.win[i] = damp(this.win[i], this.winGoal[i], 14, dt)
-    { const S = this.state.image.data as unknown as Float32Array; for (let i = 0; i < 256; i++) { S[i * 4] = this.pane[i].x; S[i * 4 + 1] = this.pane[i].y; S[i * 4 + 2] = this.who[i]; this.lamps[i] = damp(this.lamps[i], this.lampGoal[i], 24, dt); S[i * 4 + 3] = this.lamps[i]; S[1024 + i * 4] = this.win[i] } this.state.needsUpdate = true } if (this.gel) this.gel.visible = look.id === 'lamplit'
+    { const S = this.state.image.data as unknown as Float32Array; for (let i = 0; i < 256; i++) { S[i * 4] = this.pane[i].x; S[i * 4 + 1] = this.pane[i].y; S[i * 4 + 2] = this.who[i]; this.lamps[i] = damp(this.lamps[i], this.lampGoal[i], 24, dt); S[i * 4 + 3] = this.lamps[i]; S[1024 + i * 4] = this.win[i]; S[1025 + i * 4] = this.data.tones?.[i] ?? 0 } this.state.needsUpdate = true } if (this.gel) this.gel.visible = look.id === 'lamplit'
   }
 }
 /** Perigee Lane's own moving parts: the pizza, the shop doors, the dome gate, the vending machines and the swing. */

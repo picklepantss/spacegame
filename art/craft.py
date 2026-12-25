@@ -85,9 +85,9 @@ class Craft(Soft):
         for q in at_:
             zs = s.pz[(s.pz >= (s.foot+.03 if z[0] is None else z[0])) & (s.pz <= (s.H-.02 if z[1] is None else z[1]))]; zs = srt(zs, *[v for v in z if v is not None]); P = np.array([s.m(np.column_stack([np.full(len(zs), q+d), zs, np.full(len(zs), off)])) for d in (-w/2, w/2)]); s.W.add(s.F, Soup(_q(P.transpose(1, 0, 2), close=False), c, smooth=60, ink=180, hull=0).set(line=0))
         return s
-    def decal(s, g, c, off=.008, cut=.28):
+    def decal(s, g, c, off=.008, cut=.28, glow=0):
         """paint of any shape, laid on the wall where the wall is"""
-        T = poly_tris(g); n = len(T); P = tess(np.dstack([T, np.full(T.shape[:2], off)]), [], cut)[0] if n else np.zeros((0, 3, 3)); s.W.add(s.F, Soup(s.m(P.reshape(-1, 3)).reshape(-1, 3, 3), c, smooth=60, ink=180, hull=0).set(line=0)); return s
+        T = poly_tris(g); n = len(T); P = tess(np.dstack([T, np.full(T.shape[:2], off)]), [], cut)[0] if n else np.zeros((0, 3, 3)); s.W.add(s.F, Soup(s.m(P.reshape(-1, 3)).reshape(-1, 3, 3), c, smooth=60, ink=180, hull=0, glow=glow).set(line=0)); return s
     def hatchway(s, q, z, w=.8, h=.7, r=.2, c=None, handle=True):
         """a flush plate with somebody's lunch behind it"""
         P = rwin(q-w/2, q+w/2, z, z+h, r, r, 6); g = Polygon(P); s.decal(g.difference(g.buffer(-.022)), 'seam'); c and s.decal(g.buffer(-.022), c, .006)

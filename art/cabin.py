@@ -37,7 +37,7 @@ class Pass(Way):
     """a hole in a bulkhead: round at the corners, thick round the edge"""
     def __init__(s, *a, r=.34, **k): super().__init__(*a, **k); s.r = r
     def out(s, g=0., foot=0.): return grow2(rwin(-s.w/2, s.w/2, foot, s.h, s.r, .0, 7), g) if g else rwin(-s.w/2, s.w/2, foot, s.h, s.r, .0, 7)
-    def cutter(s): return front(s.out(), -s.d, s.d, 'trimdk', smooth=50, ink=180).rot('z', s.yaw).move(s.x, s.y, s.z)
+    def cutter(s): return front(s.out(0, .004), -s.d, s.d, 'trimdk', smooth=50, ink=180).rot('z', s.yaw).move(s.x, s.y, s.z)
     def line(s, W, F, th=.18, c='trim', wide=.13, lit=False):
         """the frame: a fat ring proud of both faces, a rubber lip, and (where there's no door) a light laid in the top of it"""
         G = F.sub(s.x, s.y, s.yaw, s.z); O = s.out(0, -.12); a = th/2; f = lambda d, y: (lambda q: np.column_stack([q[:, 0], np.full(len(q), y), q[:, 1]]))(grow2(O, d) if d else O); S_ = [(-.012, -a-.030), (.020, -a-.052), (wide-.035, -a-.052), (wide-.008, -a-.038), (wide, -a+.02)]
@@ -92,7 +92,7 @@ def snap(W, F, w=.34, h=.30, who=(('skin', 0, 1.),), back='cabinll', fr='trim', 
     G = F.sub(0, 0, 0, 0); W.add(G, *[x.rot('y', a) for x in (slab(rr(w+.07, h+.07, .05), -.035, .0, fr, .010), front(rr(w, h, .03), -.040, -.034, back, ink=180, hull=0), *[front(headshape(.46*w*s)+V(x*w, .02*h), -.045-.002*i, -.041, k, ink=180, hull=0, smooth=40) for i, (k, x, s) in enumerate(who)], *[cyl(.018*s, .004, 'white', 9, hull=0).rot('x', 90).move(x*w+sx*.19*w*s, -.046-.002*i, -.02*h) for i, (k, x, s) in enumerate(who) for sx in (-1, 1)])])
 def terminal(W, F, w=.62, h=.86):
     """the house, if you want to talk to it. It mostly does the shopping. F on the wall, at the height of its middle"""
-    W.add(F, slab(rr(w, h, .15, 0, 0, 7), -.10, .03, 'enamc', .03), slab(rr(w-.12, .40, .10, 0, .15, 6), -.120, -.08, 'seal', .012), front(rr(w-.19, .33, .07, 0, .15, 6), -.127, -.11, 'cabinn', ink=180, hull=0), lathe([(.095, 0), (.095, .02), (.082, .028)], 'trim', 28, caps=(False, False), smooth=40, ink=180).rot('x', 90).move(0, -.108, .15))
+    W.add(F, slab(rr(w, h, .15, 0, 0, 7), -.10, .03, 'enamc', .03), slab(rr(w-.12, .40, .10, 0, .15, 6), -.120, -.08, 'seal', .012), front(rr(w-.19, .33, .07, 0, .15, 6), -.127, -.11, 'cabinn', ink=180, hull=0))
     W.anchor('houseface', F, (0, -.131, .15), w=w-.20, h=.32)
     W.add(F, *[lathe([(.030, 0), (.030, .018), (.020, .03), (0, .032)], k, 14, smooth=60, ink=180).rot('x', 90).move(x, -.10, -.14) for x, k in ((-.17, 'enam'), (-.08, 'enamy'), (.01, 'enamt'))], *[box(.15, .010, .010, 'enamcdk', hull=0).move(.16, -.104, -.155+i*.026).set(line=0) for i in range(3)])
     W.add(F, slab(rr(.30, .085, .042, -.08, -.29, 6), -.155, -.105, 'seal', .02), *[gball(1, 'seal', 12, 9, sq=(.055, .045, .055)).move(-.08+x, -.135, -.29).set(line=0) for x in (-.115, .115)], tube(bez([(.08, -.12, -.30), (.18, -.14, -.40), (.21, -.12, -.30), (.17, -.10, -.22)], 10), .011, 'enam', 6, smooth=80, ink=180), gball(.020, 'glowteal', 9, 7, glow=1).move(w/2-.08, -.104, .385).set(line=0)); W.lamp(F, (0, -.45, .1), 1.6, .26); W.anchor('terminal', F, (0, -.13, .15))
@@ -119,7 +119,7 @@ def stair(W, F, n=12, rise=.265, run=.33, w=1.26, c='enamc'):
         if i % 3 == 1: W.lamp(F, (0, run*i-.10, z-.22), 1.5, .24)
         if i: W.pool(F, [[(q, run*(i-1)+y, z-rise+.012) for q in np.linspace(-w/2+.10, w/2-.10, 4)] for y in (.02, .14, .26, .36)], [.05, .16, .34, .42], 'plusht')
     P = crom([(-w/2+.05, -.16, .86), (-w/2+.05, run*.3, rise+.88), (-w/2+.05, run*(n-1.2), (n-.7)*rise+.88), (-w/2+.05, run*(n-.3), n*rise+.90), (-w/2+.05, run*(n+.2), n*rise+.90)], 7); W.add(F, tube(P, .040, 'shelfin', 10, smooth=80, ink=180), tube([(-w/2+.05, -.16, 0), (-w/2+.05, -.16, .87)], .032, 'trim', 10, smooth=80, ink=180), lathe([(.085, 0), (.07, .035), (.03, .05)], 'trimdk', 14, smooth=60, ink=180).move(-w/2+.05, -.16, 0), *[cyl(.018, .90, 'trim', 8).move(-w/2+.05, run*(i+.5), (i+1)*rise-.01) for i in range(1, n, 2)])
-    q = [(w/2+.02, -.05, -.02), (w/2+.02, run*n, n*rise-.02)]; W.add(F, tube(q, .05, 'trimdk', 8, smooth=80, ink=180))
+    q = [(w/2+.02, -.05, -.02), (w/2+.02, run*n, n*rise-.02)]; W.add(F, tube(q, .05, 'trimdk', 8, smooth=80, ink=180)); W.anchor('way_foot', F, (0, 0, 0), 0, w=w+.04); W.anchor('way_top', F, (0, run*(n-.02), n*rise), 0, w=w+.04)
 
 # ------------------------------------------------------------------ the bridge, which is where the sofa is
 def booth(W, F, R=1.75, a0=5, a1=175, c='plush', shell='enamt', lip='enamc'):

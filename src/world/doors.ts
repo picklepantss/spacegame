@@ -63,7 +63,7 @@ export class Lamp {
   update(dt: number) {
     this.T += dt; if (this.t > 0 && (this.t -= dt) <= 0) this.kind = this.home; const [r, g, b] = SAYS[this.kind], w = 1 - Math.exp(-9 * dt), T = this.T; this.c.r += (r - this.c.r) * w; this.c.g += (g - this.c.g) * w; this.c.b += (b - this.c.b) * w
     // a hello is two slow blinks; a ring goes on until somebody comes
-    const want = this.kind === 'hello' ? 1.25 - 0.45 * Math.max(0, Math.cos(T * 8.6)) * Math.exp(-T * 0.9) : this.kind === 'ring' ? 0.75 + 0.45 * Math.sin(T * 5.2) : this.kind === 'no' ? 1 : this.t > 0 ? 1 : 0.62; this.k = damp(this.k, want, 12, dt); this.mat.uniforms.uC.value.copy(this.c).multiplyScalar(this.k)
+    const want = this.kind === 'hello' ? 1.25 - 0.45 * Math.max(0, Math.cos(T * 8.6)) * Math.exp(-T * 0.9) : this.kind === 'ring' ? 0.75 + 0.45 * Math.sin(T * 5.2) : this.kind === 'no' ? 1 : this.t > 0 ? 1 : 0.82; this.k = damp(this.k, want, 12, dt); this.mat.uniforms.uC.value.copy(this.c).multiplyScalar(this.k)
   }
 }
 const SAYS: Record<'rest' | 'hello' | 'ring' | 'no' | 'ask', [number, number, number]> = { rest: [0.93, 0.96, 0.90], hello: [0.42, 0.95, 0.86], ring: [1.0, 0.74, 0.26], ask: [1.0, 0.76, 0.34], no: [0.98, 0.33, 0.24] }

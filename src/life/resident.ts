@@ -84,7 +84,7 @@ export class Resident extends Npc<Biped> {
   private step(dt: number, want: number, dx: number, dz: number, D: number) {
     const w = Math.atan2(dx, dz), off = Math.abs(wrap(w - this.yaw)), b = this.a, y0 = this.yaw; this.moved = true; this.faceTo = null; this.yaw = dampAngle(this.yaw, w, 8, dt); b.turn = dt > 0 ? wrap(this.yaw - y0) / dt : 0; const v = want * (off > 1.2 ? 0.15 : 1); this.speed = damp(this.speed, v, v < this.speed ? 8 : 4.5, dt); const s = Math.min(D, this.speed * dt); this.pos.x += dx * s; this.pos.z += dz * s
     if (!this.riding) { const f = this.H.T.col.floor(V(this.pos.x, this.pos.y + 0.06, this.pos.z), 0.32, 0.06); if (Math.abs(f - this.pos.y) < 0.6) this.pos.y = damp(this.pos.y, f, 14, dt) }
-    for (const k of this.keys) { const d = this.H.T.autos.get(k); if (d && flat(d.p, this.pos) < 1.35 && Math.abs(d.p.y - this.pos.y) < 1) d.hold = 0.5 }
+    for (const k of this.keys) { const d = this.H.T.autos.get(k); if (d && (d.how ? d.sees(this.pos, dx * this.speed, dz * this.speed) : flat(d.p, this.pos) < 1.35 && Math.abs(d.p.y - this.pos.y) < 1)) d.hold = 0.5 }
   }
   /** anywhere in the building, by whatever it takes */
   *go(to: THREE.Vector3, o: Way = {}): Script {

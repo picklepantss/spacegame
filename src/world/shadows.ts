@@ -23,13 +23,9 @@ export const SHADOWS = /* glsl */ `
   /** head, neck and shoulders, standing at x, s big, with the top of the shoulders at y */
   float bust(vec2 p, vec2 at, float s, float who, float lean) { vec2 q = (p - at) / s; q.x -= lean * (q.y + 0.9); float d = head(q, who); d = min(d, seg(q, vec2(0.0, -0.2), vec2(0.0, -0.52), 0.075)); d = min(d, egg(q - vec2(0.0, -1.10), vec2(0.36, 0.60))); d = min(d, slab(q - vec2(0.0, -1.7), vec2(0.35, 0.6), 0.1)); return d * s; }
   float arm(vec2 p, vec2 at, float s, vec2 a, vec2 b, vec2 c) { vec2 q = (p - at) / s; return min(min(seg(q, a, b, 0.07), seg(q, b, c, 0.055)), length(q - c) - 0.085) * s; }
-  /** u: metres from the middle of the pane; h: half its size; id: which pane; home: how many are in. Gives the distance to the nearest bit of shadow */
-  float shadows(vec2 u, vec2 h, float id, float home, float time) {
+  /** whoever's in, and what they're up to */
+  float people(vec2 u, vec2 h, float id, float home, float time) {
     float k = max(h.y, 0.42), A = h.x / k; vec2 p = u / k; float r = hash1(id + 1.3), r2 = hash1(id + 7.7), r3 = hash1(id + 3.1), t = twos(time + r * 40.0), d = 9.0, wa = floor(r2 * 7.0), wb = floor(r3 * 7.0), f = r3 > 0.5 ? 1.0 : -1.0;
-    // the lamp is always there
-    float lx = (r2 - 0.5) * A * 0.9; vec2 L = p - vec2(lx, 0.74); if (A > 0.75 && h.y > 0.6) d = min(d, min(max(egg(L, vec2(0.30, 0.17)), -L.y - 0.03), seg(p, vec2(lx, 0.8), vec2(lx, 1.2), 0.014)));
-    if (r3 > 0.6 && A > 1.1) { vec2 q = p - vec2(f * (A - 0.30), -0.86); d = min(d, slab(q, vec2(0.15, 0.16), 0.03)); for (int i = 0; i < 5; i++) { float a = -0.9 + 0.45 * float(i); d = min(d, seg(q, vec2(0.0, 0.1), vec2(sin(a) * 0.42, 0.16 + cos(a) * 0.52), 0.035 - 0.004 * float(i))); } }
-    if (home < 0.5) return d * k;
     float n = home < 1.5 || A < 0.95 ? floor(r * 4.0) : 4.0 + floor(r * 4.999);
     if (n < 1.0) { // on the telephone, up and down
       float w = t * 0.35, x = sin(w) * (A - 0.35) * 0.8, g = cos(w) > 0.0 ? 1.0 : -1.0; vec2 at = vec2(x, 0.02 + 0.03 * abs(sin(t * 3.0))); d = min(d, bust(p, at, 0.92, wa, 0.06 * g)); float up = 0.5 + 0.5 * sin(t * 1.7) * sin(t * 0.6); d = min(d, arm(p, at, 0.92, vec2(0.28 * g, -0.75), vec2(0.62 * g, -0.95 + 0.4 * up), vec2(0.86 * g, -0.62 + 0.75 * up)));
@@ -52,6 +48,15 @@ export const SHADOWS = /* glsl */ `
       d = min(d, slab(p - vec2(0.0, -0.96), vec2(A * 0.95, 0.12), 0.03)); float s = sin(t * 2.4), x = min(A * 0.42, 0.55); vec2 a1 = vec2(-x, 0.02), a2 = vec2(x, -0.12); d = min(d, min(bust(p, a1, 0.86, wa, 0.03 * s), bust(p, a2, 0.76, wb, -0.05 + 0.03 * sin(t * 1.3)))); d = min(d, arm(p, a1, 0.86, vec2(0.26, -0.78), vec2(0.46, -0.98), vec2(0.62, -0.74 + 0.05 * s))); d = min(d, egg((p - a1 - 0.86 * vec2(0.66, -0.60 + 0.05 * s)), vec2(0.05, 0.17)));
     }
     return d * k;
+  }
+  /** u: metres from the middle of the pane; h: half its size; id: which pane; home: how many are in. Gives the distance to the nearest bit of shadow */
+  float shadows(vec2 u, vec2 h, float id, float home, float time) {
+    float k = max(h.y, 0.42), A = h.x / k; vec2 p = u / k; float r2 = hash1(id + 7.7), r3 = hash1(id + 3.1), d = 9.0, f = r3 > 0.5 ? 1.0 : -1.0;
+    // the lamp is always there
+    float lx = (r2 - 0.5) * A * 0.9; vec2 L = p - vec2(lx, 0.74); if (A > 0.75 && h.y > 0.6) d = min(d, min(max(egg(L, vec2(0.30, 0.17)), -L.y - 0.03), seg(p, vec2(lx, 0.8), vec2(lx, 1.2), 0.014)));
+    if (r3 > 0.6 && A > 1.1) { vec2 q = p - vec2(f * (A - 0.30), -0.86); d = min(d, slab(q, vec2(0.15, 0.16), 0.03)); for (int i = 0; i < 5; i++) { float a = -0.9 + 0.45 * float(i); d = min(d, seg(q, vec2(0.0, 0.1), vec2(sin(a) * 0.42, 0.16 + cos(a) * 0.52), 0.035 - 0.004 * float(i))); } }
+    if (home < 0.5) return d * k;
+    return min(d * k, people(u, h, id, home, time));
   }
   /** what's on the wall behind them, in a paler brown: a picture, a shelf that has been put up level, the corner of the room */
   float decor(vec2 u, vec2 h, float id) {

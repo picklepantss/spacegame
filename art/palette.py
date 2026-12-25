@@ -91,7 +91,8 @@ PAL = dict(
     enam='#dc5f49', enamlt='#ec8468', enamdk='#b3473c', enamt='#2f8a93', enamtlt='#58b0b2', enamtdk='#226a74', enamc='#eee6d6', enamcdk='#c9beab', enamy='#e6ab45', enamydk='#bf8733', enaml='#a9a3cf', enamldk='#827cac', enamb='#5a7fae', enambdk='#446490',
     deckin='#67748a', deckinl='#7d8a9c', deckink='#a8b3b8', deckinb='#6d7f93', deckinp='#8a86a6', deckinw='#8fc0bd', deckindk='#525e75',
     cabinh='#b2bbc7', cabinhl='#4f8791', cabinl='#bcc5ca', cabinll='#7a93a8', cabink='#bccac8', cabinkl='#8db4b1', cabinb='#86adb8', cabinbl='#4b6f8c', cabinp='#adabce', cabinpl='#8f89b8', cabinw='#a9ccc8', cabinwl='#5fa9a6', cabinc='#9ba7b8', cabinr='#aab4c1', cabinn='#323c5a', cabinck='#a9b5c0',
-    plush='#d8614c', plushlt='#e98a6e', plushdk='#b04a40', plusht='#2f8089', plushtlt='#5fb0ad', plushy='#e2a645', plushb='#5d86a6', plushl='#9d97c8', plushc='#e8dfcf', plushn='#3b4a72', shelfin='#b07d58', shelfindk='#8c6044',
+    plush='#d8614c', plushlt='#e98a6e', plushdk='#b04a40', plusht='#2f8089', plushtlt='#5fb0ad', plushy='#e2a645', plushb='#5d86a6', plushl='#9d97c8', plushc='#e8dfcf', plushn='#3b4a72', shelfin='#b07d58', shelfindk='#8c6044', chalk='#a8a697',
+    rmcream='#cfc7b0', rmcreamdk='#aea58d', rmmint='#9dc0b1', rmmintdk='#789c8e', rmblue='#8faac2', rmbluedk='#6c879f', rmlilac='#aba6cd', rmlilacdk='#8782a9', rmrose='#c99b95', rmrosedk='#a47872', rmsage='#aab795', rmsagedk='#869371', rmteal='#6aa5a4', rmtealdk='#4b8282', rmgrey='#b2bbc1', rmgreydk='#8c959c', rmochre='#cfa763', rmochredk='#a98344', tuft='#6fa060', tuftlt='#85b56f',
 )
 NAMES = list(PAL)
 IDX = {n: i for i, n in enumerate(NAMES)}

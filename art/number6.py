@@ -21,6 +21,7 @@ from shell import partition
 from flora import mushroom, tuft
 import backs
 
+BATH = 3.35                                              # where the bathroom starts. Everything this side of it is landing
 UP, ZU, ZE = 3.24, 2.92, 2.12                            # the upstairs floor; where the cabins start; where the upper hull laps over the lower one
 def home(W, F, num=6, dx=2.75, rooms=True):
     f, fe = UP-ZU, UP-ZE; W.static.grp = 0
@@ -35,11 +36,11 @@ def home(W, F, num=6, dx=2.75, rooms=True):
     G = lockdoor(B, B.on(1, dx-.6-.55), num=num, name='front%d' % num); W.anchor('door%d' % num, G, (0, -.55, 0))
     [B.bay(B.on(3, 3.0+i*.98), B.on(3, 3.56+i*.98), 1.22+i*.26, 1.78+i*.26, .275, lip=.06, splay=.05) for i in range(3)]; B.bay(B.on(5, 1.15), B.on(5, 2.35), 1.08, 2.28, .60)
     C.bay(C.on(7, 1.1), C.on(7, 3.1), 1.20, 2.26, .42); C.bay(C.on(5, 2.9), C.on(5, 4.45), 1.20, 2.26, .42)
-    D.bay(D.on(0, .75), D.on(2, -.70), f+.70, f+1.98, .50, 1); door2(D, D.on(7, 2.0), 1.20, 1.95, 'trimdk', 'hatch', plates=False, glass=True); W.anch['auto_hatch'].update(how='split', near=1.5, h=1.95); D.holes.append((D.on(7, 1.3), D.on(7, 2.7), .3, 2.4))
+    D.bay(D.on(0, .75), D.on(2, -.70), f+.70, f+1.98, .50, 1); door2(D, D.on(7, 2.0), 1.20, 1.95, 'trimdk', 'hatch', plates=False, glass=True, reveal='craftb'); W.add(F, D.lipof(rwin(D.on(7, 1.40), D.on(7, 2.60), f, f+1.95, .552, .0, 7), .02, .11, 'trim', .045)); W.anch['auto_hatch'].update(how='split', near=1.5, h=1.95); D.holes.append((D.on(7, 1.3), D.on(7, 2.7), .3, 2.4))
     P.bay(P.on(0, .85), P.on(2, -.95), f+.66, f+2.02, .52); P.bay(P.on(3, 1.2), P.on(3, 3.0), f+.86, f+1.98, .44, 2)
     E.bay(E.on(6, .5), E.on(7, 1.2), fe+.9, fe+2.0, .42, 2); E.bay(E.on(3, 1.8), E.on(3, 3.7), fe+.86, fe+1.98, .44); E.bay(E.on(5, 3.9), E.on(5, 5.2), fe+1.1, fe+1.96, .40, 3)
     # ---------------------------------------------------------------- ways through
-    lb = Pass(.85, -.75, 1.9, 2.20, .06, 90, r=.55); lk = Pass(-1.1, 1.15, 2.4, 2.20, .06, r=.60); kb = Pass(.85, 2.7, 1.3, 2.12, .06, 90); hd = Pass(.15, 1.25, 1.15, 2.10, UP); pd = Pass(2.45, 1.25, 1.15, 2.10, UP); bd = Pass(1.95, 4.5, 1.1, 2.10, UP, 90)
+    lb = Pass(.85, -.75, 1.9, 2.20, .06, 90, r=.55); lk = Pass(-1.1, 1.15, 2.4, 2.20, .06, r=.60); kb = Pass(.85, 2.7, 1.3, 2.12, .06, 90); hd = Pass(.15, 1.25, 1.15, 2.10, UP); pd = Pass(2.45, 1.25, 1.15, 2.10, UP); bd = Pass(1.95, 4.80, 1.1, 2.10, UP, 90)
     lb.through(A, B); lk.through(A, C); kb.through(B, C); hd.through(D, E); pd.through(P, E)
     well = box(1.42, 3.95, .9, 'cabinh').move(4.30, 3.475, 2.62); ca, cb, cc, cd, cp, ce = (q.cavity(.03) for q in (A, B, C, D, P, E)); L = lambda *w: [q.cutter() for q in w]
     A.raise_(cb, cc, *L(lb, lk)); B.raise_(ca, cc, well, *L(lb, kb)); C.raise_(ca, cb, *L(lk, kb)); D.raise_(cp, ce, *L(hd)); P.raise_(cd, ce, *L(pd)); E.raise_(ca, cb, cc, cd, cp, well, *L(hd, pd))
@@ -65,7 +66,7 @@ def chalkgoal(C, u):
     class T: add = lambda s, F, *q: None
     grille(C, u, .62, 1.0, .30, 3, 'craft'); backs.goal(T(), None); backs.tube, backs.front, backs.at = keep
     for s in (-1, 1): L.append(Point(u+s*.19+.03, 1.0).buffer(.05))
-    C.decal(unary_union(L), 'bone', .010, .22)
+    C.decal(unary_union(L), 'chalk', .010, .22, glow=1)
 def near_s(q, x, y, z=1.2):
     """how far round a room's wall you are, when you're standing at this bit of it"""
     t = np.arange(0, q.Lt, .02); P = q.inn(np.column_stack([t, np.full(len(t), z), 0*t])); return float(t[np.argmin(np.hypot(P[:, 0]-x, P[:, 1]-y))])
@@ -76,7 +77,7 @@ def stripes(D, q0, q1, z=1.06, r=.30):
         d = .078*(i+.5); t = np.linspace(0, math.pi/2, 9); zz = z+d; R = r+(.234-d)*1.; x = q0+(.234-d); L = [(q1, zz), *[(x+R-R*math.sin(a), zz+R-R*math.cos(a)) for a in t], (x, top)]; D.mural(LineString(L).buffer(.037, cap_style='flat', join_style='round'), c, .006)
 def bathwalls(W, E):
     """the bathroom's half of the ship is aqua"""
-    a, b = near_s(E, 1.95, 6.6), near_s(E, -2.6, 2.95); f = E.fl; g = sbox(a, f, b, E.dado).union(sbox(a, E.dado+.05, b, E.H-E.cl-E.cove-.08)); lo = g.intersection(sbox(a, 0, b, E.dado+.02)); hi = g.difference(sbox(a, 0, b, E.dado+.02))
+    a, b = near_s(E, 1.95, 6.6), near_s(E, -2.6, BATH); f = E.fl; g = sbox(a, f, b, E.dado).union(sbox(a, E.dado+.05, b, E.H-E.cl-E.cove-.08)); lo = g.intersection(sbox(a, 0, b, E.dado+.02)); hi = g.difference(sbox(a, 0, b, E.dado+.02))
     for u, v, z0, z1, r in ((E.on(6, .5), E.on(7, 1.2), f+.9, f+2.0, .42), (E.on(5, 3.9), E.on(5, 5.2), f+1.1, f+1.96, .40)): o = Polygon(rwin(u-.02, v+.02, z0-.02, z1+.02, r+.02, r+.02, 6)); lo, hi = lo.difference(o), hi.difference(o)
     E.mural(lo, 'cabinwl', .018); E.mural(hi, 'cabinw', .018)
 def gaps_(q, *ws):
@@ -91,7 +92,6 @@ def fitout(W, F, num, dx, S, N):
     windowseat(W, G.sub(-2.05, -4.38, 180)); ringtelly(W, G.sub(-4.74, -3.88, 146)); picture(W, G.sub(-5.46, -.70, 90, 1.12), 'photo3', 1.02, .74, 'trim')
     q = niches(W, G.sub(-3.98, .86), 2.05, 2.02, ((-.94, .10, .14, .66, 'enamt'), (.18, .94, .14, .66, 'enamy'), (-.94, -.18, .76, 1.30, 'enamb'), (-.10, .94, .76, 1.30, 'enamt'), (-.94, .94, 1.40, 1.90, 'enaml'))); stock(W, q); W.add(G.sub(-3.95, -2.95, 0), pillow(.46, .42, .13, 'plushy')); W.ccyl(G.sub(-3.95, -2.95), 0, 0, .19, 0, .11, 'low'); W.anchor('tvspot', G, (-3.95, -2.95, .12)); potted(W, G.sub(.20, -3.60, 20), .8, 'enamt')
     # ---------------------------------------------------------------- the hall
-    for y in (.62,): B.hoop(y, light=False)
     B.hoop(5.95)
     stair(W, G.sub(4.30, 1.45)); lockers(W, G.sub(4.84, -.18, -90)); runner(W, G); terminal(W, G.sub(.94, 1.14, 90, 1.36)); [snap(W, G.sub(.94, y, 90, z), w, h, who, bk, a=a) for y, z, w, h, who, bk, a in ((.58, 1.72, .30, .36, (('skin', 0, 1.),), 'enamy', -2), (.60, 1.22, .36, .28, (('skin', -.2, .7), ('petal2', .22, .6)), 'cabinll', 3), (1.72, 1.66, .26, .26, (('sky', 0, 1.),), 'enaml', 2))]
     for y in (-1.15, 2.1, 4.6): pill(W, G, 2.35, y, 2.84, 1.25, .22, 90, .62)
@@ -109,8 +109,8 @@ def fitout(W, F, num, dx, S, N):
     # ---------------------------------------------------------------- the captain's cabin
     bigbed(W, U.sub(4.2, -.08)); captains(W, U.sub(2.0, -2.95, 200)); q = niches(W, U.sub(1.38, -1.2, 90), 1.7, 1.9, ((-.78, .78, .14, .60, 'enaml'), (-.78, .0, .70, 1.20, 'enamt'), (.08, .78, .70, 1.20, 'enamy'), (-.78, .78, 1.30, 1.78, 'enaml'))); stock(W, q, 4); ringrug(W, U.sub(3.3, -2.35), 1.25, ('plushl', 'plushc', 'plushl'), z=0.); pill(W, U, 3.3, -1.9, 2.99, 1.1, .24, 0, .85, 5.6); potted(W, U.sub(5.0, -2.9), .7, 'enam'); slider(W, F, pd, 'captain', ('enaml', 'enaml'), 'lift')
     # ---------------------------------------------------------------- the landing, and the bathroom
-    partition(W, F, 1.95, 2.95, 1.95, 6.6, UP, UP+2.66, [bd], c='cabinh'); partition(W, F, -2.6, 2.95, 1.95, 2.95, UP, UP+2.66, c='cabinh'); dado(W, U, N); handrail(W, U, [(3.52, 5.40), (3.52, 1.47), (5.05, 1.47)]); pill(W, U, 2.75, 4.2, 2.64, 1.2, .22, 90, .7, 5.2); pill(W, U, -.6, 2.1, 2.64, 1.2, .22, 0, .65, 4.6); potted(W, U.sub(-2.05, 2.25), .6, 'enamy'); heights(W, U.sub(2.04, 3.45, 90)); linen(W, U.sub(2.17, 5.86, 90)); [picture(W, U.sub(x, 2.865, 0, z), 'photo%d' % n, w, h, c) for n, x, z, w, h, c in ((0, .30, 1.24, .74, .54, 'trim'), (1, 1.14, 1.36, .40, .50, 'enamt'), (2, -.52, 1.30, .44, .44, 'enam'))]
-    W.add(U, plate(sbox(-2.5, 3.04, 1.86, 6.54).intersection(E.floor_()), .006, .02, 'deckinw', ink=180, hull=0, line=0)); bathroom(W, U.sub(-.35, 6.5)); pill(W, U, -.2, 4.7, 2.64, .9, .22, 0, .8, 5.); slider(W, F, bd, 'bath', ('enamtlt', 'enamtlt'), 'single', port=.0, stripe=(1.02, .11, 'enamc')); bathwalls(W, E)
+    partition(W, F, 1.95, BATH+BEND, 1.95, 6.6, UP, UP+2.66, [bd], c='cabinh'); partition(W, F, -2.6, BATH, 1.95-BEND, BATH, UP, UP+2.66, c='cabinh'); bend(W, U); dado(W, U, N); handrail(W, U, [(3.52, 5.40), (3.52, 1.47), (5.05, 1.47)]); pill(W, U, 2.75, 4.2, 2.64, 1.2, .22, 90, .7, 5.2); pill(W, U, -.6, 2.1, 2.64, 1.2, .22, 0, .65, 4.6); potted(W, U.sub(-2.05, 2.25), .6, 'enamy'); heights(W, U.sub(2.04, 3.965, 90)); linen(W, U.sub(2.17, 6.02, 90)); [picture(W, U.sub(x, BATH-.085, 0, z), 'photo%d' % n, w, h, c) for n, x, z, w, h, c in ((0, .30, 1.24, .74, .54, 'trim'), (1, 1.14, 1.36, .40, .50, 'enamt'), (2, -.52, 1.30, .44, .44, 'enam'))]
+    W.add(U, plate(sbox(-2.5, BATH+.09, 1.86, 6.54).intersection(E.floor_()), .006, .02, 'deckinw', ink=180, hull=0, line=0)); bathroom(W, U.sub(-.35, 6.5)); pill(W, U, -.2, 4.7, 2.64, .9, .22, 0, .8, 5.); slider(W, F, bd, 'bath', ('enamtlt', 'enamtlt'), 'single', port=.0, stripe=(1.02, .11, 'enamc')); bathwalls(W, E)
     # ---------------------------------------------------------------- where everybody stands, sits and sleeps
     W.anchor('home', F, (dx, -.6, .06)); W.anchor('room%d' % num, F, (0, 0, 2)); W.anchor('homekitchen', F, (-2.0, 5.48, .06), 180); W.anchor('homeseat', T, (0, 1.6, .46)); W.warmth = {**getattr(W, 'warmth', {}), **{k: .5 for k in ('coldshut', 'coldring', 'washing', 'elbase', 'elarm', 'elfore', 'elhand', 'elspoon', 'earL', 'earR', 'duvetout', 'duvetin', 'paddle0', 'paddle1', 'wardL', 'wardR', 'jarlid')}}; [W.anchor(n_, T, (*ang(r_, a_), 0), a_-90) for n_, a_, r_ in (('homedad', 58, 1.50), ('homenib', 121, 1.46))]; W.anchor('homemum', F, (dx+.66, -2.62, .06)); W.anchor('homefridge', G, (.28, 5.6, 0), -90); W.anchor('homebed', U, (.30, -2.15, 0)); W.anchor('homewin', U, (-1.98, -3.42, 0)); W.anchor('homebean', U, (-1.42, -1.66, 0), 0); W.anchor('homecush', U, (-.74, -1.92, 0), 0); W.anchor('homehall', F, (2.6, -.9, .06)); W.anchor('homedesk', U, (-1.75, .12, 0)); W.anchor('homelanding', U, (2.6, 4.2, 0))
 def stock(W, q, seed=1):
@@ -149,12 +149,19 @@ def stickers(sx, a, b):
     if sx < 0: k = [(star2p(.12), -.30, 1.86, 'enamy', 8), (circ(.085, 18), -.17, 1.02, 'enam', 0), (rr(.24, .14, .05), -.32, .62, 'enamc', -9), (headshape(.30), -.28, 1.18, 'plushl', 6)]
     else: k = [(circ(.10, 20), .32, 1.74, 'plushl', 0), (star2p(.075), .18, 1.05, 'white', -14), (star2p(.10), .33, .66, 'enam', 20), (rr(.20, .12, .06), .24, 1.24, 'lime', 12)]
     return [front(np.asarray(p)@rotm('z', -t)[:2, :2].T+V(x, z), y-.006, y+.004, c, ink=180, hull=0) for p, x, z, c, t in k for y in (a-.026, b+.026)]
+BEND = .46
+def bend(W, U, x=1.95, y=BATH, th=.16):
+    """the bathroom goes round the corner of the landing, rather than having one"""
+    r = BEND; t = np.linspace(0, -math.pi/2, 11); at_ = lambda R: np.column_stack([x-r+R*np.cos(t), y+r+R*np.sin(t)]); o, i = at_(r+th/2), at_(r-th/2); W.add(U, plate(Polygon(np.vstack([o, i[::-1]])), 0, 2.66, 'cabinh', tol=.0003, smooth=60, ink=180))
+    for k in range(0, 10, 2): W.col(U, [o[k], i[k], i[k+2], o[k+2]], 0, 2.66, 'wall')
+    for R, sg, low, up in ((r+th/2+.004, 1, 'cabinhl', None), (r-th/2-.004, -1, 'cabinwl', 'cabinw')):
+        p = at_(R); f = lambda z0, z1, c: (lambda q: q.flip() if sg > 0 else q)(Soup(_q(np.array([np.column_stack([p, np.full(len(p), z)]) for z in (z0, z1)]), close=False), c, smooth=60, ink=180, hull=0).set(line=0)); W.add(U, f(0, 1.02, low), f(1.02, 1.065, 'trim')); up and W.add(U, f(1.065, 2.40, up))
 def dado(W, U, N):
-    """the inside walls join in with the outside ones"""
-    for x0, y0, x1, y1, sg, ws in ((1.95, 2.95, 1.95, 6.6, 1, [N['bd']]), (1.95, 2.95, -2.6, 2.95, -1, []), (1.95, 2.95, 1.95, 6.6, -1, [N['bd']]), (1.95, 2.95, -2.6, 2.95, 1, [])):
-        a, b = V(x0, y0), V(x1, y1); L = np.linalg.norm(b-a); d = (b-a)/L; n = V(-d[1], d[0])*-1*sg; w = sorted(((V(k.x, k.y)-a)@d-k.w/2-.12, (V(k.x, k.y)-a)@d+k.w/2+.12) for k in ws); e = [0, *[v for q in w for v in q], L]; bath = (n@V(-1, 1)) > 0
-        for u, v in zip(e[::2], e[1::2]):
-            p, q = a+d*u+n*.084, a+d*v+n*.084; f = lambda z0, z1: Soup(np.array([[(*p, z0), (*q, z0), (*q, z1)], [(*p, z0), (*q, z1), (*p, z1)]]), 'cabinwl' if bath else 'cabinhl', ink=180, hull=0).set(line=0); m = (*(a+d*(u+v)/2+n), 1.); W.add(U, toward(f(0, 1.02), m), toward(f(1.02, 1.065).color('trim'), m)); bath and W.add(U, toward(f(1.065, 2.40).color('cabinw'), m))
+    """the inside walls join in with the outside ones, right up to the doorway and over the top of it"""
+    for x0, y0, x1, y1, sg, ws in ((1.95, BATH+BEND, 1.95, 6.6, 1, [N['bd']]), (1.95-BEND, BATH, -2.6, BATH, -1, []), (1.95, BATH+BEND, 1.95, 6.6, -1, [N['bd']]), (1.95-BEND, BATH, -2.6, BATH, 1, [])):
+        a, b = V(x0, y0), V(x1, y1); L = np.linalg.norm(b-a); d = (b-a)/L; n = V(-d[1], d[0])*-1*sg; bath = (n@V(-1, 1)) > 0; o = a+n*.084; m = (*(a+d*L/2+n), 1.); way = unary_union([Polygon(k.out(.05)+V((V(k.x, k.y)-a)@d, 0)) for k in ws])
+        for z0, z1, c in ((0, 1.02, 'cabinwl' if bath else 'cabinhl'), (1.02, 1.065, 'trim'), *([(1.065, 2.40, 'cabinw')] if bath else [])):
+            t = poly_tris(Polygon([(0, z0), (L, z0), (L, z1), (0, z1)]).difference(way)); W.add(U, toward(Soup(np.dstack([o[0]+d[0]*t[..., 0], o[1]+d[1]*t[..., 0], t[..., 1]]), c, ink=180, hull=0).set(line=0), m))
 def heights(W, F):
     """everybody who ever grew up here, up the wall"""
     W.add(F, slab(rr(.30, 1.62, .08, 0, 1.02, 5), -.03, .0, 'enamc', .010)); rg = random.Random(12)
