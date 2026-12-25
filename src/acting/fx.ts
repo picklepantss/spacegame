@@ -21,7 +21,7 @@ export class Fx {
         float shape(vec2 p) {
           if (vS < 0.5) { p.y += 0.22; float r = length(p) - 0.62, t = max(abs(p.x) - 0.60 * (1.0 - smoothstep(0.10, 1.12, p.y)) , max(-p.y, p.y - 1.12)); return min(r, t); }
           if (vS < 1.5) { float a = atan(p.y, p.x); return length(p) - 0.78 - 0.10 * sin(a * 5.0 + vK * 2.0); }
-          if (vS < 2.5) { float a = atan(p.x, p.y), k = 6.2832 / 5.0; a = mod(a + k * 0.5, k) - k * 0.5; vec2 q = length(p) * vec2(cos(a), abs(sin(a))); vec2 A = vec2(0.95, 0.0), Bq = vec2(0.40 * cos(k * 0.5), 0.40 * sin(k * 0.5)), e = Bq - A; return dot(q - A, normalize(vec2(e.y, -e.x))) * -1.0; }
+          if (vS < 2.5) { float a = atan(p.x, p.y), k = 6.2832 / 5.0; a = mod(a + k * 0.5, k) - k * 0.5; vec2 q = length(p) * vec2(cos(a), abs(sin(a))); vec2 A = vec2(0.95, 0.0), Bq = vec2(0.40 * cos(k * 0.5), 0.40 * sin(k * 0.5)), e = Bq - A; return dot(q - A, normalize(vec2(e.y, -e.x))); }
           if (vS < 3.5) return abs(p.x) - 0.42 * (1.0 - p.y * p.y * 0.64);
           if (vS < 4.5) { float h = length((p - vec2(-0.25, -0.55)) * vec2(1.0, 1.35)) - 0.36, st = max(abs(p.x - 0.04) - 0.09, abs(p.y - 0.10) - 0.70), fl = max(abs(p.x - 0.28 - 0.0) - 0.30, abs(p.y - 0.68 + p.x * 0.5) - 0.14); return min(h, min(st, fl)); }
           if (vS < 5.5) return length(p * vec2(1.0, 1.3)) - 0.7;
