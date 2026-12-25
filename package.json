@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build && node tools/pack.mjs",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "lights": "node tools/lights.mjs"
   },
   "license": "ISC",
   "dependencies": {

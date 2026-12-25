@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { stockUp } from '../render/look'
 import { actorHull, hullMat, hullProp, ribbons, toon } from '../render/materials'
+import { unsquash } from './unpack'
 
 const gltf = new GLTFLoader()
 export const BASE = './assets/'
@@ -9,12 +10,13 @@ let done = 0, total = 0
 export const progress = { on: (_: number) => {}, /** start counting again */ again() { done = total = 0 } }
 export async function track<T>(p: Promise<T>): Promise<T> { total++; const r = await p; done++; progress.on(done / total); return r }
 export async function bytes(name: string): Promise<ArrayBuffer> { const r = await fetch(BASE + name); if (!r.ok) throw new Error(name + ' ' + r.status); return r.arrayBuffer() }
-/** built versions carry models gzipped inside .json files (see tools/pack.mjs) */
+/** built versions carry models squashed and gzipped inside .json files (see tools/pack.mjs) */
 export async function binary(name: string): Promise<ArrayBuffer> {
-  if (!import.meta.env.PROD) return bytes(name)
+  if (!import.meta.env.PROD) { const b = await bytes(name); return /light/.test(name) && new Uint8Array(b, 0, 1)[0] === 60 ? open(new Uint8Array(await bytes(name.replace(/bin$/, 'gz')))) : b } // not baked on this machine: the small copy that's kept with the game
   const [text] = JSON.parse(new TextDecoder().decode(await bytes(name + '.json'))) as [string], bin = atob(text), u = new Uint8Array(bin.length); for (let i = 0; i < u.length; i++) u[i] = bin.charCodeAt(i)
-  return new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+  return open(u)
 }
+const open = async (u: Uint8Array<ArrayBuffer>) => unsquash(new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()))
 export async function loadGLB(name: string): Promise<THREE.Group> { const b = await binary(name); return new Promise((ok, no) => gltf.parse(b, BASE, g => ok(g.scene as THREE.Group), no)) }
 
 /** the same geometry, minus every triangle that asked for no outline */

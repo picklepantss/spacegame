@@ -64,7 +64,9 @@ export class Town {
   private panes() {
     const m = this.nodes.get('panes') as THREE.Mesh | undefined; if (!m) return
     const c = m.geometry.getAttribute('color'); for (let i = 0; i < c.count; i++) this.kinds[Math.round(c.getX(i) * 255)] = Math.round(c.getW(i) * 255 / 20)
-    this.kinds.forEach((k, i) => { const v = this.paneGoal[i]; v.set(k === 3 ? 1 : k === 0 && i % 9 === 4 ? 1 : 0, k === 1 ? 0.42 : k === 2 ? [0.55, 1, 0.75][i % 3] : k === 5 ? 0.45 : 1); this.pane[i].copy(v) })
+    // one in nine has steamed up. Not his, though, nor Early's: there are people in there you know
+    const q = m.geometry.getAttribute('position'), own = new Set<number>(), p = new THREE.Vector3(), mine = ['room6', 'room1'].filter(n => n in this.data.anchors).map(n => this.at(n)); for (let i = 0; i < q.count; i++) { p.fromBufferAttribute(q, i).applyMatrix4(m.matrixWorld); if (mine.some(a => Math.hypot(a.x - p.x, a.z - p.z) < 7.6)) own.add(Math.round(c.getX(i) * 255)) }
+    this.kinds.forEach((k, i) => { const v = this.paneGoal[i]; v.set(k === 3 ? 1 : k === 0 && i % 9 === 4 && !own.has(i) ? 1 : 0, k === 1 ? 0.42 : k === 2 ? [0.55, 1, 0.75][i % 3] : k === 5 ? 0.45 : 1); this.pane[i].copy(v) })
     m.renderOrder = 3; m.material = new THREE.ShaderMaterial({ transparent: true, side: THREE.DoubleSide, uniforms: { uState: { value: this.state }, uPower: U.uPower, uTime: U.uTime, uReach: this.reach, uStyle: U.uStyle }, vertexShader: `attribute vec4 color; uniform highp sampler2D uState; varying vec2 vU; varying vec2 vH; varying float vK; varying vec3 vS; varying vec3 vW; varying float vI; void main() { vI = color.r * 255.0; vU = uv; vH = color.yz * 255.0 / vec2(30.0, 60.0); vK = floor(color.a * 255.0 / 20.0 + 0.5); vS = texelFetch(uState, ivec2(int(color.r * 255.0 + 0.5), 0), 0).xyz; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
       fragmentShader: `varying vec2 vU; varying vec2 vH; varying float vK; varying vec3 vS; varying vec3 vW; varying float vI; uniform float uPower, uTime, uReach, uStyle;
         ${SHADOWS}
