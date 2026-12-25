@@ -44,14 +44,17 @@ export const U = {
   uInkLit: { value: 0 }, uHalo: { value: 1 },
   /** somebody nearer the lens than this many metres goes thin, so you can see past them */
   uThin: { value: 0 },
+  /** and somebody standing right in front of Ham goes thin just there: where he is on the picture (x, y), how big he is (z), and how near is in front (w) */
+  uHole: { value: new THREE.Vector4(0, 0, 1, 0) },
   /** what distance does: colour, and how much of it by 80 metres */
   uFar: { value: new THREE.Vector4(0.03, 0.035, 0.04, 0.4) },
   uSoft: { value: 0 }, // 0: orange street lamps, 1: the calmer light indoors
 }
 
 /** first thing in every fragment shader that draws a person */
-export const THIN_F = /* glsl */`uniform float uThin; float weave(vec2 a) { a = floor(a); return fract(a.x * 0.5 + a.y * a.y * 0.75); }
-  void thin() { float q = 1.0 / gl_FragCoord.w; if (q < uThin && q < uThin * mix(0.60, 1.0, weave(gl_FragCoord.xy * 0.5) * 0.25 + weave(gl_FragCoord.xy))) discard; }`
+export const THIN_F = /* glsl */`uniform float uThin; uniform vec4 uHole; float weave(vec2 a) { a = floor(a); return fract(a.x * 0.5 + a.y * a.y * 0.75); }
+  void thin() { float q = 1.0 / gl_FragCoord.w; if (q >= max(uThin, uHole.w)) return; float n = weave(gl_FragCoord.xy * 0.5) * 0.25 + weave(gl_FragCoord.xy); if (q < uThin * mix(0.60, 1.0, n)) discard;
+    if (q < uHole.w) { vec2 d = (gl_FragCoord.xy - uHole.xy) / uHole.z; if (n < 0.86 * smoothstep(1.0, 0.45, dot(d, d * vec2(1.5, 0.85)))) discard; } }`
 export const PARS_V = /* glsl */`
   uniform float uTime; uniform vec4 uInk; uniform vec4 uShy[2];
   vec3 swayed(vec3 p, float s) {

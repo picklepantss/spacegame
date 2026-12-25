@@ -20,6 +20,7 @@ export interface Manners {
   /** something's going on over there and everybody ought to be watching it */ show?: () => (() => THREE.Vector3) | null
   /** in the middle of a sentence: one thing at a time */ busy?: () => boolean
   /** you're being watched through something tall and thin: stay in the picture */ snug?: () => boolean
+  /** where from. Nobody came to look at the back of somebody else's head */ eye?: () => THREE.Vector3
 }
 
 export class Company {
@@ -28,6 +29,8 @@ export class Company {
   constructor(public who: Resident, public you: You, public m: Manners = {}) {}
   get gap() { return flat(this.who.pos, this.you.pos) }
   get level() { return Math.abs(this.who.pos.y - this.you.pos.y) < 1.2 }
+  /** would anybody standing here be between you and whoever's watching? */
+  hides(q: THREE.Vector3) { const e = this.m.eye?.(); if (!e) return false; const p = this.you.pos, x = p.x - e.x, z = p.z - e.z, L = x * x + z * z, t = ((q.x - e.x) * x + (q.z - e.z) * z) / (L || 1); return L > 1 && t > -0.05 && t < 0.95 && Math.abs((q.x - e.x) * z - (q.z - e.z) * x) / Math.sqrt(L) < 0.38 + 0.30 * t }
   /** start of an outing: nothing's been looked at yet */
   begin() { this.walked = this.stood = 0; this.heading = this.you.yaw; this.lastScout = this.T; const p = this.who.pos, y = this.you; this.side = Math.sign((p.x - y.pos.x) * Math.cos(y.yaw) - (p.z - y.pos.z) * Math.sin(y.yaw)) || 1 }
   update(dt: number) {
@@ -38,7 +41,7 @@ export class Company {
   private dirs() { const h = this.heading; return [V(Math.sin(h), 0, Math.cos(h)), V(Math.cos(h), 0, -Math.sin(h))] as const }
   /** where to be, when walking with somebody. Not a fixed place: it drifts, like conversation does */
   private slot() {
-    const [f, r] = this.dirs(), y = this.you, N = this.who.H.nav, T = this.T, snug = !!this.m.snug?.(), lead = (snug ? 0.85 : 0.30) + (snug ? 0.32 : 0.42) * Math.sin(T * 0.31) + 0.18 * Math.sin(T * 0.83 + 1), wide = (snug ? 0.74 : 1.02) + (snug ? 0.07 : 0.12) * Math.sin(T * 0.47), at = (s: number, w: number, l: number) => y.pos.clone().addScaledVector(r, s * w).addScaledVector(f, l).setY(this.who.pos.y), ok = (q: THREE.Vector3) => N.free(q) && N.clear(y.pos, q, 0)
+    const [f, r] = this.dirs(), y = this.you, N = this.who.H.nav, T = this.T, snug = !!this.m.snug?.(), lead = (snug ? 0.85 : 0.30) + (snug ? 0.32 : 0.42) * Math.sin(T * 0.31) + 0.18 * Math.sin(T * 0.83 + 1), wide = (snug ? 0.74 : 1.02) + (snug ? 0.07 : 0.12) * Math.sin(T * 0.47), at = (s: number, w: number, l: number) => y.pos.clone().addScaledVector(r, s * w).addScaledVector(f, l).setY(this.who.pos.y), ok = (q: THREE.Vector3) => N.free(q) && N.clear(y.pos, q, 0) && !this.hides(q)
     const s = this.side, L: [number, number, number][] = [[s, wide, lead], [s, 0.80, snug ? 0.5 : 0.25], [-s, wide, lead], [-s, 0.80, snug ? 0.5 : 0.25]]; for (let i = 0; i < 4; i++) { const q = at(...L[i]); if (!ok(q)) continue; if (i > 1) { if ((this.bad += 1) > 14) { this.side = -s; this.bad = 0 } } else this.bad = Math.max(0, this.bad - 1); return { p: q, v: y.vel } }
     const q = at(s, 0.25, 1.35); if (ok(q)) return { p: q, v: y.vel }; return { p: at(s, 0.25, -1.15), v: y.vel }
   }
@@ -65,8 +68,8 @@ export class Company {
   }
   /** nobody's going anywhere. Be somewhere sociable, and not in the way of the view */
   *easy(secs: number): Script {
-    this.mood = 'easy'; const y = this.you, w = this.who, g = this.gap, snug = !!this.m.snug?.(), f = Math.abs(wrap(Math.atan2(w.pos.x - y.pos.x, w.pos.z - y.pos.z) - y.yaw)); if (g < 0.85 || g > 2.6 || f > (snug ? 0.8 : 2.3)) { const N = w.H.nav, s = this.side; for (const a of snug ? [0.5, -0.5, 0.66, -0.66, 0.34, -0.34, 1, -1] : [0.95, 1.25, -1.1, 0.6, -0.7, 1.7, -1.7, 2.4]) { const h = y.yaw + a * s, q = V(y.pos.x + Math.sin(h) * 1.45, w.pos.y, y.pos.z + Math.cos(h) * 1.45); if (N.free(q) && N.clear(y.pos, q, 0)) { let t = 0; const go = w.stroll(q, { pace: g > 4 ? 2.6 : 1.5, near: 0.25 }); yield dt => { t += dt; return go(dt) || t > 4 || this.walked > 0.4 }; break } } }
-    const show = this.m.show?.(); if (show) yield w.turn(show()); else if (Math.random() < 0.7) yield w.turn(y.pos); else yield w.turn(y.yaw + rnd(-0.6, 0.6)); let t = 0; yield dt => { t += dt; return t > secs || this.walked > 0.45 || y.seated || this.gap < 0.6 }
+    this.mood = 'easy'; const y = this.you, w = this.who, g = this.gap, snug = !!this.m.snug?.(), f = Math.abs(wrap(Math.atan2(w.pos.x - y.pos.x, w.pos.z - y.pos.z) - y.yaw)); if (g < 0.85 || g > 2.6 || f > (snug ? 0.8 : 2.3) || this.hides(w.pos)) { const N = w.H.nav, s = this.side; for (const a of snug ? [0.5, -0.5, 0.66, -0.66, 0.34, -0.34, 1, -1] : [0.95, 1.25, -1.1, 0.6, -0.7, 1.7, -1.7, 2.4, 0.2]) { const h = y.yaw + a * s, q = V(y.pos.x + Math.sin(h) * 1.45, w.pos.y, y.pos.z + Math.cos(h) * 1.45); if (N.free(q) && N.clear(y.pos, q, 0) && !this.hides(q)) { let t = 0; const go = w.stroll(q, { pace: g > 4 ? 2.6 : 1.5, near: 0.25 }); yield dt => { t += dt; return go(dt) || t > 4 || this.walked > 0.4 }; break } } }
+    const show = this.m.show?.(); if (show) yield w.turn(show()); else if (Math.random() < 0.7) yield w.turn(y.pos); else yield w.turn(y.yaw + rnd(-0.6, 0.6)); let t = 0, b = 0; yield dt => { t += dt; b = this.hides(w.pos) ? b + dt : 0; return t > secs || b > 0.6 || this.walked > 0.45 || y.seated || this.gap < 0.6 }
   }
   /** a free place next to yours */
   seat(r = 2.3): Seat | null { let b: Seat | null = null, w = r; for (const s of this.who.H.seats.values()) { const d = flat(s.p, this.you.pos); if ((s.by && s.by !== this.who) || Math.abs(s.p.y - this.you.pos.y) > 1.1 || d > w || d < 0.42) continue; w = d; b = s } return b }

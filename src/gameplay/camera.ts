@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { clamp, damp, lerp, rad, sat, smooth, wrap } from '../core/math'
 import type { Collide } from '../world/collide'
 
+const ROUND = [...Array(17).keys()].map(i => (i % 2 ? 1 : -1) * Math.ceil((i + 1) / 2) * 0.35)
 /** Over-the-shoulder follow camera. The view leads slightly upward so the street, not the pavement, fills the frame. */
 export class Rig {
   cam = new THREE.PerspectiveCamera(48, 1, 0.08, 2600); yaw = 0; pitch = rad(5); private px = new THREE.Vector3(); private free = 1; private idle = 0; private first = true; private side = 1; private pull = 1
@@ -18,7 +19,7 @@ export class Rig {
   attach(p: THREE.Vector3, yaw: number, r: number, h = 1.2, sway = 0.6) { this.orbit = { p, yaw, r, h, sway }; this.oy = this.op = 0 }
   col!: Collide
   /** in a small room: come closer, see wider, and find somewhere to stand */
-  tight = false; private tw = 0; private seek = 0; private seekT = 0
+  tight = false; private tw = 0; /** which way it's going round to, if it is */ private seek: number | null = null; private seekT = 0; /** no room at all, wherever this is. True until there's plenty */ private cramped = false
   resize(w: number, h: number) { this.portrait = w < h; this.fov = this.portrait ? 60 : w / h > 1.95 ? 45 : 48; this.dist = this.portrait ? 4.5 : 4.05; this.cam.aspect = w / h; this.cam.fov = this.fov; this.cam.updateProjectionMatrix() }
   snap(p: THREE.Vector3, yaw: number) { this.px.copy(p); this.yaw = yaw; this.pitch = rad(5); this.free = 1; this.first = true }
   hoist(dy: number) { this.px.y += dy }
@@ -60,19 +61,30 @@ export class Rig {
     const base = lerp(this.dist, Math.min(this.dist, 3.1), this.tw) * lerp(1, f?.dist ?? 1, this.fw), up = smooth(rad(10), rad(-30), this.pitch), sideWant = (this.portrait ? 0.16 : lerp(0.50, 0.30, this.tw)) * (1 - this.fw) + (this.sh = damp(this.sh, this.shift, 3, dt))
     const pv = new THREE.Vector3(this.px.x, this.px.y + lerp(eyeH, f?.h ?? eyeH, this.fw), this.px.z).lerp(new THREE.Vector3(this.fp.x, this.px.y + (f?.h ?? eyeH), this.fp.z), this.fw * 0.5)
     // shoulder offset, shortened beside walls
-    const right = new THREE.Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw)), so = pv.clone().addScaledVector(right, sideWant), sf = this.room(pv, so, 0.25); this.side = damp(this.side, sf, sf < this.side ? 30 : 4, dt); pv.addScaledVector(right, sideWant * this.side)
+    const right = new THREE.Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw)), so = pv.clone().addScaledVector(right, sideWant), sf = this.room(pv, so, 0.25); this.side = damp(this.side, sf, sf < this.side ? 30 : 4, dt); const him = pv.clone(); pv.addScaledVector(right, sideWant * this.side)
     const cp = Math.cos(this.pitch), back = new THREE.Vector3(Math.sin(this.yaw) * cp, Math.sin(this.pitch), Math.cos(this.yaw) * cp); let want = base * lerp(1, 0.72, up)
     // never under the pavement: slide in along the view line instead
     const gy = this.col.ground(pv.x + back.x * want, pv.z + back.z * want) + 0.26; if (back.y < 0) want = Math.min(want, Math.max(0.9, (pv.y - Math.max(gy, this.px.y - 0.3)) / -back.y))
     const end = pv.clone().addScaledVector(back, want), wall = Math.max(0.12, Math.min(this.room(pv, end, 0.21, false), this.shut(pv, end), this.tight ? 1 : this.glass(pv, end))), post = Math.max(0.12, this.room(pv, end, 0.21)); this.behind = post < wall - 0.03 ? this.behind + dt : Math.max(0, this.behind - dt * 2)
-    // a wall is a wall. A lamp post is only in the way if it stays there
-    const thin = this.behind > 0.7, k = thin ? Math.min(wall, post) : wall; this.free = k < this.free ? damp(this.free, k, thin && this.free <= wall + 0.02 ? 5 : 26, dt) : damp(this.free, k, 3.2, dt); if (this.free > wall + 0.12) this.free = wall + 0.12
-    this.still = speed > 0.25 ? 0 : this.still + dt; if (this.toward) { const p = this.toward(), off = wrap(Math.atan2(this.px.x - p.x, this.px.z - p.z) - this.yaw); if (f || this.still < 0.3 || this.idle < 0.3 || (this.towardT -= dt) < 0 || Math.abs(off) < 0.42) this.toward = null; else { this.yaw = wrap(this.yaw + clamp(off * 1.7, -1.7, 1.7) * smooth(3.2, 2.7, this.towardT) * dt); this.pitch = damp(this.pitch, rad(9), 1.5, dt) } this.seek = 0 }
-    else if (this.tw > 0.5 && !f && ((this.minding -= dt) < 0 || this.pull < 1.35) && this.idle > 0.35) { if ((this.seekT -= dt) < 0) { this.seekT = 0.12; const w = this.minding > 0 ? this.mind.clone().sub(pv).setY(0).normalize() : null, lose = (y: number) => (w ? 0.9 * (1 + Math.sin(y) * w.x + Math.cos(y) * w.z) : 0); let best = want * k + 0.55 - lose(this.yaw), turn = 0; for (const o of [0.45, -0.45, 0.9, -0.9, 1.4, -1.4, 1.95, -1.95, 2.6, -2.6]) { const y = this.yaw + o, d = new THREE.Vector3(Math.sin(y) * cp, Math.sin(this.pitch), Math.cos(y) * cp), e = pv.clone().addScaledVector(d, want), s = want * Math.min(this.room(pv, e, 0.21), this.shut(pv, e)) - Math.abs(o) * 0.35 - lose(y); if (s > best) { best = s; turn = o } } this.seek = turn } this.yaw = wrap(this.yaw + clamp(this.seek * 1.6, -1.5, 1.5) * dt) } else this.seek = 0
+    // a wall is a wall. A lamp post is only in the way if it stays there, and not if it's right behind his head: from further off it hardly hides him
+    const thin = this.behind > 0.7 && post * want > 1.3, k = thin ? Math.min(wall, post) : wall; this.free = k < this.free ? damp(this.free, k, thin && this.free <= wall + 0.02 ? 5 : 26, dt) : damp(this.free, k, 3.2, dt); if (this.free > wall + 0.12) this.free = wall + 0.12
+    this.still = speed > 0.25 ? 0 : this.still + dt; if (this.toward) { const p = this.toward(), off = wrap(Math.atan2(this.px.x - p.x, this.px.z - p.z) - this.yaw); if (f || this.still < 0.3 || this.idle < 0.3 || (this.towardT -= dt) < 0 || Math.abs(off) < 0.42) this.toward = null; else { this.yaw = wrap(this.yaw + clamp(off * 1.7, -1.7, 1.7) * smooth(3.2, 2.7, this.towardT) * dt); this.pitch = damp(this.pitch, rad(9), 1.5, dt) } this.seek = null }
+    else if ((this.tw > 0.5 || (this.cramped = this.pull < (this.cramped ? 2.4 : 1.25))) && !f && ((this.minding -= dt) < 0 || this.pull < 1.35) && this.idle > 0.35) this.stepRound(him, sideWant, want, k, cp, speed, dt); else this.seek = null
     this.pull = want * this.free; const pos = pv.clone().addScaledVector(back, this.pull); pos.y = Math.max(pos.y, this.col.ground(pos.x, pos.z) + 0.2); this.col.dodge(pos, 0.3)
     const tilt = rad(this.portrait ? 2.5 : 5.2) * Math.cos(clamp(this.pitch * 1.5, -1.5, 1.5)) * (1 - this.fw * 0.7), lp = -this.pitch + tilt
     this.scopeW = damp(this.scopeW, this.scope ? 1 : 0, 7, dt); this.zoom = damp(this.zoom, speed > 3.6 ? 1.045 : 1, 3, dt)
     const s = this.scope; if (s && this.scopeW > 0.5) { this.cam.position.set(target.x, target.y + 1.45, target.z); this.cam.rotation.set(s.pitch, s.yaw, 0, 'YXZ'); this.cam.fov = lerp(30, 11, sat((this.scopeW - 0.5) * 2)) } else { this.cam.position.copy(pos); this.cam.rotation.set(lp, this.yaw, 0, 'YXZ'); this.cam.fov = (this.fov + this.tw * (this.portrait ? 6 : 12)) * this.zoom * lerp(1, 0.75, this.scopeW) } this.cam.updateProjectionMatrix(); this.cam.updateMatrixWorld()
+  }
+  /** no room here: find somewhere better to stand, the nearest that'll do. Having picked one, go there, rather than dithering between two */
+  private stepRound(him: THREE.Vector3, aside: number, want: number, now: number, cp: number, speed: number, dt: number) {
+    if ((this.seekT -= dt) < 0) {
+      this.seekT = 0.12; const lost = this.pull < 1.15; /* out of sight altogether: look everywhere, and go where there's proper room */ const w = this.minding > 0 ? this.mind.clone().sub(him).setY(0).normalize() : null, lose = (y: number) => (w ? 0.9 * (1 + Math.sin(y) * w.x + Math.cos(y) * w.z) : 0), e = new THREE.Vector3(), pv = new THREE.Vector3(), d = new THREE.Vector3()
+      const one = (y: number) => { d.set(Math.cos(y), 0, -Math.sin(y)); const free = this.room(him, pv.copy(him).addScaledVector(d, aside), 0.25); pv.copy(him).addScaledVector(d, aside * free); e.set(Math.sin(y) * cp, Math.sin(this.pitch), Math.cos(y) * cp).multiplyScalar(want).add(pv); const wall = Math.min(this.room(pv, e, 0.21, false), this.shut(pv, e), this.tight ? 1 : this.glass(pv, e)), post = this.room(pv, e, 0.21); const r = want * (post > wall - 0.03 ? wall : post * want > 1.3 ? post : wall * 0.8); return r - (lost && r < 1.5 ? 2 : 0) - Math.abs(wrap(y - this.yaw)) * 0.35 - lose(y) }, how = (y: number) => Math.min(one(y), one(y - 0.05), one(y + 0.05)) // with a bit to spare either side
+      let best = want * now + (lost ? -2 : 0.55) - lose(this.yaw), to: number | null = null; const g = this.seek
+      if (g !== null && Math.abs(wrap(g - this.yaw)) > 0.01) { const s = how(g) + 0.6; if (s > best) { best = s; to = g } }
+      for (const o of lost ? ROUND : [0.45, -0.45, 0.9, -0.9, 1.4, -1.4, 1.95, -1.95, 2.6, -2.6]) { const y = wrap(this.yaw + o), s = how(y); if (s > best) { best = s; to = y } } this.seek = to
+    }
+    if (this.seek !== null) { const q = this.pull < 1 && speed < 0.6 ? 2 : 1 /* unhurried while he's walking: he'd go round with it */, r = wrap(this.seek - this.yaw), v = clamp(r * 1.6 * q, -1.5 * q, 1.5 * q); this.yaw = wrap(this.yaw + (this.pull < 1.3 && Math.abs(v) < 0.25 ? clamp(Math.sign(r) * 0.25 * dt, -Math.abs(r), Math.abs(r)) : v * dt)) }
   }
   /** how much of the way there is free. Twice, because he might already have his back against something */
   private room(a: THREE.Vector3, b: THREE.Vector3, r: number, thin = true) { return Math.min(this.col.sweep(a, b, r, thin), this.col.sweep(a, b, 0.09, thin)) } private behind = 0
