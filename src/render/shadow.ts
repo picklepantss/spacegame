@@ -5,6 +5,8 @@ import { U } from './shared'
 export const CAST = 1 // layer
 /** let an object throw a shadow; outlines, crease lines and brows (which are bent into shape by their own shader) don't */
 export const casts = (o: THREE.Object3D, on = true) => o.traverse(q => { if (on && q.name !== 'hull' && q.name !== 'ink' && q.name !== 'brow') q.layers.enable(CAST); else q.layers.disable(CAST) })
+/** things that throw shadows but are drawn by their own rules */
+export const casters = new THREE.Scene()
 export class Shadow {
   cam: THREE.OrthographicCamera; rt: THREE.WebGLRenderTarget
   private mat = new THREE.ShaderMaterial({
@@ -32,7 +34,7 @@ export class Shadow {
     this.cam.position.copy(f).addScaledVector(k, 30); this.cam.lookAt(f); this.cam.updateMatrixWorld()
     U.uShadowM.value.multiplyMatrices(this.cam.projectionMatrix, this.cam.matrixWorldInverse)
     const o = scene.overrideMaterial, bg = scene.background; scene.overrideMaterial = this.mat; scene.background = null; U.uShadowOn.value = 0
-    r.setRenderTarget(this.rt); r.clear(); r.render(scene, this.cam); r.setRenderTarget(null)
+    r.setRenderTarget(this.rt); r.clear(); r.render(scene, this.cam); if (casters.children.length) r.render(casters, this.cam); r.setRenderTarget(null)
     scene.overrideMaterial = o; scene.background = bg; U.uShadowOn.value = 1
   }
 }

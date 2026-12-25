@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import type { Ctx, Npc } from '../characters/npc'
 import type { Game } from '../game'
 import type { Town } from '../world/town'
+import { Crowd } from '../render/crowd'
 
 /** something you can walk up to and use */
 export interface Spot { id: string; who?: Npc; also?: Npc; kind: string; verb: string; r: number; at: () => THREE.Vector3; act: () => unknown; on?: () => boolean; tall?: boolean; /** before anything else you could be doing here */ first?: boolean; /** after everything else you could be doing here, and only if you stop and look at them */ shy?: () => boolean; /** can be done without getting up */ seated?: () => boolean }
@@ -12,7 +13,7 @@ export type PlaceId = 'perigee' | 'meridian' | 'aurora'
 
 /** One district: its scenery, the people in it, and what there is to do. Built the first time you visit, kept after that. */
 export abstract class Place {
-  g = new THREE.Group(); town!: Town; npcs: Npc[] = []; spots: Spot[] = []; told = false
+  g = new THREE.Group(); /** everybody else */ crowd = new Crowd(); town!: Town; npcs: Npc[] = []; spots: Spot[] = []; told = false
   abstract readonly id: PlaceId; abstract readonly title: string; abstract readonly sub: string
   constructor(protected game: Game) {}
   abstract build(): Promise<this>

@@ -65,13 +65,14 @@ export class Biped extends Actor {
   private fins: Record<string, [Spring, Spring]> = {}; private packS = new Spring(0, 19, 0.28); private packR = new Spring(0, 14, 0.3); private idleShift = 0; private air = 0; private pv = 0; private lastStep = [false, false]; private headV = 0; private lastHeadYaw = 0; private spk = new Spring(0, 22, 0.25); private bph = 0; private soft: Record<string, Spring> = {}; private armRest: THREE.Vector3[] = []; get headNow() { return [this.hy, this.hp] as const }
   private L!: { a: number; b: number; H: THREE.Vector3; d0: THREE.Vector3; d1: THREE.Vector3; F: THREE.Vector3 }[]
   private A: Record<string, { u: THREE.Vector3; f: THREE.Vector3; la: number; lb: number }[]> = {}
-  async load(name: string) {
-    await super.load(name); const r = this.rest, side = ['L', 'R'] as Side[]
+  async load(name: string) { await super.load(name); this.ready(); this.act.measure(); this.update(0.001); return this }
+  /** work out the lengths of everything from the way they stand */
+  protected ready() {
+    const r = this.rest, side = ['L', 'R'] as Side[]
     this.L = !r.legL ? [] : side.map(s => ({ a: r['leg' + s].distanceTo(r['shin' + s]), b: r['shin' + s].distanceTo(r['foot' + s]), H: r['leg' + s].clone().sub(r.hips), d0: r['shin' + s].clone().sub(r['leg' + s]).normalize(), d1: r['foot' + s].clone().sub(r['shin' + s]).normalize(), F: r['foot' + s].clone() }))
     for (const p of ['', 'b']) if (r[p + 'armL']) this.A[p] = side.map(s => ({ u: r[p + 'fore' + s].clone().sub(r[p + 'arm' + s]).normalize(), f: r[p + 'hand' + s].clone().sub(r[p + 'fore' + s]).normalize(), la: r[p + 'arm' + s].distanceTo(r[p + 'fore' + s]), lb: r[p + 'fore' + s].distanceTo(r[p + 'hand' + s]) }))
     for (const k in this.bones) if (/^(fin|flop|ant)/.test(k)) this.fins[k] = [new Spring(0, /2/.test(k) ? 11 : 15, 0.24), new Spring(0, /2/.test(k) ? 10 : 13, 0.24)]
-    if (r.armL) this.armRest = side.map(s => this.bones['arm' + s].position.clone()); this.act.measure(); this.update(0.001)
-    return this
+    if (r.armL) this.armRest = side.map(s => this.bones['arm' + s].position.clone())
   }
   /** change clothes: the same bones, eyes and mouth in somebody else's jumper */
   async wear(name: string) { this.swap(await wardrobe(name)) }

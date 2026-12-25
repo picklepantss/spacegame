@@ -1,0 +1,26 @@
+/** Cups, forks, newspapers, other people's shopping. One drawing of each, however many of them there are and whoever's holding them. */
+import * as THREE from 'three'
+import { dress, loadGLB, track } from '../core/assets'
+import { CAST } from './shadow'
+
+export type Thing = 'mug' | 'glass' | 'fork' | 'slice' | 'paper' | 'book' | 'ladle' | 'phone' | 'game' | 'knit' | 'menu' | 'tray' | 'drinks' | 'balloon' | 'can' | 'bag' | 'box' | 'bins'
+/** on: which bone. at and turn: how it sits there, in that bone's own terms. level: whatever the hand's up to, this end stays up */
+export interface Held { what: Thing; on: string; at?: [number, number, number]; turn?: [number, number, number]; level?: boolean; size?: number }
+interface Lot { body: THREE.InstancedMesh; ink: THREE.InstancedMesh | null; n: number }
+
+let made: Promise<Map<string, THREE.Object3D>> | null = null
+const ROOM = 56
+
+export class Things {
+  g = new THREE.Group(); private lots = new Map<string, Lot>(); private all: Map<string, THREE.Object3D> | null = null
+  /** once is enough, whoever asks */
+  async load() { this.all = await (made ??= track(loadGLB('things.glb')).then(o => dress(o, 'world'))); return this }
+  private lot(what: string) {
+    let l = this.lots.get(what); if (l) return l; const m = this.all?.get(what) as THREE.Mesh | undefined; if (!m) return null; const h = m.children.find(c => c.name === 'hull') as THREE.Mesh | undefined
+    const mk = (s: THREE.Mesh) => { const q = new THREE.InstancedMesh(s.geometry, s.material, ROOM); q.frustumCulled = false; q.count = 0; q.instanceMatrix.setUsage(THREE.DynamicDrawUsage); q.name = s.name; this.g.add(q); return q }
+    l = { body: mk(m), ink: h ? mk(h) : null, n: 0 }; l.body.layers.enable(CAST); if (l.ink) { l.ink.instanceMatrix = l.body.instanceMatrix; l.ink.renderOrder = 1 } this.lots.set(what, l); return l
+  }
+  begin() { for (const l of this.lots.values()) l.n = 0 }
+  put(what: string, m: THREE.Matrix4) { const l = this.lot(what); if (l && l.n < ROOM) l.body.setMatrixAt(l.n++, m) }
+  end() { for (const l of this.lots.values()) { for (const o of [l.body, l.ink]) if (o) { o.count = l.n; o.visible = l.n > 0 } if (l.n) l.body.instanceMatrix.needsUpdate = true } }
+}

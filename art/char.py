@@ -8,7 +8,7 @@ from palette import IDX, NAMES, rgb
 def sm(a, b, x): t = np.clip((x-a)/(b-a), 0, 1); return t*t*(3-2*t)
 
 class Char:
-    def __init__(s, name): s.name = name; s.bones = {}; s.parts = []; s.eyes = []; s.mouth = None; s.meta = {}; s.mscale = 1
+    def __init__(s, name): s.name = name; s.bones = {}; s.parts = []; s.eyes = []; s.mouth = None; s.meta = {}; s.mscale = 1; s.acc = {}; s.slots = []; s.face = None
     def bone(s, n, parent, pos): s.bones[n] = (parent, V(*pos)); return s
     def pos(s, n): return s.bones[n][1]
     def add(s, soup, w): s.parts.append((soup, w)); return soup
@@ -23,7 +23,7 @@ class Char:
         q = q@(Ry@Rx).T; q = np.stack([q[:, 0], -q[:, 2], q[:, 1]], 1)+V(*pos); return np.clip(np.round(f(q)*1000), -60, 60).astype(int).tolist()
     def mouth_on(s, f, bone, c, w, h, d=(0, 1, 0), n=(25, 19), lift=.004, grow=1.3, tall=1.5):
         """project a grid along d onto the surface f; the runtime draws mouth shapes on it. w is the design width; the patch is bigger, so a mouth can gape"""
-        s.mscale = grow; h = w*tall; w = w*grow; c = V(*c); d = V(*d); d = d/np.linalg.norm(d); r = np.cross(V(0, 0, 1), d); r = r/np.linalg.norm(r); r = -r; u = np.cross(d, r); u = u*(1 if u[2] > 0 else -1)
+        s.mscale = grow; w0 = w; h = w*tall; w = w*grow; c = V(*c); d = V(*d); d = d/np.linalg.norm(d); r = np.cross(V(0, 0, 1), d); r = r/np.linalg.norm(r); r = -r; u = np.cross(d, r); u = u*(1 if u[2] > 0 else -1); s.mframe = [[round(float(x), 5) for x in yup(q)] for q in (c, r, u, d)]+[round(w0/2, 5)]
         U_, V_ = np.meshgrid(np.linspace(0, 1, n[0]), np.linspace(0, 1, n[1])); g = c-d*.4+np.outer(U_.ravel()-.5, r)*w+np.outer(V_.ravel()-.5, u)*h
         q = project(f, g, d); bad = np.isnan(q[:, 0])
         if bad.any():   # past the edge of the head: tuck it round the side, out of sight
@@ -39,11 +39,13 @@ class Char:
             for k, v in w(P).items(): W[:, names.index(k)] += v
         o = np.argsort(-W, 1)[:, :4]; v = np.take_along_axis(W, o, 1); v = np.maximum(v, 0); return o, v/np.maximum(v.sum(1, keepdims=True), 1e-9)
     def save(s, path, rays=40, far=.35, aomin=.35):
-        P, N, S_, C, F, J, W = [], [], [], [], [], [], []
+        P, N, S_, C, F, J, W = [], [], [], [], [], [], []; sl = {n: i+1 for i, n in enumerate(s.slots)}; look = np.zeros(len(NAMES), int)
+        for n, i in sl.items(): look[IDX[n]] = i
+        if s.slots: s.meta.update(slots=['#%02x%02x%02x' % rgb(n) for n in s.slots], mouthAt=getattr(s, 'mframe', None))
         for q, w in s.parts:
             n, h, _ = shade(q)
             if q.N is not None: h = q.N
-            col = np.broadcast_to(np.array([rgb(NAMES[i]) for i in q.c], float)[:, None], (len(q.P), 3, 3)); fx = np.zeros((len(q.P), 3, 4)); fx[..., 2] = q.glow; fx[..., 3] = q.hull/2
+            col = np.broadcast_to(np.array([rgb(NAMES[i]) for i in q.c], float)[:, None], (len(q.P), 3, 3)); fx = np.zeros((len(q.P), 3, 4)); fx[..., 2] = q.glow; fx[..., 3] = q.hull/2; fx[..., 0] = ((16 if q is s.face else 0)+look[q.c][:, None])/255 if sl else 0
             j, ww = s.weights(q.P.reshape(-1, 3), w); P.append(q.P); N.append(n); S_.append(h); C.append(col); F.append(fx); J.append(j.reshape(-1, 3, 4)); W.append(ww.reshape(-1, 3, 4))
         P, N, S_, C, F, J, W = map(np.concatenate, (P, N, S_, C, F, J, W))
         bvh_of(P); up, un, inv = uniq(P, N); ao = par(job=__import__('kit')._ao_job, P=up, N=un, chunks=8) if False else par(__import__('kit')._ao_job, up, un, rays, far, chunks=8)
@@ -55,6 +57,12 @@ class Char:
         ibm = np.array([np.r_[np.eye(4)[:3].ravel(), np.r_[-yup(s.pos(n)), 1]] for n in names], np.float32)
         g.skins.append({'joints': [ids[n] for n in names], 'inverseBindMatrices': g.buf(ibm, 5126, 'MAT4', target=None)})
         k = g.node('body', [g.prim(P, N, S_, C, AO, F, skin=(J, W))], skin=0, root=False); t = g.tris; g.nodes[root]['children'].append(k)
+        for a, ps in s.acc.items():   # things they may or may not be wearing: one node each
+            A = [[], [], [], [], [], [], []]
+            for q, w in ps:
+                n, h, _ = shade(q); h = n if q.N is not None else h; col = np.broadcast_to(np.array([rgb(NAMES[i]) for i in q.c], float)[:, None], (len(q.P), 3, 3)); fx = np.zeros((len(q.P), 3, 4)); fx[..., 2] = q.glow; fx[..., 3] = q.hull/2; fx[..., 0] = look[q.c][:, None]/255; j, ww = s.weights(q.P.reshape(-1, 3), w)
+                for k, v in zip(A, (q.P, n, h, col, fx, j.reshape(-1, 3, 4), ww.reshape(-1, 3, 4))): k.append(v)
+            p, n, h, col, fx, j, ww = map(np.concatenate, A); k = g.node('acc_'+a, [g.prim(p, n, h, col, np.ones(p.shape[:2]), fx, skin=(j, ww))], skin=0, root=False); g.nodes[root]['children'].append(k)
         if s.mouth:
             q, n, uv, b = s.mouth; j = np.zeros((len(q), 3, 4), int); j[..., 0] = names.index(b); w = np.zeros((len(q), 3, 4)); w[..., 0] = 1
             k = g.node('mouth', [g.prim(q, n, n, np.full(q.shape, 255.), np.ones(q.shape[:2]), np.zeros((len(q), 3, 4)), skin=(j, w), uv=uv)], skin=0, root=False); g.nodes[root]['children'].append(k)

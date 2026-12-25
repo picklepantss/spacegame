@@ -121,6 +121,16 @@ export class Town {
   /** the nearest window of one sort: 1 is the kind that looks back */
   paneOf(kind: number, p: THREE.Vector3) { const m = this.nodes.get('panes') as THREE.Mesh | undefined; if (!m) return -1; const c = m.geometry.getAttribute('color'), q = m.geometry.getAttribute('position'); let b = 1e9, k = -1; const v = new THREE.Vector3(); for (let i = 0; i < q.count; i++) { if (Math.round((c.getW(i) * 255) / 20) !== kind) continue; const d = v.fromBufferAttribute(q, i).applyMatrix4(m.matrixWorld).distanceToSquared(p); if (d < b) { b = d; k = Math.round(c.getX(i) * 255) } } return k }
   setPane(i: number, fog: number, open = this.paneGoal[i].y) { this.paneGoal[i].set(fog, open) }
+  private outs: { i: number; c: THREE.Vector3; r: number; b: THREE.Box3 }[] | null = null; private sight = new THREE.Ray()
+  /** every pane, where it is and how big */
+  get outlooks() {
+    if (this.outs) return this.outs; const m = this.nodes.get('panes') as THREE.Mesh | undefined; if (!m) return (this.outs = []); const c = m.geometry.getAttribute('color'), q = m.geometry.getAttribute('position'), L = new Map<number, THREE.Box3>(), v = new THREE.Vector3(); m.updateWorldMatrix(true, false)
+    for (let i = 0; i < q.count; i++) { const k = Math.round(c.getX(i) * 255); let b = L.get(k); if (!b) L.set(k, (b = new THREE.Box3())); b.expandByPoint(v.fromBufferAttribute(q, i).applyMatrix4(m.matrixWorld)) } const s = new THREE.Vector3(); return (this.outs = [...L].map(([i, b]) => ({ i, c: b.getCenter(new THREE.Vector3()), r: b.getSize(s).length() * 0.5, b: b.clone().expandByScalar(0.06) })))
+  }
+  /** can somebody out here see somebody in there? Only through a window, and only if it isn't fogged, or shut */
+  through(eye: THREE.Vector3, p: THREE.Vector3, near = 7) {
+    const R = this.sight, q = new THREE.Vector3(), l = eye.distanceTo(p); if (l < 0.5) return true; R.origin.copy(eye); R.direction.subVectors(p, eye).divideScalar(l); for (const o of this.outlooks) { if (o.b.distanceToPoint(p) > near || !R.intersectBox(o.b, q) || q.distanceTo(eye) > l) continue; const s = this.pane[o.i]; if (s.x < 0.5 && s.y > 0.4) return true } return false
+  }
   private doors() {
     for (const k of Object.keys(this.data.anchors)) if (k.startsWith('auto_')) {
       const n = k.slice(5), y = this.yaw(k), w = this.data.anchors[k].w as number, leaves: [THREE.Object3D, THREE.Vector3, number][] = []

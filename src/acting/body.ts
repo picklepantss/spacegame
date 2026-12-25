@@ -82,6 +82,7 @@ export class Act {
     set('chest', V(0.03, C.y + 0.02, front(C.y + 0.02) + 0.03)); set('belly', V(sx * 0.4, belly, front(belly) + 0.03)); set('hip', V(Math.max(sx * 0.95, 0.12), r.hips.y + 0.05, 0.03)); set('side', V(sx * 1.35, r.hips.y - 0.02, 0.04)); set('front', V(sx * 0.9, C.y + 0.02, front(C.y) + len * 0.55)); set('high', V(sx + len * 0.35, C.y + len * 0.75, len * 0.35)); set('wide', V(sx + len * 0.85, C.y + len * 0.15, len * 0.30)); set('low', V(sx * 0.9, r.hips.y + 0.04, front(r.hips.y) + len * 0.35)); set('knee', V(sx * 0.8, r.hips.y * 0.55, front(r.hips.y) + 0.12)); set('otherarm', V(-sx * 0.72, C.y - len * 0.22, front(C.y) + 0.035)); return this
   }
 
+  /** same species, same measurements */ like(o: Act) { this.marks = o.marks; this.reach = o.reach; this.palm = o.palm; return this }
   /** advance every clip; returns torso, head and feet. Hands come later, once the head has been placed */
   step(dt: number): Frame {
     for (const p of this.playing) p.step(dt, this); if (this.playing.some(p => p.done)) this.playing = this.playing.filter(p => !p.done)

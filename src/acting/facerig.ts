@@ -34,6 +34,7 @@ export class FaceRig {
   winkNow(side = 1) { this.wink = 1; this.winkS = side }
 
   /** no cheeks to speak of */ stiff() { this.mould = null }
+  /** same species, same cheeks */ like(o: FaceRig, u: Moulds) { this.mould = o.mould ? u : null; this.size = o.size }
   /** find the cheeks and the chin from the shape of the head, so every species can puff and gape */
   fit(mouth: THREE.SkinnedMesh, body: THREE.SkinnedMesh | null, u: Moulds) {
     const P = mouth.geometry.getAttribute('position'), n = P.count, c = V(), b = new THREE.Box3(), p = V(); for (let i = 0; i < n; i++) { p.fromBufferAttribute(P, i); b.expandByPoint(p); c.add(p) } c.divideScalar(n); const w = b.max.x - b.min.x, h = Math.hypot(b.max.y - b.min.y, b.max.z - b.min.z) * 0.98, s = this.a.meta.mouthScale ?? 1, W = w / s; this.mould = u; this.size = W

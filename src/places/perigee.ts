@@ -3,7 +3,9 @@ import { dress, loadGLB, track } from '../core/assets'
 import { guiltyPlunk, oldStory, sideEye, yawns } from '../acting/scenes'
 import { Bench, Dough, Dreel, Fenn, Gerald, Nino, Oort, Rope, Vander } from '../characters/cast'
 import { Ctx, Npc, Path } from '../characters/npc'
+import { Folk } from '../gameplay/folk'
 import { lane } from '../gameplay/lane'
+import { Outdoors } from '../gameplay/outdoors'
 import { restore, story } from '../gameplay/story'
 import { Guests } from '../gameplay/guests'
 import { Street } from '../gameplay/street'
@@ -29,9 +31,9 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
 /** Perigee: one wide street with a pizza place and a bus that never quite leaves, and one narrow one, round the back of it, where everybody lives. */
 export class Perigee extends Place {
   readonly id = 'perigee'; readonly title = 'Perigee Lane'; readonly sub = 'Saturday, probably'
-  declare town: Lane; gear = new Gear(); robots = new Robots(); shuttle!: Shuttle; private rope = new Rope(); private lastDoor = 0; /** everything that happens here without being asked */ street!: Street; /** number six */ home!: Home; /** and who's in it */ kin!: Household; /** and who might come round */ guests!: Guests; /** keep the shop doors open for somebody with their arms full */ shopHold = 0
+  declare town: Lane; gear = new Gear(); robots = new Robots(); shuttle!: Shuttle; private rope = new Rope(); private lastDoor = 0; /** everything that happens here without being asked */ street!: Street; /** number six */ home!: Home; /** and who's in it */ kin!: Household; /** and who might come round */ guests!: Guests; /** and everybody behind every other window */ folk!: Folk; /** and everybody who's out */ out!: Outdoors; /** keep the shop doors open for somebody with their arms full */ shopHold = 0
   cast!: { bench: Bench; dreel: Dreel; vander: Vander; gerald: Gerald; fenn: Fenn; nino: Nino; oort: Oort; dough: Dough[]; scooter: Scooter; mum: Resident; dad: Resident; nib: Resident }
-  /** over the roofs, and round again */ tram: Tram | null = null; /** out on the lane, usually */ ball: Ball | null = null; private board: Arrivals | null = null; private streets!: Streets; private on = 1; private onT = 0; private cards = [-1e3, -1e3]; /** somebody's just put it past the wall */ scored: (() => void) | null = null
+  /** over the roofs, and round again */ tram: Tram | null = null; /** out on the lane, usually */ ball: Ball | null = null; private board: Arrivals | null = null; private streets!: Streets; get lanes() { return this.streets } private on = 1; private onT = 0; private cards = [-1e3, -1e3]; /** somebody's just put it past the wall */ scored: (() => void) | null = null
   /** a pizza box that is definitely not his */ private box = new THREE.Group(); private lid(open: boolean) { this.box.children[0].visible = open; this.box.children[1].visible = !open } private boxHome = V(); private boxHid = V(); private boxDone = false; boxSeen = false; private benchT = 9; private benchN = 0
   start() { return { p: V(-43.05, 0.2, -2.6), yaw: Math.PI } }
   async build() {
@@ -57,7 +59,7 @@ export class Perigee extends Place {
     if (mv.has('ball2') && T.data.anchors.chalkgoal) { const q = T.at('chalkgoal'); this.ball = new Ball(mv.get('ball2')!, T.at('laneball'), { p: q, yaw: T.yaw('chalkgoal'), w: 2.3, h: 1.6 }); this.ball.onBounce = (p, k) => { if (G.mode !== 'title' && k > 0.8) G.sound.bounce(p) }; this.ball.onKick = p => { if (G.mode !== 'title') G.sound.bounce(p) }; this.g.add(this.ball.g) }
     if (T.data.anchors.arrivals) { this.board = new Arrivals(T.at('arrivals'), T.yaw('arrivals')); this.board.onFlap = p => { if (G.mode !== 'title') G.sound.act('tick', p) }; this.g.add(this.board.g) }
     for (const n of [c.dreel, c.vander, c.fenn, c.nino, c.oort]) n.personality(); c.scooter.pip.personality(); c.dreel.a.act.busy.L = c.dreel.a.act.busy.R = c.vander.a.act.busy.R = c.scooter.pip.a.act.busy.L = c.scooter.pip.a.act.busy.R = c.oort.a.act.busy.L = true
-    this.street = new Street(this.game, this); await this.street.load(); this.npcs.push(this.street.early, this.street.presto); this.settle(this.street.early, this.street.presto); this.home = new Home(this, this.game); this.guests = await new Guests(this.game, this).load(); this.guests.begin(bit('fries')); this.npcs.push(...[this.guests.plunk, this.guests.iris]); for (const r of [this.guests.plunk, this.guests.iris]) { this.g.add(r.a.root); col.solids.push(r.solid) } return this
+    this.street = new Street(this.game, this); await this.street.load(); this.npcs.push(this.street.early, this.street.presto); this.settle(this.street.early, this.street.presto); this.home = new Home(this, this.game); this.guests = await new Guests(this.game, this).load(); this.guests.begin(bit('fries')); this.npcs.push(...[this.guests.plunk, this.guests.iris]); for (const r of [this.guests.plunk, this.guests.iris]) { this.g.add(r.a.root); col.solids.push(r.solid) } this.folk = await new Folk(this.game, this).load(); this.out = await new Outdoors(this.game, this).load(); return this
   }
   recall() { restore(this.game, this) }
   /** the house from the lane, for the front of the box */
@@ -66,7 +68,7 @@ export class Perigee extends Place {
   interrupt(n: Npc, also?: Npc) { this.kin.interrupt(n); if (also) this.kin.interrupt(also); this.street.interrupt(n, also) }
   used(s: Spot) { this.street.pal.used(s.id, s.who) }
   arrive() { this.street.pal.arrive() }
-  leave() { this.guests.leave(); this.street.leave(); this.kin.leave(); super.leave() }
+  leave() { this.folk.leave(); this.guests.leave(); this.street.leave(); this.kin.leave(); super.leave() }
   hushed(n: Npc) { return this.street.hushed(n) }
   /** at home, with the wall between him and the lane. The window doesn't count */
   get shutIn() { return !!this.home?.in && this.game.player.seat?.how !== 'lean' }
@@ -76,7 +78,7 @@ export class Perigee extends Place {
   inside() { const s = this.town.at('shop'), y = this.town.yaw('shop'), d = this.game.player.pos.clone().sub(s), x = d.x * Math.cos(y) - d.z * Math.sin(y), z = d.x * Math.sin(y) + d.z * Math.cos(y); return Math.abs(x) < 5.4 && Math.abs(z) < 4.3 }
   wood() { const p = this.game.player.pos; return p.y > 0.7 || this.inside() }
   others() { return [this.cast.scooter.pip] }
-  movers(): Mover[] { return [{ p: this.cast.scooter.pos, r: 0.5 }] }
+  movers(): Mover[] { return [{ p: this.cast.scooter.pos, r: 0.5 }, ...(this.out?.movers() ?? [])] }
   ignores(n: Npc, p: THREE.Vector3) { const c = this.cast; return n === c.gerald || (n === c.vander && p === c.gerald.pos) }
   asleep(n: Npc) { if (n instanceof Dough && n.state === 'gone') { n.solid.off = true; return true } return false }
   visible(n: Npc, d: number) { if (n.away) return false; if (n === this.cast.mum || n === this.cast.dad || n === this.cast.nib || (n === this.street.early && this.street.pal.inside) || ((n === this.guests.plunk || n === this.guests.iris) && this.kin.within(n.pos))) return d < (this.town.indoor(n.pos) ? this.town.reach.value : 62); return n instanceof Dough || d < (this.game.input.touch ? 46 : 62) }
@@ -86,7 +88,7 @@ export class Perigee extends Place {
     x.movers = movers; this.robots.update(x); this.tram?.update(x); this.ball?.update(x); this.board?.update(dt, G.rig.cam.position); this.whereabouts(dt); bus.update(x); if (bus.blocked > 0.35 && bus.honk <= 0 && bus.g.visible) { bus.honk = 4; G.sound.honk(bus.pos); this.street.tell({ what: 'honk', at: bus.pos.clone(), tone: 'loud', size: 0.6, reach: 16, heard: true }) } bus.honk -= dt
     this.rope.mesh.visible = c.vander.a.root.visible; if (this.rope.mesh.visible) this.rope.set(c.vander.a.bonePos('handR').add(V(0, -0.05, 0)), c.gerald.a.bonePos('neck').add(V(0, 0.05, 0)), 1.9, c.gerald.pos.y)
     this.shopHold -= dt; { const o = c.mum.what === 'door' ? [P.pos, c.dreel.pos, c.mum.pos] : [P.pos, c.dreel.pos]; if (!this.street.early.away && this.street.pal.phase !== 'door') o.push(this.street.early.pos); if (this.shopHold > 0) o.push(this.town.at('shopdoor')); this.town.update(dt, o, G.rig.cam.position) } if (this.town.door.want !== this.lastDoor) { this.lastDoor = this.town.door.want; G.sound.door(this.town.at('shopdoor')) }
-    this.gear.update(dt, P.pos, G.rig.cam.position); this.street.update(x, movers); this.benchLife(dt); this.kin.update(x); this.guests.update(dt); this.home.update(dt)
+    this.gear.update(dt, P.pos, G.rig.cam.position); this.street.update(x, movers); this.benchLife(dt); this.kin.update(x); this.guests.update(dt); this.home.update(dt); this.folk.update(dt); this.out.update(dt, x)
   }
   /** one street or the other: say so, the first time in a while */
   private whereabouts(dt: number) {

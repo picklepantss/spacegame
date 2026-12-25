@@ -11,7 +11,7 @@ from shell import offs
 import parade as PR
 from lane import Lane, GATE, EARLY, HAM, TRAM, LANE, ft, D2, in2, polys, plots, kerbed, wallf, spot_, sow, parasol, climber
 
-W = World(); W.glass = []; W.tubes = {}; D = W.dome = Dome((5.5, 12), (31, 39), 30); AL = 15.6
+W = World(); W.live = True; W.glass = []; W.tubes = {}; D = W.dome = Dome((5.5, 12), (31, 39), 30); AL = 15.6
 # ------------------------------------------------------------------ street line
 CP = crom([(0, -15), (0, -7), (0, 1), (.3, 9), (2.0, 17.5), (6, 25.5), (12.5, 31), (21, 33), (36, 33)], 10); CL = LineString(CP)
 def along(s): p = CL.interpolate(s); q = CL.interpolate(s+.05); t = V(q.x-p.x, q.y-p.y); return V(p.x, p.y), t/np.linalg.norm(t)
@@ -198,4 +198,4 @@ g = GLB()
 for n, f in {**GEAR, 'hovercar': lambda: hovercar('doorteal', 'tealdk'), 'hovercar2': hovercar}.items(): m = Model(); m.add(*flat(f())); m.build(9); selfao(m); g.add(n, m)
 g.save(OUT+'/gear.glb')
 route = [g3((*along(s)[0], 0)) for s in np.arange(0, CL.length, 1.5)]
-describe(W, D, RECT, 'town.json', road=route, lane=LN.route(), tram=LN.tram, domes=[dict(c=[D2.c[0], -D2.c[1]], r=D2.r.tolist(), h=D2.h), dict(c=[-26.9, 4.2], r=[6., 6.], h=7)])
+describe(W, D, RECT, 'town.json', folk=W.folk, road=route, lane=LN.route(), tram=LN.tram, domes=[dict(c=[D2.c[0], -D2.c[1]], r=D2.r.tolist(), h=D2.h), dict(c=[-26.9, 4.2], r=[6., 6.], h=7)])
