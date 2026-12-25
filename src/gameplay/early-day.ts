@@ -13,20 +13,21 @@ import { Company, type Sight } from '../life/companion'
 import type { Pose, Resident, Seat } from '../life/resident'
 import { type Bit, BYES, CAUGHT, EVENTS, HELLOS, HI, type Known, TANNOY, type Topic, TOPICS, YOURS } from './early-words'
 import { bag, flat, forward } from '../core/bits'
+import { Doorbell, early as RINGS } from './doorbell'
 import type { Street } from './street'
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
 /** something he might want to do next */
 interface Idea { id: string; want: () => number; rest: number; run: () => Script }
-type Phase = 'in' | 'rush' | 'with' | 'busy' | 'going' | 'own'
+type Phase = 'in' | 'rush' | 'with' | 'busy' | 'going' | 'own' | 'door'
 
 export class EarlyDay {
-  co: Company; phase: Phase = 'in'; /** talking and walking at the same time */ mouth = new Director(); in: EarlyIn; /** how long you've been out together, and how long he can stay */ t = 0; tired = 300
+  co: Company; phase: Phase = 'in'; /** talking and walking at the same time */ mouth = new Director(); in: EarlyIn; /** round at yours */ bell: Doorbell; private rings; private visitT = 55; /** how long you've been out together, and how long he can stay */ t = 0; tired = 300
   /** the next thing, if somebody's decided */ plan: (() => Script) | null = null; private sayT = 6; private ideaT = 40; private last_ = new Map<string, number>(); private said = new Map<string, number>(); private fresh: { t: number; bits: Bit[] }[] = []; private read = 0; private clock = 0; private far = 0; private pushT = 0; private came = false; private ownT = rnd(50, 80); private resume = false; private left = 0; private bongT = rnd(100, 160)
   /** he's got something to say, and it isn't about toast */ private heavy = false; private pushes = 0; private wantsPush = false; private floor = 0; private hops = 0; private hopT = 0; private wasUp = false; private walkT = 0; private hiding = false
   private ideas: Idea[]; /** beside the bench */ cool: () => Script = function* () {}; private cooled = false
   constructor(public S: Street, private seen: { wave: () => Script }) {
-    const P = S.you; this.co = new Company(S.early, P, { eyes: () => this.eyes(), show: () => this.show(), busy: () => this.mouth.busy, snug: () => this.g.rig.portrait, first: () => { if (this.lately('first', 25)) this.shout(FIRST()) }, wait: () => { if (this.lately('wait', 45)) this.shout(WAIT()) }, caught: s => { if (s > 2.5) { this.P.do('pant'); this.P.feel('exhausted', 0.8, 2.5) } } }); this.co.sights = this.sights(); this.ideas = this.things(); this.in = new EarlyIn(this)
+    const P = S.you; this.co = new Company(S.early, P, { eyes: () => this.eyes(), show: () => this.show(), busy: () => this.mouth.busy, snug: () => this.g.rig.portrait, first: () => { if (this.lately('first', 25)) this.shout(FIRST()) }, wait: () => { if (this.lately('wait', 45)) this.shout(WAIT()) }, caught: s => { if (s > 2.5) { this.P.do('pant'); this.P.feel('exhausted', 0.8, 2.5) } } }); this.co.sights = this.sights(); this.ideas = this.things(); this.in = new EarlyIn(this); this.bell = new Doorbell(S); this.rings = RINGS(S.early); if (S.g.diary.times('early called')) this.visitT = rnd(110, 180)
     const o = S.g.diary.get<{ last?: string; out?: number } | null>('pal', null); this.resume = !!o?.out; S.early.keys.add('front6'); S.early.also = c => this.body(c)
   }
   get E() { return this.S.early } get P() { return this.E.perf! } get g() { return this.S.g } get L() { return this.S.L } get T() { return this.L.town } get B() { return this.S.bonds } get D() { return this.g.diary } get you() { return this.S.you }
@@ -90,7 +91,7 @@ export class EarlyDay {
 
   /** Plunk and Iris, who are always there. The first time he's too busy being normal */
   private *friends(): Script {
-    if (!this.cooled) { this.cooled = true; yield this.cool(); return } const S = this.S, { plunk, iris } = this.L.cast.bench, D = this.D, B = this.B, E = this.E; if (iris.talking || iris.hold) return
+    if (!this.cooled) { this.cooled = true; yield this.cool(); return } const S = this.S, { plunk, iris } = this.L.cast.bench, D = this.D, B = this.B, E = this.E; if (iris.away) { yield this.say(choose(['They\u2019re not THERE. The bench is on its OWN.', 'Where\u2019ve they GONE? They don\u2019t GO.']), 'amazement'); return } if (iris.talking || iris.hold) return
     type Said = [0 | 1 | 2, string, Emotion?, Gesture?]; const T: [string, number, Said[]][] = [
       ['pizza', D.times('caught pizza') ? 3 : 0, [[0, 'Ham caught a PIZZA. With his HANDS.', 'excited', 'thisbig'], [1, 'Which hands?', 'curious'], [2, 'He\u2019s only got the two, Plunk.', 'disbelief'], [1, '\u2026Still.', 'amazement']]], ['mum', D.times('beat MUM') ? 3 : 0, [[0, 'Ham beat his MUM.', 'shocked', 'recoil'], [2, '\u2026Is she all right?', 'concern'], [0, 'At BUMPER MOON.', 'excited', 'pump'], [2, 'Is HE all right?', 'suspicious']]],
       ['dolores', D.times('dolores') ? 3 : 0, [[0, 'Ham had a bread in his bag that could TALK.', 'amazement', 'thisbig'], [1, 'Mine does that.', 'happy'], [2, 'That\u2019s mould.', 'sarcastic']]], ['hid', B.times('found early') ? 2 : 0, [[0, 'I hid for TEN MINUTES.', 'proud'], [2, 'We could see you.', 'disbelief'], [1, 'You waved.', 'happy', 'wave'], [0, '\u2026I was being polite.', 'embarrassed', 'rubneck']]],
@@ -233,7 +234,7 @@ export class EarlyDay {
   /** out of bed and down the stairs. Filled in by street-late */ come: () => void = () => {}
   /** he's only just got in */ get resting() { return this.clock - this.gotIn < 100 } private gotIn = -1e4
   /** the introductions */
-  meetings() { const { g, E } = this, y = this.you; g.person(E, 2.0, () => this.word()); const s = this.L.spots[this.L.spots.length - 1]; s.on = () => E.a.root.visible && !E.upstairs && !this.hiding && !this.wantsPush && this.phase !== 'rush' && this.co.level; s.shy = () => this.out && !y.seated; s.seated = () => this.out && this.co.gap < 2.2 }
+  meetings() { const { g, E } = this, y = this.you; g.person(E, 2.0, () => this.word()); const s = this.L.spots[this.L.spots.length - 1]; s.on = () => E.a.root.visible && !E.upstairs && !this.hiding && !this.wantsPush && this.phase !== 'rush' && this.co.level && (this.phase !== 'door' || this.bell.chatty); s.shy = () => this.out && !y.seated; s.seated = () => this.out && this.co.gap < 2.2 }
   get over() { return this.t > this.tired && this.phase === 'with' && !this.heavy }
   hello(): Bit[] { const K = this.known(), h = HELLOS.find(h => h.when(K, this.last)); return h ? h.bits : choose(HI) }
   begin(say?: Bit[]) { this.phase = 'with'; this.co.begin(); this.t = 0; this.tired = rnd(330, 460); this.sayT = rnd(8, 13); this.ideaT = rnd(24, 38); this.fresh = []; this.read = this.S.inc.log.length; this.far = 0; this.cooled = false; this.heavy = false; this.B.note('early outing'); this.keep(''); if (say) this.chat(say) }
@@ -241,7 +242,7 @@ export class EarlyDay {
     if (start) this.phase = 'with'; try {
       while (!this.over) {
         if (this.L.home.in !== this.inside) { yield this.cross(); yield 0.1; continue }
-        if (this.plan) { const p = this.plan; this.plan = null; yield p(); this.phase = 'with'; continue }
+        if (this.plan) { const p = this.plan; this.plan = null; yield p(); /* the plan was to go home */ if (this.E.away) return; this.phase = 'with'; continue }
         if (this.inside) { yield this.in.about(); yield 0.1; continue }
         yield this.co.along(() => this.over || !!this.plan || this.L.home.in !== this.inside || (this.ideaT < 0 && this.gapInIt && !this.you.seated && this.co.gap < 5), () => this.sitting())
         if (this.ideaT < 0 && !this.over && !this.plan && !this.you.seated && this.L.home.in === this.inside) { const i = this.idea(); this.ideaT = rnd(26, 44); if (i) { yield i.run(); this.ideaT = Math.max(this.ideaT, rnd(24, 40)) } }
@@ -258,13 +259,35 @@ export class EarlyDay {
   bong(s: string) { const g = this.g; g.sound.bell(); g.ui.shout('Station', s, '#7d8fd1', 2.6 + s.length * 0.05); for (const n of this.L.npcs) if (n.perf?.free && !n.talking && n.near < 20 && n.a.root.visible && !n.away) n.perf.look(() => n.head().add(V(0, 7, 0)), 1.6, true) }
   *leaving(): Script {
     const { E, P, S } = this, y = this.you; this.phase = 'going'; this.keep(); this.mouth.cancel(); if (this.co.gap > 26) { yield this.home(); return } if (E.seat) yield E.stand()
-    this.bong(choose(TANNOY.tea)); P.do('startle'); P.feel('shocked', 1, 1.4); yield 2.4; if (this.inside && Math.random() < 0.7) { yield 1.5; this.L.home.voice('mum', 'EARLY, LOVE! THAT\u2019S FOR YOU!') } yield 0.6; if (this.co.gap < 12) { yield E.turn(y.pos); yield this.speak(choose(CAUGHT)); yield 0.3; yield this.speak(this.B.times('early told') && Math.random() < 0.4 ? [['You can wait if you want. \u2026You don\u2019t have to.', 'affection'], ['BYE!', 'delighted', 'bigwave']] : choose(BYES)); y.perf.feel('happy', 1, 2); if (y.perf.b.act.idle && !y.seated && !y.lugged && this.g.mode === 'play') y.perf.do('wave') } this.B.warm('ham', 'early', 0.02); yield this.home(true)
+    this.D.did('early tea'); this.bong(choose(TANNOY.tea)); P.do('startle'); P.feel('shocked', 1, 1.4); yield 2.4; if (this.inside && Math.random() < 0.7) { yield 1.5; this.L.home.voice('mum', 'EARLY, LOVE! THAT\u2019S FOR YOU!') } yield 0.6; if (this.co.gap < 12) { yield E.turn(y.pos); yield this.speak(choose(CAUGHT)); yield 0.3; yield this.speak(this.B.times('early told') && Math.random() < 0.4 ? [['You can wait if you want. \u2026You don\u2019t have to.', 'affection'], ['BYE!', 'delighted', 'bigwave']] : choose(BYES)); y.perf.feel('happy', 1, 2); if (y.perf.b.act.idle && !y.seated && !y.lugged && this.g.mode === 'play') y.perf.do('wave') } this.B.warm('ham', 'early', 0.02); yield this.home(true)
   }
   /** back in, by the door, which is the slow way */
   *home(wave = false): Script {
     const { E } = this; this.phase = 'going'; E.pace = 3.6; try { if (this.inside) { const out = this.T.at('auto_front6').addScaledVector(this.T.facing('auto_front6'), 1.15), inn = this.T.at('auto_front6').addScaledVector(this.T.facing('auto_front6'), -1.2), D = this.T.autos.get('front6')!; yield E.go(inn, { near: 0.3 }); D.hold = 2.5; let t = 0; yield dt => { t += dt; return D.open > 0.6 || t > 2 }; yield E.direct(out, 2.6, 0.2); E.H = this.S.house } yield E.goHome('front1') } finally { E.pace = 1.75 } this.phase = 'in'; E.hold = false; this.ownT = rnd(110, 200); this.gotIn = this.clock; this.in.back(); this.keep()
     if (wave && flat(this.T.at('auto_front1'), this.you.pos) < 30 && !this.L.shutIn && !this.S.quiet) { yield 2.2; yield this.seen.wave(); if (Math.random() < 0.6) this.bong(choose(TANNOY.back)) }
   }
+
+  // ---------------------------------------------------------------- coming to call for you
+  /** told first, and then told not to bother */ onVisit = () => {}
+  *visit(asked = false, about = false): Script {
+    const { E, P, D } = this, H = this.L.home, first = !asked && D.did('early called') === 1; if (asked) D.quietly('early called'); this.phase = 'door'; try {
+      if (!asked) this.onVisit(); yield about ? 0 : asked ? rnd(2, 4) : 9; if (!H.in) { this.phase = 'in'; return } E.shoe(true); if (!about) { this.L.robots.doorstep(1, true); yield E.comeOut('front1'); this.L.robots.doorstep(1, false) } yield E.stroll(this.bell.step(), { pace: first ? 3.6 : 3.0, near: 0.2, until: () => !H.in })
+      if (H.in) yield this.bell.ring(this.rings); const a = H.in ? this.bell.answer : 'out'
+      if (a === 'no') { this.B.note('sent away'); P.feel('disappointed', 1, 6); yield 0.6; E.pace = 1.2; this.visitT = rnd(320, 460); this.phase = 'going'; yield E.goHome('front1'); E.pace = 1.75; this.phase = 'in'; this.gotIn = this.clock; return }
+      if (a === 'out') { if (this.co.gap > 3) yield this.co.catchUp(); this.begin(choose<Bit[]>([[['You\u2019re OUT! I was getting you OUT!', 'delighted', 'pump'], ['It WORKS. The bell WORKS.', 'amazement']], [['There you are! I was just ringing your house.', 'delighted', 'wave'], ['It says you\u2019re not in.', 'innocent']]])) } else { this.begin(); this.found = true }
+      yield this.together()
+    } finally { this.L.robots.doorstep(1, false); if (this.phase === 'door') this.phase = 'in' }
+  }
+  /** you've rung him up and asked. True if he's coming */
+  summon(): boolean {
+    const { E } = this; if (this.out || this.phase === 'door' || this.phase === 'going' || this.phase === 'rush' || this.S.quiet || this.resting) return false; if (this.phase === 'in') { if (!E.away || this.L.robots.expecting(1) || this.S.inc.dir.running('coming')) return false; void E.day.run('day', this.L.home.in ? this.visit(true) : this.fetch()); return true } if (this.phase === 'own' && !E.away) { void E.day.run('day', this.fetch(true)); return true } return false
+  }
+  private *fetch(about = false): Script {
+    const { E, P } = this, y = this.you; this.phase = 'rush'; try { if (!about) { yield rnd(3, 6); E.shoe(true); this.L.robots.doorstep(1, true); yield E.comeOut('front1'); this.L.robots.doorstep(1, false) } P.feel('delighted', 1.2, 4); E.pace = 3.4
+      let n = 0; while (this.co.gap > 2.4 && n++ < 6 && !this.L.home.in) { const at = y.pos.clone(); yield E.stroll(at, { pace: 3.6, near: 1.7, until: () => this.co.gap < 2 || flat(at, y.pos) > 5 }) } } finally { this.L.robots.doorstep(1, false); E.pace = 1.75; if (this.phase === 'rush') this.phase = 'own' }
+    if (this.L.home.in) { yield* this.visit(true, true); return } this.begin(choose<Bit[]>([[['You RANG and I CAME.', 'proud', 'tada'], ['That\u2019s how it WORKS.', 'amazement']], [['It\u2019s ME! From the NOISE!', 'delighted', 'bigwave']], [['Hello. We spoke earlier.', 'proud'], ['I\u2019m taller in person.', 'smug']]])); yield this.together()
+  }
+  /** he's been let in, and he hasn't found you yet */ found = false
 
   // ---------------------------------------------------------------- an evening of his own
   private *own(): Script {
@@ -282,7 +305,7 @@ export class EarlyDay {
   private both(secs = 0) { const { E, S } = this, f = forward(E.yaw), m = S.yourHead().lerp(E.head(), 0.5), col = this.T.col, L = [[1.95, 0.6], [1.95, -0.6], [1.7, 1.1], [1.7, -1.1], [1.5, 0]].map(([a, b]) => m.clone().addScaledVector(f, a).add(V(Math.cos(E.yaw) * b, 0.12, -Math.sin(E.yaw) * b))).map(p => ({ p, k: col.sweep(m.clone().addScaledVector(f, 0.45), p, 0.12) })), b = L.find(q => q.k > 0.98) ?? L.sort((a, b) => b.k - a.k)[0]; m.y -= 0.24; this.g.rig.frame(b.p, m, { fov: 42, secs, wide: 1.3, sway: 0.15 }) }
   async word() {
     const { g, E, B } = this, K = this.known(), y = this.you, ask = (s: string, c: string[], m: Emotion) => g.ask(E, s, c, m), say = (s: string, m: Emotion) => g.say(E, s, m), go = (f: () => Script) => { this.plan = f }
-    this.mouth.cancel(); if (this.phase === 'going') { await say('Can\u2019t stop! CLOCKS!', 'panicked'); return } if (this.hiding) return
+    this.mouth.cancel(); if (this.phase === 'going') { await say('Can\u2019t stop! CLOCKS!', 'panicked'); return } if (this.phase === 'door') return this.bell.word(); if (this.hiding) return
     if (this.phase === 'own') { const k = await ask('Oh! Hi! I was busy. I\u2019ve stopped.', ['Come on, then.', 'See you later.'], 'delighted'); if (k === 0) { await say('YES. Where? It doesn\u2019t matter where.', 'excited'); E.day.cancel(); this.begin(); void E.day.run('day', this.together()) } else await say('Later! I\u2019ll be THERE. Wherever that is.', 'happy'); return }
     if (y.seated) { const near = !!E.seat && this.co.gap < 2.2; if (near) this.both(); if (this.heavy) return this.worry(); try { const k = await ask(choose(['Mm?', 'What you thinking about?', 'My foot\u2019s gone to sleep. Lucky foot.']), ['Tell me something.', 'Where shall we go?', 'Nothing.'], 'relaxed'); if (k === 0) { const t = this.topic(true) ?? this.topic(false); if (t) for (const [s, e] of t.bits) await say(s, e); else await say('I\u2019ve told you ALL of me.', 'amazement') } else if (k === 1) { g.rise(); this.ideaT = -1; await say('I\u2019ve got an idea. I\u2019ll know what it is in a second.', 'excited') } else await say('Same.', 'affection') } finally { if (near && y.seated) g.rig.release(0) } return }
     if (this.inside) return this.in.word()
@@ -295,7 +318,7 @@ export class EarlyDay {
   /** is he coming out? */
   async call(knock: () => Promise<void>) {
     const { g } = this, mum = { id: 'earlymum', name: 'Early\u2019s mum', colour: '#7d8fd1', voice: 205, wave: 'triangle' as const }; await knock(); let k = 0; const say = async (s: string) => { await g.ui.say(mum, s, { onChar: c => { if (/\w/.test(c) && k++ % 2 === 0) g.sound.blip(205, 'triangle', this.T.at('door1')) } }) }
-    if (this.out) { await say(choose(['He\u2019s out, dear. He\u2019s with you. \u2026Is he with you?', 'It\u2019s seven minutes to something. He\u2019s with you till then.'])); g.ui.endTalk(); if (this.co.gap < 10) this.chat([['HI MUM!', 'embarrassed', 'bigwave']]); return } if (this.phase === 'own' || this.phase === 'going') { await say('You\u2019ve just missed him. Everybody just misses him. It\u2019s how he travels.'); return } if (this.resting) { await say('He\u2019s having his tea, dear. It\u2019ll be over at exactly the end.'); return } if (!this.E.away) { await say('He\u2019s on the stairs, dear. He\u2019ll be on them for a while.'); return }
+    if (this.out) { await say(choose(['He\u2019s out, dear. He\u2019s with you. \u2026Is he with you?', 'It\u2019s seven minutes to something. He\u2019s with you till then.'])); g.ui.endTalk(); if (this.co.gap < 10) this.chat([['HI MUM!', 'embarrassed', 'bigwave']]); return } if (this.phase === 'own' || this.phase === 'going') { await say('You\u2019ve just missed him. Everybody just misses him. It\u2019s how he travels.'); return } if (this.phase === 'door') { await say('He\u2019s gone to call for you, dear. He\u2019ll be ringing your bell by now. He\u2019ll be ringing it a lot.'); return } if (this.resting) { await say('He\u2019s having his tea, dear. It\u2019ll be over at exactly the end.'); return } if (!this.E.away) { await say('He\u2019s on the stairs, dear. He\u2019ll be on them for a while.'); return }
     await say(this.B.times('called for early') ? choose(['It\u2019s you. You\u2019re two minutes earlier than last time. I\u2019ll get him.', 'One moment. That\u2019s forty seconds, in this house.']) : 'Good afternoon. It\u2019s exactly now. You\u2019ll be wanting Early.'); g.ui.endTalk(); this.B.note('called for early'); this.D.did('called for early'); g.ui.shout('Early\u2019s mum', 'EARLY! IT\u2019S FOR YOU! IT\u2019S THE POLITE ONE!', '#7d8fd1'); this.come()
   }
 
@@ -313,7 +336,7 @@ export class EarlyDay {
     if (this.resume && g.mode === 'play' && !S.quiet) { this.resume = false; if (E.away && y.grounded && !y.seated) this.again() }
     // the clock, on the hour, or thereabouts
     if ((this.bongT -= dt) < 0 && g.mode === 'play' && !g.ui.shouting && !S.inc.now && this.phase !== 'going') { this.bongT = rnd(260, 380); this.bong(choose(TANNOY.time)); if (this.out && this.co.gap < 8) this.about([[['That\u2019s my mum.', 'innocent'], ['She\u2019s right, as well. She\u2019s always RIGHT.', 'nervous']], [['She does that voice at HOME.', 'embarrassed']]], 5) }
-    if (this.phase === 'in' && E.away && !this.resume) { if ((this.ownT -= dt) < 0) { const d = flat(this.T.at('auto_front1'), y.pos); if (d > 9 && !S.inc.dir.running('coming') && !S.quiet && g.mode === 'play' && !this.L.robots.expecting(1)) { this.ownT = 200; void E.day.run('day', this.own()) } else this.ownT = 8 } }
+    if (this.phase === 'in' && E.away && !this.resume && this.L.home.in) { if (!this.resting && !this.L.kin.inc.now && !this.L.guests.out && g.idle && D_up(this) && !this.L.robots.expecting(1) && (this.visitT -= dt) < 0) { this.visitT = rnd(180, 280); void E.day.run('day', this.visit()) } } else if (this.phase === 'in' && E.away && !this.resume) { if ((this.ownT -= dt) < 0) { const d = flat(this.T.at('auto_front1'), y.pos); if (d > 9 && !S.inc.dir.running('coming') && !S.quiet && g.mode === 'play' && !this.L.robots.expecting(1)) { this.ownT = 200; void E.day.run('day', this.own()) } else this.ownT = 8 } }
     if (this.phase === 'own' && !E.away && g.mode === 'play' && !y.seated && !this.L.home.in && this.co.gap < 6.5 && E.seen && E.free && !S.inc.now && !this.mouth.busy && (this.co.gap < 2.6 || this.T.col.sweep(E.head(), S.yourHead(), 0.05) > 0.9)) void E.day.run('day', this.meet())
     if (E.away || E.upstairs) return; this.co.update(dt)
     // --- getting out of the way
@@ -329,4 +352,5 @@ export class EarlyDay {
   private *lost(): Script { this.phase = 'own'; this.P.feel('concern', 1); yield this.say('Ham?', 'concern'); yield 1; yield this.say('\u2026He\u2019s gone round a corner. There\u2019s a lot of corners.', 'disappointed'); yield this.friends(); yield this.home() }
 }
 const FIRST = bag(['Come ON!', 'I\u2019m FIRST!', 'There\u2019s nothing here! It\u2019s GREAT!', 'This bit\u2019s safe!', 'I waited! I\u2019m WAITING!', 'I saved you this bit!', 'It\u2019s the same here! But FIRST!', 'You took AGES! I\u2019ve GROWN!', 'Nobody\u2019s EVER been here! Today!']), WAIT = bag(['Wait\u2014 WAIT!', 'WAIT for me!', 'I\u2019m COMING!', 'You\u2019re doing the LEGS again!', 'Is it a race? IS it a race?', 'My shoe\u2019s coming separately!'])
+/** no calling for people who aren't out of bed */ const D_up = (d: EarlyDay) => d.D.times('got up') > 0 && d.you.seat?.how !== 'lie'
 const S_line = (d: EarlyDay, s: string) => d.S.line(d.E, s, 'delighted', 1.4)

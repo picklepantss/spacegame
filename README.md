@@ -36,6 +36,7 @@ npm run build      # static site in dist/, works from any folder
 - `src/places/` is one file per district: what's in it, what's awake, and what to draw from where you're standing. `src/gameplay/meridian.ts` is the towers' people, dialogue and story; `src/gameplay/travel.ts` is the Thoomp, the tube between districts.
 - `src/life/` is people with an evening of their own: errands, routes through a building, lifts, seats and small talk.
 - `src/life/companion.ts` is how one person walks about with another; `src/gameplay/early-day.ts` is Early doing it.
+- `src/gameplay/doorbell.ts` and `guests.ts` are friends coming round; `yoo.ts`, `calls.ts` and `letters.ts` are the Yoohoo, Ham's communicator, and what people say on it.
 - `src/world/` is the town, collision, traffic and outer space. `robots.ts` runs the delivery robots, the flying bathtub, the sweeper and the gardener; `crew.ts` is the kids on the school bus; `gear.ts` is the parcel tubes and moving gadgets.
 - `src/render/materials.ts` is the look: three-band toon shading, ink outlines, crease lines.
 - `src/ui/` is the title, dialogue box, prompts and menus.

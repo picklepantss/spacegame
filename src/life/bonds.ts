@@ -14,7 +14,8 @@ export class Bonds {
   /** something nice (or not) passed between them */
   warm(a: string, b: string, by = 0.05) { const k = pair(a, b); this.d.b[k] = Math.min(0.5, Math.max(-0.5, (this.d.b[k] ?? 0) + by)); this.dirty = 1 }
   /** remember that something happened, and how often that makes it */
-  note(what: string) { this.d.n[what] = (this.d.n[what] ?? 0) + 1; this.d.at[what] = Date.now(); this.dirty = 1; return this.d.n[what] }
+  onNote = (_what: string) => {}
+  note(what: string) { this.onNote(what); this.d.n[what] = (this.d.n[what] ?? 0) + 1; this.d.at[what] = Date.now(); this.dirty = 1; return this.d.n[what] }
   times(what: string) { return this.d.n[what] ?? 0 }
   /** minutes since; a very long time if never */
   since(what: string) { const t = this.d.at[what]; return t ? (Date.now() - t) / 6e4 : 1e9 }

@@ -120,7 +120,7 @@ export class Resident extends Npc<Biped> {
   *comeOut(door: string): Script { const D = this.door(door); this.pos.copy(D.in); this.yaw = Math.atan2(D.out.x - D.in.x, D.out.z - D.in.z); D.d.hold = 3; yield () => D.d.open > 0.75; this.away = false; this.solid.off = false; yield this.direct(D.out, 1.1, 0.1); D.d.hold = 0.3 }
   // ---------------------------------------------------------------- sitting
   /** go and sit somewhere for a bit */
-  *sit(id: string, during: number | (() => Script)): Script { const s = this.H.seats.get(id)!; if ((s.by && s.by !== this) || this.boxed(s)) return; s.by = this; try { yield this.go(s.front, { near: 0.12 }); yield this.turn(s.yaw); this.down(s); yield () => this.sitK >= 1 && (!s.along || this.slid >= 1); yield typeof during === 'number' ? during : during() } finally { this.rise() } }
+  *sit(id: string, during: number | (() => Script)): Script { const s = this.H.seats.get(id)!; if ((s.by && s.by !== this) || this.boxed(s)) return; s.by = this; try { yield this.go(s.front, { near: 0.12 }); yield this.turn(s.yaw); { let t = 0; yield dt => { t += dt; return t > 7 || !this.crossed(s) } } this.down(s); yield () => this.sitK >= 1 && (!s.along || this.slid >= 1); yield typeof during === 'number' ? during : during() } finally { if (this.seat) this.rise(); else if (s.by === this) s.by = null } }
   /** flat out, on their back, feet the way they face. Until somebody wakes them */ private bed: { p: THREE.Vector3; yaw: number } | null = null
   rest(p: THREE.Vector3, yaw: number) { this.bed = { p: p.clone(), yaw }; this.sitK = 0; this.a.sit = 0; this.solid.off = true }
   get asleep() { return !!this.bed }
@@ -129,6 +129,7 @@ export class Resident extends Npc<Biped> {
   /** how far along the sofa */ private slid = 0
   private down(s: Seat) { this.seat = s; this.up = false; this.slid = 0; const a = this.a, r = a.rest, shin = r.shinL ? r.shinL.distanceTo(r.footL) : 0.3, foot = r.footL?.y ?? 0.08, h = s.h + this.pad; a.seat = { h, z: 0.02, knee: 0.05, spread: 0.07 * this.size, feet: Math.max(0, h - shin - foot), swing: h - shin - foot > 0.06 ? 0.9 : 0.15 } }
   /** you can't get past somebody's knees */ private boxed(s: Seat) { return !!s.past?.some(q => q.by && q.by !== this && (q.by as Resident).seat === q) }
+  /** or sit down while somebody's still shuffling past where you'd be */ private crossed(s: Seat) { for (const q of this.H.seats.values()) { const r = q.by as Resident | null; if (r && r !== this && q.past?.includes(s) && r.seat === q && (r.up || r.slid < 1 || r.sitK < 1)) return true } return false }
   rise() { if (this.seat && !this.boxed(this.seat)) this.up = true }
   /** up, and clear of the chair */
   stand() { return () => { if (!this.seat) return true; this.rise(); return false } }

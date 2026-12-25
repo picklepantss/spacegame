@@ -53,6 +53,7 @@ export class EarlyIn {
   *about(): Script {
     const { d, E, P, you: y } = this; if (this.playing) { yield this.play(); return } if (this.onStairs) { yield 0.25; if (d.co.gap > 3.5 || !d.co.level) { const up = E.pos.y > 2; if (up ? y.vel.length() > 0.3 && y.pos.y < 1.6 : y.pos.y > 2) yield this.walk(up ? this.at('auto_front6', 0.4, 0, -1.6).setY(0.18) : this.at('bedside').setY(HIGH), 2.6, 0.8) } return }
     if (!d.co.level || d.co.gap > 3.6) { if (E.seat) yield E.stand(); const q = this.spot(1.5) ?? y.pos.clone(); yield this.walk(q, d.co.gap > 5 || !d.co.level ? 2.7 : 1.9, 0.35); return }
+    if (d.found) { d.found = false; if (y.pos.y > 2.6 || y.seated) { yield E.turn(y.pos); yield this.bits(this.foundYou()); return } }
     if (y.seated) { yield this.beside(); return }
     if (this.byPhoto && this.t > 0.3 && !d.B.times('early photo')) this.t = 0
     if (this.t <= 0 && this.g.mode === 'play' && !this.g.ui.shouting && !this.K.inc.now) { const f = this.fancy(); this.t = rnd(13, 24); if (f) { yield f.run(); P.settle(); return } }
@@ -70,6 +71,7 @@ export class EarlyIn {
     const { d, E, P, you: y } = this, how = y.seat?.how; if (how === 'lean') { const q = this.at('homewin', -0.72, 0, -0.42).setY(HIGH); if (flat(E.pos, q) > 0.35) yield this.walk(q, 1.6, 0.15); yield E.turn(this.d.T.yaw('homewin')); P.look(() => this.d.T.at('early').add(V(0, 1, 0)), 6); if (this.once('sill', 90)) yield this.bits(this.sill()); let t = 0; yield dt => { t += dt; return t > 3 || !y.seated || this.off }; return }
     if (d.co.seat(2.6)) { const s = d.co.seat(2.6)!; yield E.sit(s.id, () => (this.up ? this.lolling() : this.table())); return } const q = this.spot(1.3); if (q && flat(q, E.pos) > 0.6) yield this.walk(q, 1.5, 0.25); yield E.turn(y.pos); let t = 0; yield dt => { t += dt; return t > 4 || !y.seated || this.off }
   }
+  private foundYou = bag<Bit[]>([[['You\u2019re IN! I KNEW you were in!', 'delighted', 'pump'], ['I TOLD the door.', 'proud']], [['Did you not hear the bell?', 'curious'], ['I can do it again. I\u2019ll go and do it again.', 'innocent', 'point']], [['HA. Found you.', 'smug', 'point'], ['\u2026We weren\u2019t playing, were we.', 'realisation']]])
   private sill = bag<Bit[]>([[['I can see my house!', 'delighted', 'point'], ['That\u2019s my WINDOW. I\u2019ve left the light on.', 'realisation'], ['\u2026Who\u2019s THAT?', 'frightened'], ['It\u2019s a coat. It\u2019s my coat. Hi, coat.', 'relief', 'wave']], [['You can see EVERYTHING from here.', 'amazement'], ['Can you see me? When I\u2019m over there?', 'curious'], ['I wave. Before bed. In case.', 'embarrassed', 'rubneck']]])
   private table = (() => { const L = bag<Bit[]>([[['Is that potatoes? I LOVE it when it\u2019s potatoes.', 'delighted']], [['We have ours standing up. In case we have to go.', 'innocent']], [['Everybody sits DOWN here. At the SAME time.', 'amazement'], ['It\u2019s like a meeting. With gravy.', 'affection']]]); return function* (this: EarlyIn): Script { yield 0.8; yield this.bits(L()); let t = 0; yield dt => { t += dt; return t > 14 || !this.you.seated || this.off } } })()
   /** on the floor, next to somebody else who isn't doing anything */

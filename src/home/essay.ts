@@ -20,6 +20,9 @@ const LINES: Record<string, (n: number, d: Diary) => string> = {
   'hide and seek': n => some(n, 'We played hide and seek. I counted to ten. I left out the boring ones.', () => 'We played hide and seek again. Early says he invented behind.'), 'found early': () => 'I found Early. He was the bush that was giggling.',
   'rang and ran': () => 'Somebody rang somebody\u2019s doorbell. I don\u2019t know who. We were running at the time.', 'early stools': () => 'We sat at Nino\u2019s and shared one slice. Early says his mum is paying. His mum has never been in.',
   'early told': () => 'Early told me something. I\u2019m not putting it here.', 'played early': n => some(n, 'Early came round and we played Bumper Moon. It is best of a hundred.', () => 'We are still playing best of a hundred.'),
+  // --- friends at the door
+  'bench round': n => some(n, 'Plunk and Iris came round. Plunk sat in Dad\u2019s dip. They are both all right.', k => `Plunk and Iris came round ${k} times. Dad\u2019s dip is not the shape it was.`),
+  'chip left': () => 'Plunk left a chip in our fridge. It is a present. Nobody is allowed to eat it.', 'big chips': () => 'I bought Plunk the BIG chips. It cost two buttons and a tooth. It was my tooth, so it was my treat.', 'diner missed': () => 'I was meant to be somewhere. I know. I KNOW.',
   'bed bounce': () => 'Early went on my bed with his shoe off. The bed is all right. Early is all right. The ceiling is thinking about it.', 'early fridge': () => 'Early met our fridge. I think they\u2019re going to be friends.',
 }
 export function essay(d: Diary): string[] { const l = d.list.filter(([k]) => LINES[k]).map(([k, n]) => LINES[k](n, d)); return l }

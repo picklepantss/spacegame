@@ -106,4 +106,17 @@ Everybody's state is plain data: a profile, a temperament, memories, relationshi
 
 *Checked by leaving the two of them out for whole evenings: two full outings and several visits to the house, nobody stuck, nobody lost on the stairs, no errors. Also calling for him, closing the game half way through and coming back, and going to the Towers without him.*
 
-**4 to 6: not started.** The doorbell is next.
+**4. HAM! IT'S YOUR FRIEND!: done.** People come to your door, and they're not all Early.
+
+- *The doorbell:* somebody rings, Mum shouts up ("THE LOUD ONE!"), and what happens next is up to you: let them in, go out with them, ask them to wait, or say not today. Leave it, and they try again, talk through the door, and in the end Mum lets them in herself.
+- *Early* rings four times and then tells you he rang.
+- *Plunk and Iris* come together. He forgets to let go of the bell, so it goes *ding*, and a while later *dong*. He says hello to the stew, leaves a chip in the fridge as a present, and sits down in the dip in the sofa that took Dad nine years. She stands in front of the baby photograph so that you can see her not saying anything, holds one of your trophies right up to her eye, puts it back how it should have been, and beats Nib at a staring contest with half the equipment. Getting him up again takes a while.
+- *Everybody keeps their manners:* Dad gives up his seat and regrets it. Nobody sits on anybody. The bench on the lane is empty while they're round at yours.
+- *The Yoohoo:* two fat buttons (YOO and HOO), a wheel, an aerial and a small screen made of big dots. People, letters, a map of the lane with an arrow that points you there, a list of things to do that Ham wrote himself, and rude noises. The people you ring are real: if you can see them, you can see them pick theirs up.
+- *Letters* only come because of something. Early sends every thought in two goes. Mum signs hers. Dad sends his shopping list. Plunk writes one word at a time. Gran thinks it's a search box. You can miss a call, or refuse one, and they'll have something to say about that.
+- *"Come to ninos. Bring money. Dont ask why."* They really are at Nino's, and there really is a reason.
+- *Where the code is:* `src/gameplay/doorbell.ts` (anybody's visit starts here), `guests.ts` (Plunk and Iris), `yoo.ts`, `calls.ts` and `letters.ts` (the Yoohoo and what people say on it), `src/life/post.ts` (the letters themselves), `src/ui/yoohoo.ts` and `pixels.ts` (its screen).
+
+*Checked by running whole visits with nobody helping, and with Ham in every room; by letting them in, sending them away, ignoring them, leaving for the Towers half way through, and closing the game and coming back; and by looking at all of it on a phone held both ways. That found four real bugs, one of them older than this milestone, all fixed.*
+
+**5 and 6: not started.** The day going round is next, and it now belongs to the bigger picture in [ART_DIRECTION.md](ART_DIRECTION.md).

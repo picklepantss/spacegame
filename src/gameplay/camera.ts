@@ -70,6 +70,8 @@ export class Rig {
   }
   /** how much of the way there is free. Twice, because he might already have his back against something */
   private room(a: THREE.Vector3, b: THREE.Vector3, r: number) { return Math.min(this.col.sweep(a, b, r), this.col.sweep(a, b, 0.09)) }
+  /** the way round, nearest to now, that you could stand this far back from him */
+  open(p: THREE.Vector3, h: number, d: number, pitch = 0.06) { const a = p.clone(); a.y += h; let best = -9, yaw = this.yaw; for (const o of [0, 0.35, -0.35, 0.7, -0.7, 1.1, -1.1, 1.5, -1.5, 2, -2, 2.6, -2.6, 3.1]) { const y = this.yaw + o, e = a.clone().add(new THREE.Vector3(Math.sin(y) * d, Math.sin(pitch) * d, Math.cos(y) * d)), s = Math.min(1, this.room(a, e, 0.3), this.shut(a, e)) * 2 - Math.abs(o) * 0.22; if (s > best) { best = s; yaw = y } } return wrap(yaw) }
   get gap() { return this.pull }
   /** somebody's come to see you, and you haven't got your hands on anything: look round. Touch anything and it stops */
   glance(p: () => THREE.Vector3) { this.minding = 5; this.mind.copy(p()); if (this.still < 0.8 || this.idle < 1.2 || this.shot || this.focus || this.orbit || this.scope) return; this.toward = p; this.towardT = 3.2 } private toward: (() => THREE.Vector3) | null = null; private towardT = 0; private still = 0

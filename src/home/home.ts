@@ -77,9 +77,11 @@ export class Home {
   private eat(o: THREE.Object3D, kind: 'eat' | 'drink' | 'bowl', secs: number, done?: () => void) { this.P.take(o, kind); this.meal = { t: secs, done } }
   /** is he in his bedroom? */ room() { const p = this.P.pos; return p.y > 2.6 && p.x > -12.9 && p.x < -7.8 && p.z > 3 && p.z < 7.4 }
   /** is he in the house? */
-  get in() { const p = this.P.pos; return p.x < -8.2 && p.x > -19.5 && p.z > -0.6 && p.z < 10.6 && this.T.indoor(p) }
+  get in() { const p = this.P.pos; return this.P.seat?.how === 'lean' || p.x < -8.2 && p.x > -19.5 && p.z > -0.6 && p.z < 10.6 && this.T.indoor(p) }
 
-  /** what's on the shelf */ get kept() { return [...this.keeps.keys()] }
+  /** somebody's having a look at something of his. Give it back; they never put it back quite how it was */
+  borrow(id: string) { const o = this.keeps.get(id); if (!o) return null; o.visible = false; const c = o.clone(); c.visible = true; return { o: c, back: () => { o.visible = true; o.rotation.y += Math.PI - 0.3 } } }
+  /** what's on the shelf */ get kept() { this.shelve(); return [...this.keeps.keys()] }
   /** for whoever else lives here */
   wardrobe(open: boolean) { this.wardWant = open ? 1 : 0; this.G.sound.act('creak', this.T.at('wardrobe')) }
   fridgeDoor(open: boolean) { if (this.fridging) return; this.cold.want = open ? 1 : 0; this.quietly('burst', this.T.at('cold')) } private fridging = false
@@ -176,7 +178,7 @@ export class Home {
   private async fridge() { this.fridging = true; try { await this.raid() } finally { this.fridging = false } }
   private async raid() {
     const { G, T, D } = this, P = this.P, ui = G.ui, S = G.sound, C = this.cold, p = T.at('cold'); if (this.meal) return ui.note('You\u2019ve got one on the go.'); G.face(p); void G.mark(this.at('cold', 0.86, 0, 0.74), T.yaw('cold') - 2.25); G.rig.frame(this.at('cold', -0.50, 1.38, 2.20), this.at('cold', 0.30, 1.02, 0.10), { fov: 48, secs: 0.7, wide: 1.12 }); await G.wait(0.35); C.want = 1; S.act('burst', p); await G.wait(0.45); let menu = 0, k = -1; const M: [string, number][][] = [[['Jelly', -90], ['The cake', -80], ['Dad\u2019s sandwich', -95]], [['Blue banana', 15], ['A cone of milk', 10], ['Lettuce', 30]]]
-    for (;;) { k = await this.speak(THING.fridge, menu ? 'Round it goes. It\u2019s showing off now.' : choose(['It brings things round. It\u2019s pleased you came.', 'The shelves go round like it\u2019s a jeweller\u2019s.']), [...M[menu].map(m => m[0]), menu ? 'Nothing, thanks.' : 'What else is there?']); if (k === 3) { if (menu) break; menu = 1; C.to += 170; S.act('wind', p); continue } break } ui.endTalk(); if (k === 3) { C.want = 0; S.clunk(p); return }
+    if (D.times('chip left') && !this.said.has('chip')) { this.said.add('chip'); await this.speak(THING.fridge, 'There\u2019s one chip in here. It\u2019s got a shelf to itself.', ['\u2026Right.']) } for (;;) { k = await this.speak(THING.fridge, menu ? 'Round it goes. It\u2019s showing off now.' : choose(['It brings things round. It\u2019s pleased you came.', 'The shelves go round like it\u2019s a jeweller\u2019s.']), [...M[menu].map(m => m[0]), menu ? 'Nothing, thanks.' : 'What else is there?']); if (k === 3) { if (menu) break; menu = 1; C.to += 170; S.act('wind', p); continue } break } ui.endTalk(); if (k === 3) { C.want = 0; S.clunk(p); return }
     const what = M[menu][k][0]; C.to = -90 - M[menu][k][1] + Math.round((C.ring + 90 + M[menu][k][1]) / 360) * 360 + 360; S.act('wind', p); await G.wait(0.75); P.play('reach', 0.7); await G.wait(0.3); const first = (w: string, a: string, b: string) => (D.did(w) === 1 ? a : b)
     if (what === 'The cake') { S.act('zip', p); G.fx.shock(P.a); P.perf.do('recoil'); P.perf.feel('shocked', 1.4, 2); P.a.squash.v -= 2.4; await G.wait(0.7); C.want = 0; this.after(0.5, () => this.voice('dad', this.D.times('cake') > 1 ? 'STILL HEARD THAT!' : 'I HEARD THAT!')); await ui.note(first('cake', 'It\u2019s got a force field on it. The label says \u201CFORCE FIELD\u201D, in Dad\u2019s handwriting.', 'It\u2019s still got a force field on it. You\u2019re starting to respect it.')); return }
     const G2 = G; if (what === 'Jelly') { this.eat(this.bit('jelly'), 'eat', 9); this.jelly = 34; this.hops = 0; S.boing(P.pos); C.want = 0; await ui.note(first('jelly', 'It\u2019s gone straight to your legs. You feel tremendously\u2026 springy. (Jump.)', 'Springy again. You\u2019re basically an athlete.')) }

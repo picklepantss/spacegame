@@ -7,6 +7,7 @@ const blank = (): Record_ => ({ v: 1, day: 1, mins: 0, did: {}, kv: {} })
 export class Diary {
   private d = blank(); private dirty = false; private t = 0; /** is there anything to go back to? */ fresh = true
   /** fired the first time something is written down, and every time after */ onNote = (_what: string, _n: number) => {}
+  /** write it down, but don't make a fuss about it */ quietly(what: string) { const e = this.d.did[what] ?? [0, 0]; this.d.did[what] = [e[0] + 1, Math.round(this.d.mins * 10) / 10]; this.dirty = true }
   constructor() {
     try { const s = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Record_ | null; if (s && s.v === 1 && s.did && s.kv) { this.d = { ...blank(), ...s }; this.fresh = !this.d.did['got up'] } } catch { /* blocked, or scribbled on */ }
     addEventListener('pagehide', () => this.save()); document.addEventListener('visibilitychange', () => { if (document.hidden) this.save() })
