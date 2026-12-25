@@ -97,7 +97,8 @@ class Dome:
     def __init__(s, c=(5.5, 10), r=(31, 36), h=29): s.c, s.r, s.h = V(*c), V(*r), h
     def p(s, a, e, o=0.): """azimuth a, elevation e (radians), offset outward"""; return np.array([s.c[0]+(s.r[0]+o)*math.cos(a)*math.cos(e), s.c[1]+(s.r[1]+o)*math.sin(a)*math.cos(e), 2.3+(s.h+o)*math.sin(e)])
     def ring(s, k=1., n=96, o=0.): a = np.arange(n)/n*TAU; return np.stack([s.c[0]+(s.r[0]*k+o)*np.cos(a), s.c[1]+(s.r[1]*k+o)*np.sin(a)], 1)
-def dome(W, D, gate, m, look, bay):
+def dome(W, D, gate, m, look, bay, gaps=()):
+    """gaps: places where something else is the wall"""
     sec = lambda w, h, b=.10: np.array([(-w/2+b, -h/2), (w/2-b, -h/2), (w/2, -h/2+b), (w/2, h/2-b), (w/2-b, h/2), (-w/2+b, h/2), (-w/2, h/2-b), (-w/2, -h/2+b)])
     nrib = 15
     for i in range(nrib):
@@ -109,7 +110,7 @@ def dome(W, D, gate, m, look, bay):
     n = 84; A = np.arange(n+1)/n*TAU; prof0 = [(-.25, -.2, 'bulk3'), (-.25, .35, 'bulk'), (-.05, .45, 'bulk'), (-.05, 1.95, 'bulk2'), (-.40, 2.05, 'bulk2'), (-.40, 2.45, 'bulk2'), (1.0, 2.55, None)]
     for i in range(n):
         a, b = A[i], A[i+1]; mid = (a+b)/2; pm = D.p(mid, 0)
-        if np.hypot(pm[0]-gate[0], pm[1]-gate[1]) < 3.6: continue
+        if np.hypot(pm[0]-gate[0], pm[1]-gate[1]) < 3.6 or any(g.contains(Point(pm[0], pm[1])) for g in gaps): continue
         dl = bay(pm); under = abs(dl[0]) < 6.2 and dl[1] < 4; low = under or np.hypot(pm[0]-look[0], pm[1]-look[1]) < 7.2    # the lookout: glass almost down to the deck
         prof = [(-.25, -.2, 'bulk3'), (-.25, .35, 'bulk'), (-.05, .45, 'bulk'), (-.05, .95, 'bulk2'), (-.30, 1.02, 'bulk2'), (-.30, 1.18, 'bulk2'), (1.0, 1.22, None)] if low else prof0
         if under: prof = [(o, min(z, .98-.02*(k == 4)), c) for k, (o, z, c) in enumerate(prof)]   # tucked under the deck

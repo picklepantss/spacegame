@@ -28,10 +28,13 @@ def crect(s0, s1, z0, z1, ch=.4):
     return np.array(o, float)
 
 class Shell:
-    def __init__(s, W, F, cs, z, H, c=('hulldk', 'hull', 'hulllt'), prof=None, lean=0., t=T_, fl=.06, cl=.30, ch=.9, inside=('floorin', 'wallin', 'ceilin'), hollow=True):
-        s.W, s.F, s.z, s.H, s.t, s.lean, s.c, s.ins = W, F, z, H, t, lean, c, inside; s.p = plan([(*q[:2], max(q[2], .52)) if len(q) > 2 and hollow else q for q in cs], ch); s.e, s.n = normals(s.p); s.mi = mitre(s.p); s.L = np.linalg.norm(np.roll(s.p, -1, 0)-s.p, axis=1); s.S = np.r_[0, np.cumsum(s.L)]; s.Lt = s.S[-1]
-        s.prof = prof or [(0, -.34), (.34, 0), (H-.62, 0), (H-.12, -.46), (H, -.78)]; s.fl, s.cl = fl, cl; s.cuts = []; s.gaps = []; s.hollow = hollow; s.y0, s.y1 = s.p[:, 1].min(), s.p[:, 1].max()
-    def warp(s, P): P = np.array(P, float); P[:, 1] -= s.lean*np.clip(P[:, 2], 0, None)*(s.y1-P[:, 1])/(s.y1-s.y0); P[:, 2] += s.z; return P
+    def __init__(s, W, F, cs, z, H, c=('hulldk', 'hull', 'hulllt'), prof=None, lean=0., t=T_, fl=.06, cl=.30, ch=.9, inside=('floorin', 'wallin', 'ceilin'), hollow=True, bat=0.):
+        s.bat = bat; s.W, s.F, s.z, s.H, s.t, s.lean, s.c, s.ins = W, F, z, H, t, lean, c, inside; s.p = plan([(*q[:2], max(q[2], .52)) if len(q) > 2 and hollow else q for q in cs], ch); s.e, s.n = normals(s.p); s.mi = mitre(s.p); s.L = np.linalg.norm(np.roll(s.p, -1, 0)-s.p, axis=1); s.S = np.r_[0, np.cumsum(s.L)]; s.Lt = s.S[-1]
+        s.prof = prof or [(0, -.34), (.34, 0), (H-.62, 0), (H-.12, -.46), (H, -.78)]; s.fl, s.cl = fl, cl; s.cuts = []; s.gaps = []; s.hollow = hollow; s.y0, s.y1 = s.p[:, 1].min(), s.p[:, 1].max(); s.mc, s.mh = (s.p.max(0)+s.p.min(0))/2, np.ptp(s.p, axis=0)/2
+    def warp(s, P):
+        P = np.array(P, float)
+        if s.bat: P[:, :2] -= np.clip((P[:, :2]-s.mc)/s.mh, -1.15, 1.15)*(s.bat*np.clip(P[:, 2:3], 0, None))       # battered: thick at the foot, like anything that means to stay
+        P[:, 1] -= s.lean*np.clip(P[:, 2], 0, None)*(s.y1-P[:, 1])/(s.y1-s.y0); P[:, 2] += s.z; return P
     def inset(s, z): return np.interp(z, [a for a, _ in s.prof], [b for _, b in s.prof])
     def m(s, Q):
         Q = np.asarray(Q, float).reshape(-1, 3); t = Q[:, 0] % s.Lt; k = np.clip(np.searchsorted(s.S, t+1e-5, 'right')-1, 0, len(s.p)-1); d = t-s.S[k]; N = np.where((np.abs(d) < 2e-5)[:, None], s.mi[k], s.n[k]); xy = s.p[k]+s.e[k]*d[:, None]+N*Q[:, 2:3]; return s.warp(np.column_stack([xy, Q[:, 1]]))
@@ -68,11 +71,10 @@ class Shell:
         P, K = s.fit(np.asarray(P, float)); f = lambda q, o: s.m(np.column_stack([s.grow(P, q), np.full(len(P), o)])); return Soup(_q([f(g, -.10), f(g+w, -.10), f(g+w, d-b), f(g+w-b, d), f(g+b*.5, d), f(g, d-b*.5), f(g, -.10)]), c, **{'smooth': 20, 'ink': 34, **k})
     def sheet(s, P, off, c, grow=0., back=False, **k): P, K = s.fit(np.asarray(P, float)); return Soup(s.fan(s.grow(P, grow), off, K, back), c, **{'ink': 180, 'hull': 0, 'line': 0, **k})
     # ---------------------------------------------------------------- what goes in a wall
-    def window(s, s0, s1, z0, z1, ch=.4, kind=0, deep=.15, rim='gasket', sill=True, open_=None, wide=.10, trim=None, edge=None):
+    def window(s, s0, s1, z0, z1, ch=.4, kind=0, deep=.15, rim='gasket', sill=True, open_=None, wide=.10, trim=None, edge=None, splay=None):
         """a recessed picture window. kind: 0 glass that fogs over for privacy, 1 an iris, 2 slats. Returns its number"""
-        W, F = s.W, s.F; P = crect(s0, s1, z0, z1, ch); d = deep; s.cuts.append(s.solid(P, [(-s.t-.6, 0), (-d, 0), (-.0, d*.95), (.45, d*.95+.45*.95)], 'hulllt')); W.add(F, s.frame(P, -s.t-.02, -d+.05, wide, rim, .03))
+        W, F = s.W, s.F; P = crect(s0, s1, z0, z1, ch); d = deep; trim = (kind != 5 and s1-s0 > .85 and z1-z0 > .75) if trim is None else trim; s.cuts.append(s.solid(P, [(-s.t-.6, 0), (-d, 0), (-.0, d*.95), (.45, d*.95+.45*.95)], splay or ('edgedk' if trim else 'hulllt'))); W.add(F, s.frame(P, -s.t-.02, -d+.05, wide, rim, .03))
         G, K = s.fit(P); G = s.grow(G, -wide+.05); T = s.fan(G, -d-.08, K).reshape(-1, 3); c, h = G.mean(0), np.ptp(G, axis=0)/2; c = (G.max(0)+G.min(0))/2; Q = s.uvof(G, K); i = W.nwin; W.nwin += 1
-        if trim is None: trim = kind != 5 and s1-s0 > .85 and z1-z0 > .75
         if trim: big = min((s1-s0)*(z1-z0)/4., 1.); W.add(F, s.trim(P, edge or {'gasket': 'edge'}.get(rim, rim), d*.95, .17+.11*big, .10+.04*big))
         W.panes.append((F(T).reshape(-1, 3, 3), Q-c, i, h, kind)); return i
     def uvof(s, P, K):
@@ -124,9 +126,9 @@ def leaves(w, h, col, name, W, G, glass=False, y=(.13, .21), lock=False):
         fr += [box(.045, .05, min(.62, h*.3), 'gasketdk').move(sx*.085, y_, h*.37) for y_ in (a-.01, b+.01)]; W.node(name+n, G, fr, pivot=(0, (a+b)/2, 0))
         if glass: W.glass.append((G, panel((l-m)*V(.76, .86)+m, 0, 'window'), name+n))
     W.anchor('auto_'+name, G, (0, (a+b)/2, 0), w=w, **({'lock': 1} if lock else {}))
-def door(sh, q, w=1.9, h=2.5, col='coral', name=None, z=None, plates=True, rim='gasket', glass=False, lock=False):
+def door(sh, q, w=1.9, h=2.5, col='coral', name=None, z=None, plates=True, rim='gasket', glass=False, lock=False, y=(.13, .21)):
     """an automatic front door: two leaves that slide into the thickness of the wall. Returns its frame (front facing out, on the floor)"""
-    W, F = sh.W, sh.F; z = sh.fl if z is None else z; P = crect(q-w/2, q+w/2, z, z+h, (.34, .46)); sh.cuts.append(sh.solid(P, [(-sh.t-.6, 0), (-.12, 0), (.45, .54)], 'hulllt')); W.add(F, sh.frame(P, -sh.t-.03, -.02, .11, rim, .035), *([sh.trim(crect(q-w/2, q+w/2, z-.7, z+h, (.01, .46)), {'gasket': 'edge'}.get(rim, rim), .11, .30, .17, .06)] if plates else ())); sh.gap(q-w/2+.08, q+w/2-.08, z+h); G = sh.frm(q, z); name and leaves(w, h, col, name, W, G, glass, lock=lock)
+    W, F = sh.W, sh.F; z = sh.fl if z is None else z; P = crect(q-w/2, q+w/2, z, z+h, (.34, .46)); sh.cuts.append(sh.solid(P, [(-sh.t-.6, 0), (-.12, 0), (.45, .54)], 'hulllt')); W.add(F, sh.frame(P, -sh.t-.03, -.02, .11, rim, .035), *([sh.trim(crect(q-w/2, q+w/2, z-.7, z+h, (.01, .46)), {'gasket': 'edge'}.get(rim, rim), .11, .30, .17, .06)] if plates else ())); sh.gap(q-w/2+.08, q+w/2-.08, z+h); G = sh.frm(q, z); name and leaves(w, h, col, name, W, G, glass, y, lock=lock)
     if plates:                                            # touch plates: the only orange that means anything
         for sx in (-1, 1): W.add(G.sub(sx*(w/2+.26), -.13, 0, 1.18-z), bevel(box(.17, .10, .50, 'ribdk'), .035).move(0, -.02, -.25), bevel(box(.10, .10, .30, 'clamp'), .03).move(0, -.055, -.15))
     return G

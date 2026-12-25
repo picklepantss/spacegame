@@ -8,7 +8,7 @@ from multiprocessing import get_context
 from scipy.ndimage import gaussian_filter
 from embreex import rtcore_scene as rtcs
 from embreex.mesh_construction import TriangleMesh
-A = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'public', 'assets'); T0 = time.time()
+A = os.environ.get('OUT') or os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'public', 'assets'); T0 = time.time()
 def say(*a): print('%5.1fs' % (time.time()-T0), *a, flush=True)
 def arg(k, d): return type(d)(sys.argv[sys.argv.index(k)+1]) if k in sys.argv else d
 lin = lambda c: np.power(np.clip(c, 0, 1), 2.2)
@@ -104,16 +104,22 @@ def bake(place, layers, group, h, rays, warm, y0, y1, boost=lambda c, n: 1., rec
 
 box = lambda p, x0, x1, z0, z1, y0=-9, y1=99: x0 <= p[0] <= x1 and z0 <= p[2] <= z1 and y0 <= p[1] <= y1
 cool = lambda c: c is not None and (c[2] > c[0]*.72 or (c[0] > .9 and c[1] < .62 and c[2] > .5))    # screens, neon, anything that isn't a bulb
-def town():
+def town(name='town'):
+    a = json.load(open(f'{A}/{name}.json'))['anchors']['room6']['p']; hx, hz = a[0]+11.6, a[2]-4.2       # wherever number six has got to
+    from PIL import Image
+    J = json.load(open(f'{A}/{name}.json')); X0, Z0, SX, SZ = J['rect']; hm = np.asarray(Image.open(f'{A}/{"_lane_height" if name == "_lane" else "height"}.png'))/100.; indoor = {tuple(l[:3]): l[5] if len(l) > 5 else 0 for l in J['lamps']}
+    def ground(p): return float(hm[np.clip(int((p[2]-Z0)/SZ*hm.shape[0]), 0, hm.shape[0]-1), np.clip(int((p[0]-X0)/SX*hm.shape[1]), 0, hm.shape[1]-1)])
+    def out(p, n): return not indoor.get(tuple(round(float(x), 2) for x in p), 0) if n == 'lamp' else not n.startswith('room')
     def group(p, n, c, sky):
         if box(p, 6.5, 16.5, -15.5, -4.6, 0, 4.2) and np.hypot(p[0]-10.9, p[2]+10.2) < 5.3: return 'shop'
-        if box(p, -19.5, -6.2, -1.6, 10.6, 0, 6.4):      # number six: the big light, which nobody admits to putting on, and the lamps
-            up = p[1] > 3.05; big = p[1]-(3.18 if up else 0) > 2.47
-            return ('bedbig' if big else 'bedlamp') if up and box(p, -13.3, -6.2, 2.7, 7.8) else 'housebig' if big else 'houselamp'
+        if box(p, -19.5+hx, -6.2+hx, -1.6+hz, 10.6+hz, 0, 6.8):      # number six: the big light, which nobody admits to putting on, and the lamps
+            y = p[1]-(a[1]-2.12); up = y > 3.05; big = y-(3.18 if up else 0) > 2.47
+            return ('bedbig' if big else 'bedlamp') if up and box(p, -13.3+hx, -6.2+hx, 2.7+hz, 7.8+hz) else 'housebig' if big else 'houselamp'
+        if out(p, n) and not cool(c) and p[1]-ground(p) < 1.45: return 'low'                # bollards, tulips, anything you could trip over
         if sky < .10 and p[1] < 9: return 'homes'
         return 'signs' if cool(c) else 'street'
-    warm = dict(street=(1., .80, .50), signs=(.5, .8, .8), shop=(1., .86, .64), homes=(1., .82, .52), housebig=(1., .92, .78), houselamp=(1., .84, .60), bedbig=(1., .92, .78), bedlamp=(1., .82, .56))
-    bake('town', list(warm), group, arg('--h', .5), arg('--rays', 64), warm, -.4, 11.6, lambda c, n: 1.6 if n == 'windows' else 7. if cool(c) else 2.2)
+    warm = dict(street=(1., .80, .50), low=(1., .74, .42), signs=(.5, .8, .8), shop=(1., .86, .64), homes=(1., .82, .52), housebig=(1., .92, .78), houselamp=(1., .84, .60), bedbig=(1., .92, .78), bedlamp=(1., .82, .56))
+    bake(name, list(warm), group, arg('--h', .5), arg('--rays', 64), warm, -.4, 11.6, lambda c, n: 1.6 if n == 'windows' else 7. if cool(c) else 2.2)
 def meridian():
     def group(p, n, c, sky):
         if p[1] < 20: return 'lobby' if p[2] > -13.8 else 'signs' if cool(c) else 'court'
@@ -122,4 +128,4 @@ def meridian():
         return 'flat' if box(p, -5.6, 8.6, .4, 11) else 'hall'
     warm = dict(lobby=(1., .84, .60), court=(1., .80, .52), signs=(.5, .8, .8), hall=(1., .86, .64), flat=(1., .82, .56), bridge=(1., .84, .60), wash=(.98, .92, .80))
     bake('meridian', list(warm), group, arg('--h', .5), arg('--rays', 96), warm, -.4, 19.1, lambda c, n: 6. if cool(c) else 2.2, rect=(-17., -43., 34., 60.), gap=(12.1, 26.1))
-if __name__ == '__main__': {'town': town, 'meridian': meridian}[sys.argv[1]]()
+if __name__ == '__main__': {'town': town, 'meridian': meridian, '_lane': lambda: town('_lane')}[sys.argv[1]]()

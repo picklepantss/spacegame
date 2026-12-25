@@ -10,7 +10,7 @@ from flora import mushroom, tuft
 
 UP = 3.24          # upstairs floor
 ZU = 2.92          # where the upper shells start
-def ham_home(W, F, num=6, col='coral', dx=2.75):
+def ham_home(W, F, num=6, col='coral', dx=2.75, beds=True):
     H1, H2, f = 3.2, 3.4, UP-ZU; W.static.grp = 0
     brow = [(0, -.42), (.42, -.04), (.70, 0), (2.42, 0), (2.56, .34), (2.82, .34), (3.02, -.10), (3.16, -.95)]
     A = Shell(W, F, rect(-5.8, -5.0, 1.1, 1.4, (1.55, 1.35, .5, .9)), 0, 3.16, prof=brow, cl=.28, inside=('livfloor', 'livwall', 'livceil'))                                                          # living room
@@ -49,9 +49,10 @@ def ham_home(W, F, num=6, col='coral', dx=2.75):
     for x, y, z, w, d, h in ((6.25, -1.9, 4.35, .95, .8, 1.3), (6.22, .5, 5.5, 1.0, .8, 1.0), (5.2, 2.3, 7.95, .9, .9, .9)): clampon(W, F, (x, y, z+h/2), w, d, h)
     receiver(W, F.sub(5.0, -2.36, 0), 'tube6'); glasstube(W, F, crom([(5.0, -2.5, 1.36), (5.0, -2.52, 2.1), (5.25, -2.75, 2.75), (6.05, -3.15, 3.3), (6.25, -2.9, 4.2), (6.35, -2.2, 4.9)], 7), .19, (.03, .36, .98))
     # beds under the window: tall ones at the ends, so nobody grows across the view
-    planter(W, F, [(-5.6, -6.1), (1.2, -6.1), (1.2, -4.4), (-5.6, -4.4)]); rg = random.Random(6)
-    for x, y, k, s_ in ((-4.95, -5.5, 0, .95), (-4.2, -5.7, 1, .75), (-3.5, -5.35, 0, .50), (-2.7, -5.65, 1, .6), (-2.0, -5.35, 2, .55), (-1.3, -5.65, 1, .65), (-.6, -5.4, 0, .55), (.1, -5.65, 1, .8), (.7, -5.35, 0, 1.0)): G = F.sub(x, y, rg.uniform(0, 360), .26); (curl_plant(W, G, s_, 'fern', 'coral', int(x*7) % 5) if k == 0 else leafy(W, G, s_*.8, 'leafblue', 7, int(x*5) % 7) if k == 1 else bulb_plant(W, G, s_, 'leafblue', 'petal', 3, 2))
-    bollard(W, F.sub(1.45, -6.6)); bollard(W, F.sub(4.05, -6.6))
+    if beds: planter(W, F, [(-5.6, -6.1), (1.2, -6.1), (1.2, -4.4), (-5.6, -4.4)])
+    rg = random.Random(6)
+    for x, y, k, s_ in () if not beds else ((-4.95, -5.5, 0, .95), (-4.2, -5.7, 1, .75), (-3.5, -5.35, 0, .50), (-2.7, -5.65, 1, .6), (-2.0, -5.35, 2, .55), (-1.3, -5.65, 1, .65), (-.6, -5.4, 0, .55), (.1, -5.65, 1, .8), (.7, -5.35, 0, 1.0)): G = F.sub(x, y, rg.uniform(0, 360), .26); (curl_plant(W, G, s_, 'fern', 'coral', int(x*7) % 5) if k == 0 else leafy(W, G, s_*.8, 'leafblue', 7, int(x*5) % 7) if k == 1 else bulb_plant(W, G, s_, 'leafblue', 'petal', 3, 2))
+    if beds: bollard(W, F.sub(1.45, -6.6)); bollard(W, F.sub(4.05, -6.6))
     # ================================================================ rooms
     W.static.grp = num; inn = lambda q: Polygon(offs(q.p, -q.t+.01)); G = F.sub(0, 0, 0, .06); U = F.sub(0, 0, 0, UP)
     boards(W, G, inn(A), c='livfloor'); boards(W, G, inn(B), c='hallfloor', along='y'); boards(W, U, inn(D), c='bedfloor'); boards(W, U, inn(P), c='parfloor'); boards(W, U, Polygon(offs(E.p, -.33)).difference(sbox(3.59, 1.50, 6, 5.45)), c='hallfloor')

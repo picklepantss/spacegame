@@ -29,7 +29,7 @@ class World:
         P = F(np.column_stack([np.asarray(pts, float), np.zeros(len(pts))])); zo = F.pt(0, 0, 0)[2]; s.cols.append(dict(p=[[round(float(a), 3), round(float(-b), 3)] for a, b, _ in P], y0=round(z0+zo, 3), y1=round(z1+zo, 3), **({'t': tag} if tag else {})))
     def cbox(s, F, cx, cy, w, d, z0, z1, tag=''): x, y = w/2, d/2; s.col(F, [(cx-x, cy-y), (cx+x, cy-y), (cx+x, cy+y), (cx-x, cy+y)], z0, z1, tag)
     def ccyl(s, F, cx, cy, r, z0, z1, tag=''): p = F.pt(cx, cy, 0); s.cols.append(dict(c=[round(float(p[0]), 3), round(float(-p[1]), 3), r], y0=round(z0+p[2], 3), y1=round(z1+p[2], 3), **({'t': tag} if tag else {})))
-    def lamp(s, F, p, r, k=1.): s.lamps.append([*F.pt(*p), r, k])
+    def lamp(s, F, p, r, k=1.): s.lamps.append([*F.pt(*p), r, k, s.static.grp])      # the last number is the household it belongs to
     def glowat(s, F, p, size, kind='halo', c='#ffd98a'): s.glow.append(dict(p=g3(F.pt(*p)), s=size, k=kind, c=c))
     def anchor(s, name, F, p=(0, 0, 0), yaw=0, **k): s.anch[name] = dict(p=g3(F.pt(*p)), yaw=round(math.radians(F.dir()+yaw), 4), **k)
 def flat(q):

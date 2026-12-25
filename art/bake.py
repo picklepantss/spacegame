@@ -22,7 +22,7 @@ def bake(W, G, dm, height, inside, rect, ground='ground.png', heights='height.pn
         for q in W.static.parts: k = NAMES[q.c[0]]; n0[k] += len(q.P); n1[k] += 1
         print([(k, v, n1[k]) for k, v in n0.most_common(40)]); print('sum before tess', sum(n0.values()))
     say('built', len(W.static.P), 'static tris', len(W.static.L), 'lines', len(G.P), 'ground', len(dm.P), 'dome')
-    ALL = np.concatenate([W.static.P[W.static.F[:, 0, 2] < .5], G.P]); kit.bvh_of(ALL); kit._B['reach'] = getattr(W, 'reach_', 30); LM = np.array(W.lamps)
+    ALL = np.concatenate([W.static.P[W.static.F[:, 0, 2] < .5], G.P]); kit.bvh_of(ALL); kit._B['reach'] = getattr(W, 'reach_', 30); LM = np.array([l[:5] for l in W.lamps])
     up, un, inv = uniq(W.static.P, W.static.N); say(len(up), 'unique verts'); rays = 10 if FAST else 30
     ao = np.ones(len(up)) if DRAFT else par(kit._ao_job, up, un, rays, 1.5); W.static.AO = np.clip(1-(1-ao[inv])*1.05, .22, 1).reshape(-1, 3); say('ao')
     wm = np.zeros(len(up)) if DRAFT else par(kit._lamp_job, up, un, LM); W.static.F[..., 0] = np.clip(wm[inv], 0, 1).reshape(-1, 3); say('lamps', len(LM))
@@ -70,4 +70,4 @@ def export(W, G, dm, rect, glb):
     g.save(OUT+'/'+glb); say('town')
 def describe(W, D, rect, path, **more):
     """everything the game needs to know that isn't a triangle"""
-    X0, Y0, SX, SY = rect; json.dump(dict(cols=W.cols, anchors=W.anch, glow=W.glow, windows=W.nwin, rect=[X0, -(Y0+SY), SX, SY], dome=dict(c=[D.c[0], -D.c[1]], r=D.r.tolist(), h=D.h), **more, indoors=[dict(p=[g3((*q[:2], 0))[::2] for q in f(np.column_stack([p, np.zeros(len(p))]))], y0=round(z0-.2, 2), y1=round(z1, 2)) for f, p, z0, z1 in W.floors], tubes=W.tubes, **({'swim': [g3(q) for q in W.swim]} if hasattr(W, 'swim') else {}), **({'arrow': W.arrow} if hasattr(W, 'arrow') else {}), lamps=[[round(float(x), 2) for x in (l[0], l[2], -l[1], l[3], l[4])] for l in W.lamps]), open(OUT+'/'+path, 'w'), separators=(',', ':')); say('done', len(W.cols), 'colliders', W.nwin, 'windows')
+    X0, Y0, SX, SY = rect; json.dump(dict(cols=W.cols, anchors=W.anch, glow=W.glow, windows=W.nwin, rect=[X0, -(Y0+SY), SX, SY], dome=dict(c=[D.c[0], -D.c[1]], r=D.r.tolist(), h=D.h), **more, indoors=[dict(p=[g3((*q[:2], 0))[::2] for q in f(np.column_stack([p, np.zeros(len(p))]))], y0=round(z0-.2, 2), y1=round(z1, 2)) for f, p, z0, z1 in W.floors], tubes=W.tubes, **({'swim': [g3(q) for q in W.swim]} if hasattr(W, 'swim') else {}), **({'arrow': W.arrow} if hasattr(W, 'arrow') else {}), lamps=[[round(float(x), 2) for x in (l[0], l[2], -l[1], l[3], l[4], *l[5:])] for l in W.lamps]), open(OUT+'/'+path, 'w'), separators=(',', ':')); say('done', len(W.cols), 'colliders', W.nwin, 'windows')
