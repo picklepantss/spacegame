@@ -1,3 +1,4 @@
+import { drawn, maps } from '../world/drawn'
 import { Ends } from '../gameplay/operators'
 import { Operator } from '../life/operator'
 import * as THREE from 'three'
@@ -43,7 +44,7 @@ export class Perigee extends Place {
   /** a pizza box that is definitely not his */ private box = new THREE.Group(); private lid(open: boolean) { this.box.children[0].visible = open; this.box.children[1].visible = !open } private boxHome = V(); private boxHid = V(); private boxDone = false; boxSeen = false; private benchT = 9; private benchN = 0
   start() { return { p: V(-43.05, 0.2, -2.6), yaw: Math.PI } }
   async build() {
-    const G = this.game, mov = track(loadGLB('movers.glb')), T = (this.town = new Lane()); await T.load('town', 'ground.png', 'height.png'); settle(T); const mv = dress(await mov, 'world'), col = T.col; this.g.add(T.g); T.onDoor = p => { if (G.mode !== 'title') G.sound.door(p) }; await this.gear.load(T); this.g.add(this.gear.g); this.gear.onThoomp = p => { if (G.mode !== 'title') G.sound.thoomp(p) }
+    const G = this.game, mov = track(loadGLB('movers.glb')), T = (this.town = new Lane()); await T.load(drawn.id, ...maps(drawn.id)); settle(T); const mv = dress(await mov, 'world'), col = T.col; this.g.add(T.g); T.onDoor = p => { if (G.mode !== 'title') G.sound.door(p) }; await this.gear.load(T); this.g.add(this.gear.g); this.gear.onThoomp = p => { if (G.mode !== 'title') G.sound.thoomp(p) }
     const bit = (n: string) => { const o = G.bits.get(n)!.clone(); o.position.set(0, 0, 0); casts(o); return o }, fries = bit('fries'), disc = bit('disc'), b1 = T.at('bench1'), vander = new Vander(), dough = [new Dough(0), new Dough(1), new Dough(2)], road = T.data.road as number[][]
     const bench = new Bench(b1, T.yaw('bench1'), b1.y, fries, bit('fry')), c = (this.cast = { bench, dreel: new Dreel(), vander, gerald: new Gerald(vander), fenn: new Fenn(), nino: new Nino(disc), oort: new Oort(), dough, ...(({ mum, dad, nib }) => ({ mum, dad, nib }))((this.kin = new Household(this.game, this))), scooter: new Scooter(new Path(circuit(road, 5, 31, 1.45, 4.3), true), mv.get('scooterpink')!) })
     this.npcs = [bench.plunk, bench.iris, c.dreel, c.vander, c.gerald, c.fenn, c.nino, c.oort, c.mum, c.dad, c.nib, ...dough]

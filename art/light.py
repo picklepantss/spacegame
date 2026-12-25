@@ -111,7 +111,7 @@ cool = lambda c: c is not None and (c[2] > c[0]*.72 or (c[0] > .9 and c[1] < .62
 def town(name='town'):
     a = json.load(open(f'{A}/{name}.json'))['anchors']['room6']['p']; hx, hz = a[0]+11.6, a[2]-4.2       # wherever number six has got to
     from PIL import Image
-    J = json.load(open(f'{A}/{name}.json')); X0, Z0, SX, SZ = J['rect']; hm = np.asarray(Image.open(f'{A}/{"_lane_height" if name == "_lane" else "height"}.png'))/100.; indoor = {tuple(l[:3]): l[5] if len(l) > 5 else 0 for l in J['lamps']}
+    J = json.load(open(f'{A}/{name}.json')); X0, Z0, SX, SZ = J['rect']; hm = np.asarray(Image.open(f'{A}/{"height" if name == "town" else name+"_height"}.png'))/100.; indoor = {tuple(l[:3]): l[5] if len(l) > 5 else 0 for l in J['lamps']}
     def ground(p): return float(hm[np.clip(int((p[2]-Z0)/SZ*hm.shape[0]), 0, hm.shape[0]-1), np.clip(int((p[0]-X0)/SX*hm.shape[1]), 0, hm.shape[1]-1)])
     def out(p, n): return not indoor.get(tuple(round(float(x), 2) for x in p), 0) if n == 'lamp' else not n.startswith('room')
     def group(p, n, c, sky):
@@ -152,4 +152,4 @@ def piece(name):
         if n.startswith('room') or (n == 'lamp' and indoor.get(tuple(round(float(x), 2) for x in p), 0)): return 'homes'
         return 'street'
     warm = dict(street=(1., .80, .50), signs=(.5, .8, .8), homes=(1., .82, .52)); bake(name, list(warm), group, arg('--h', .5), arg('--rays', 64), warm, y0, y1, lambda c, n: 1.6 if n == 'windows' else 6. if cool(c) else 2.2)
-if __name__ == '__main__': {'town': town, 'saturnino': saturnino, 'meridian': meridian, '_lane': lambda: town('_lane')}.get(sys.argv[1], lambda: piece(sys.argv[1]))()
+if __name__ == '__main__': {'town': town, 'saturnino': saturnino, 'meridian': meridian, '_lane': lambda: town('_lane'), 'roomy': lambda: town('roomy')}.get(sys.argv[1], lambda: piece(sys.argv[1]))()

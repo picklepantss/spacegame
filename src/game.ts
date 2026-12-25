@@ -79,7 +79,7 @@ export class Game {
   private home() { const s = this.place.start(); this.player.place(s.p, s.yaw) }
   /** make a district the one we are in */
   enter(to: Place) {
-    setLook(this.settings.look, to.town.air); this.dir.cancel(); this.fx.clear(); for (const n of to.npcs) if (n.perf) this.acts(n.perf)
+    setLook(this.settings.look, to.town.air); this.space.quiet(!!to.town.data.quiet); this.dir.cancel(); this.fx.clear(); for (const n of to.npcs) if (n.perf) this.acts(n.perf)
     if (this.place) { this.place.g.removeFromParent(); this.ui.clearBarks(); if (this.place !== to) this.unload(this.place) } this.place?.crowd.go(); this.place = to; to.g.add(to.crowd.g); to.crowd.arrive(); this.scene.add(to.g); to.town.activate(); this.player.col = this.rig.col = to.town.col; this.rig.shut = (a, b) => to.town.shut(a, b); this.rig.glass = (a, b) => to.town.pressed(a, b); this.near = null; for (const l of this.loose) l.o.removeFromParent(); this.loose = []; if (!to.told) { to.told = true; to.story() }
   }
   /** go somewhere else, by tube or (quick) by magic */

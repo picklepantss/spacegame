@@ -13,6 +13,8 @@ const NAMES = ['District Nine. Every window has a kettle behind it.', 'Somebody 
 
 /** which way the wheel goes up, in degrees west of north */
 const WHEEL = 15
+/** the districts you can still see when it's quiet */
+const FAR = [6, 8, 11, 15, 17]
 /** phi degrees round it from here: x across the street, h above it. The same sums as art/wheel.py */
 const rim = (phi: number, x: number, h: number) => new THREE.Vector3(x, 1000 - (1000 - h) * Math.cos(rad(phi)), -(1000 - h) * Math.sin(rad(phi)))
 const STOPS: [number, number, string][] = [[14, 48, 'Old Perigee. Nobody planned it, and nobody has ever found the way out twice.'], [24.5, 54, 'Aurora Gardens. Every balcony has a hose, and somebody standing under it.'], [36, 60, 'Meridian Towers. Forty floors of people who can hear each other\u2019s kettles.'], [49.5, 60, 'The Habitat District. The houses undock. Check yours is still there before you set off home.'], [65, 66, 'Celestial Heights. They can see everybody. They would like you to know that.'], [342, 46, 'Comet Lane, the other end of the wheel. It has been nearly finished since Gran was a girl.'], [344.6, 20, 'A sign. It says SOON. It has said SOON for forty years.']]
@@ -25,7 +27,7 @@ export class Space {
     // residential districts: the first seven echo the concept skyline, the rest are thinly spread
     const spots: [number, number, number, number, number][] = [[-7, 13.0, 330, 0, 1.0], [5.5, 11.0, 300, 1, 1.0], [12.5, 10.2, 350, 0, 0.95], [21, 11.6, 290, 3, 1.1], [3.5, 2.8, 420, 2, 1.0], [11.5, 3.2, 440, 0, 1.15], [18, 0.6, 380, 1, 0.8], [38, 5.0, 420, 2, 1.0], [58, 14, 380, 1, 1.0], [83, 3.0, 340, 0, 1.0], [-33, 4.5, 440, 3, 1.1], [-62, 11, 360, 0, 1.0], [-88, 1.5, 420, 2, 1.0], [118, 9, 400, 3, 1.1], [160, 3, 360, 1, 1.0], [186, 8, 420, 0, 1.0], [206, 2.0, 300, 2, 1.1], [232, 10, 380, 3, 1.0], [246, -2, 330, 0, 1.0]]
     const lit = toon('world', { unique: true, tint: new THREE.Color(1.75, 1.7, 1.55) }) // far districts carry their own soft light
-    const src = [0, 1, 2, 3].map(i => take('hab' + i)); for (const [az, el, d, k, s] of spots) { const o = src[k].clone(); this.seen.push({ o, r: 7, s: NAMES[this.seen.length % NAMES.length] }); o.position.copy(polar(az, el, d)); o.scale.setScalar(s * 1.3); o.rotation.y = az * 3.1; o.traverse(m => { const q = m as THREE.Mesh; if (q.isMesh && (q.material as THREE.Material).name === 'toon-world') q.material = lit }); this.g.add(o) }
+    const src = [0, 1, 2, 3].map(i => take('hab' + i)); for (const [az, el, d, k, s] of spots) { const o = src[k].clone(); this.habs.push(o); this.seen.push({ o, r: 7, s: NAMES[this.seen.length % NAMES.length] }); o.position.copy(polar(az, el, d)); o.scale.setScalar(s * 1.3); o.rotation.y = az * 3.1; o.traverse(m => { const q = m as THREE.Mesh; if (q.isMesh && (q.material as THREE.Material).name === 'toon-world') q.material = lit }); this.g.add(o) }
     this.makeWheel(take, lit)
     const arc = take('arc'); arc.position.copy(polar(222, 21, 640)); arc.lookAt(0, 0, 0); arc.rotateZ(0.5); this.g.add(arc)
     const sat = take('sat'); for (const [az, el, d] of [[-24, 24, 150], [214, 17, 130]]) { const o = sat.clone(); o.position.copy(polar(az, el, d)); o.rotation.set(0.4, az, 0.5); this.g.add(o); this.sats.push(o); this.seen.push({ o, r: 3, s: 'A satellite. It has been broadcasting the same quiz show since before you were born.' }) }
@@ -36,16 +38,18 @@ export class Space {
   }
   /** the rest of the station: you live at the unfinished end of a wheel, so the other neighbourhoods go up into the sky and over your head */
   private makeWheel(take: (k: string) => THREE.Object3D, lit: THREE.Material) {
-    const far = toon('world', { unique: true, tint: new THREE.Color(1.3, 1.28, 1.22) }), g = new THREE.Group(), w = [...Array(14).keys()].map(i => take('wheel' + i)); this.neon = [0, 1, 2, 3].map(i => take('soon' + i)); g.add(...w, ...this.neon); g.position.set(-8, -4, -8); g.rotation.y = rad(WHEEL); g.updateMatrixWorld(true); this.g.add(g)
+    const far = toon('world', { unique: true, tint: new THREE.Color(1.3, 1.28, 1.22) }), g = new THREE.Group(), w = [...Array(14).keys()].map(i => take('wheel' + i)); this.neon = [0, 1, 2, 3].map(i => take('soon' + i)); g.add(...w, ...this.neon); g.position.set(-8, -4, -8); g.rotation.y = rad(WHEEL); g.updateMatrixWorld(true); this.g.add(g); this.skyline.push(g)
     void lit; for (const o of w) o.traverse(m => { const q = m as THREE.Mesh; if (q.isMesh && /^toon/.test((q.material as THREE.Material).name)) q.material = far })
-    for (const [phi, r, s] of STOPS) { const o = new THREE.Object3D(); o.position.copy(rim(phi, 0, r * 0.4)).applyMatrix4(g.matrixWorld); this.seen.push({ o, r, s }) }
+    for (const [phi, r, s] of STOPS) { const o = new THREE.Object3D(); o.position.copy(rim(phi, 0, r * 0.4)).applyMatrix4(g.matrixWorld); this.seen.push({ o, r, s }); this.skyline.push(o) }
     // the Number 3, going round. It takes all day to reach the other end, which you can see from here
     const P: number[] = [], K: number[] = []; for (let i = 0; i < 22; i++) for (let k = 0; k < 3; k++) { P.push(i / 22 + ((i * 7) % 5) * 0.004 + (i % 2 ? 1 : -1) * k * 0.00035, i % 2 ? 3.4 : -3.4, i % 2 ? -1 : 1); K.push(k) }
     const b = new THREE.BufferGeometry(); b.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); b.setAttribute('k', new THREE.Float32BufferAttribute(K, 1))
     const t = new THREE.Points(b, new THREE.ShaderMaterial({ uniforms: { uRes: U.uRes, uTime: U.uTime }, vertexShader: `attribute float k; varying float vK; uniform vec2 uRes; uniform float uTime; void main() { vK = k; float a = (2.6 + fract(position.x + position.z * uTime * 0.00062) * 340.0) * 0.0174533, r = 996.0; vec4 p = modelViewMatrix * vec4(position.y, 1000.0 - r * cos(a), -r * sin(a), 1.0); gl_Position = projectionMatrix * p; gl_PointSize = clamp(uRes.y * 2.4 / -p.z, 1.6, 7.0); }`,
       fragmentShader: `varying float vK; void main() { if (length(gl_PointCoord - 0.5) > 0.5) discard; gl_FragColor = vec4(vK < 0.5 ? vec3(1.0, 0.95, 0.72) : vec3(0.95, 0.75, 0.25), 1.0); }` })); t.frustumCulled = false; g.add(t)
   }
-  private neon: THREE.Object3D[] = []
+  private neon: THREE.Object3D[] = []; private skyline: THREE.Object3D[] = []; private habs: THREE.Object3D[] = []; private still = false
+  /** an emptier sky: one planet, close enough to be somebody, a few lights a very long way off, and the dark. Black isn't what's left over. It's what everything else is standing in front of */
+  quiet(on: boolean) { this.still = on; for (const o of this.skyline) o.visible = !on; this.habs.forEach((o, i) => (o.visible = !on || FAR.includes(i))); this.planet.scale.setScalar(on ? 132 : 84) }
   private makeStars() {
     let s = 91; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647); const P: number[] = [], B: number[] = []
     for (let i = 0; i < 760; i++) { const y = r() * 1.5 - 0.5, a = r() * Math.PI * 2, k = Math.sqrt(Math.max(0, 1 - Math.min(1, y * y))); P.push(Math.cos(a) * k * 1400, y * 1400, Math.sin(a) * k * 1400); B.push(Math.pow(r(), 3.2)) }
@@ -77,6 +81,6 @@ export class Space {
     this.stars.position.copy(cam) // stars are at infinity; everything else keeps true parallax
     for (const s of this.sats) s.rotateY(dt * 0.05)
     const n = U.uTime.value % 23; this.neon.forEach((o, i) => (o.visible = i === 2 ? !(n > 9 && n < 13.5 && Math.sin(n * 41) > -0.2) : !(n > 20 && n < 20.09))) // the third letter has a loose wire
-    for (const s of this.ships) { s.t += dt / s.dur; if (s.t > 1.35) s.t = -0.05; const k = Math.min(Math.max(s.t, 0), 1); s.o.visible = s.t > 0 && s.t < 1; const mid = s.a.clone().add(s.b).multiplyScalar(0.62), p = s.a.clone().multiplyScalar((1 - k) ** 2).addScaledVector(mid, 2 * k * (1 - k)).addScaledVector(s.b, k * k), q = s.a.clone().multiplyScalar(-2 * (1 - k)).addScaledVector(mid, 2 - 4 * k).addScaledVector(s.b, 2 * k); s.o.position.copy(p); s.o.lookAt(p.clone().add(q)); s.o.rotateZ(Math.sin(U.uTime.value * 0.4 + s.roll) * 0.06) }
+    for (const s of this.ships) { s.t += dt / s.dur; if (s.t > 1.35) s.t = -0.05; const k = Math.min(Math.max(s.t, 0), 1); s.o.visible = s.t > 0 && s.t < 1 && !(this.still && s.roll % 3); const mid = s.a.clone().add(s.b).multiplyScalar(0.62), p = s.a.clone().multiplyScalar((1 - k) ** 2).addScaledVector(mid, 2 * k * (1 - k)).addScaledVector(s.b, k * k), q = s.a.clone().multiplyScalar(-2 * (1 - k)).addScaledVector(mid, 2 - 4 * k).addScaledVector(s.b, 2 * k); s.o.position.copy(p); s.o.lookAt(p.clone().add(q)); s.o.rotateZ(Math.sin(U.uTime.value * 0.4 + s.roll) * 0.06) }
   }
 }

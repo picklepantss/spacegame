@@ -18,7 +18,7 @@ export const WAYS_F = /* glsl */`
   /** all the light arriving here. l: from lamps, falling away the way the look likes it. s: from the sky and the floor. k: from the big lamp in the ribs */
   struct Lit { vec3 l; vec3 s; vec3 k; vec3 d; float open; float dl; float night; };
   Lit arriving(vec3 N, vec3 W, float off, float ao, float occ, float shut, vec4 form) {
-    Air a = air(W + N * off); Lit r; float L0 = lum(a.l); r.dl = min(length(a.d), 1.0); r.d = a.d / max(r.dl, 1e-3); r.open = smoothstep(0.03, 0.45, a.sky); r.night = a.k;
+    shut = mix(1.0, shut, smoothstep(-0.40, 0.10, N.y)); /* nobody's shadow falls upwards */ Air a = air(W + N * off); Lit r; float L0 = lum(a.l); r.dl = min(length(a.d), 1.0); r.d = a.d / max(r.dl, 1e-3); r.open = smoothstep(0.03, 0.45, a.sky); r.night = a.k;
     vec3 l = mix(vec3(L0), a.l, uMood.y) * pow(clamp(L0 / uMood.z, 0.004, 1.0), uMood.x) * mix(1.0 - uMood.w, 1.0, shut);
     r.l = l * mix(0.74, 1.30 * max(0.04, (dot(N, r.d) + form.y) / (1.0 + form.y)), r.dl) * mix(0.42, 1.0, ao);
     r.s = mix(uDim, uAmb, a.sky) * mix(uFloor, uDome, N.y * 0.5 + 0.5) * mix(uHollow, vec3(1.0), ao);
