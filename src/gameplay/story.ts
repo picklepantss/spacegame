@@ -127,9 +127,12 @@ export function story(g: Game, lane: Perigee) {
     [[mum, 'Say hello to Mrs. Oort if you see her. She\u2019s seen you.', 'smile']],
     [[mum, 'It\u2019s stew. It was going to be soup, but it had ambitions.', 'grin']],
   ])
-  g.person(mum, 2.2, async () => {
-    if (mum.what === 'cook') return run([[mum, choose(['Don\u2019t lift the lid. It\u2019s shy.', 'Set the table, love. Four forks. Five if the stew\u2019s awake.', 'Ten minutes. Or a year. The recipe\u2019s from another planet.']), 'smile']])
-    if (mum.talkCount === 1) { await say(mum, 'There you are! Coat? No coat. It\u2019s minus two hundred and seventy out there.', 'smile'); const k = await ask(mum, 'Well, not in HERE. But it\u2019s the principle.', ['I\u2019ve got a hoodie.', 'There\u2019s a dome, Mum.'], 'smirk'); return say(mum, k ? 'There\u2019s a dome until there isn\u2019t, Hammond.' : 'A hoodie. Against the void. All right, love. Back before the lights dim.', k ? 'flat' : 'laugh') }
+  const K = lane.kin
+  g.person(mum, 1.9, async () => {
+    if (mum.what === 'washing') return run([[mum, choose(['That\u2019s eleven socks and one of them\u2019s a glove.', 'If you\u2019ve got anything under that bed, this is its last chance. \u2026Not Norm.', 'Smell that. That\u2019s clean, that is. You won\u2019t have met.']), 'smile']])
+    if (mum.what === 'telly') return run([[mum, 'I\u2019m not watching it.', 'flat'], [mum, 'He\u2019s about to open the door, though.', 'gasp']])
+    if (mum.what === 'cook' && mum.talkCount > 1) return run([[mum, choose(['Don\u2019t lift the lid. It\u2019s shy.', 'Set the table, love. Four forks. Five if the stew\u2019s awake.', 'Ten minutes. Or a year. The recipe\u2019s from another planet.']), 'smile']])
+    if (mum.talkCount === 1 && mum.what === 'door') { await say(mum, 'There you are! Coat? No coat. It\u2019s minus two hundred and seventy out there.', 'smile'); const k = await ask(mum, 'Well, not in HERE. But it\u2019s the principle.', ['I\u2019ve got a hoodie.', 'There\u2019s a dome, Mum.'], 'smirk'); return say(mum, k ? 'There\u2019s a dome until there isn\u2019t, Hammond.' : 'A hoodie. Against the void. All right, love. Back before the lights dim.', k ? 'flat' : 'laugh') }
     if (q.met && !q.done && !flags.mumdough) { flags.mumdough = true; return run([[mum, 'Nino\u2019s lost Dolores AGAIN? She was at our wedding.', 'gasp'], [mum, 'She caught the bouquet. We never got it back.', 'smile']]) }
     if (q.done && !flags.mumdone) { flags.mumdone = true; return run([[mum, 'Your bag smells of bread and it\u2019s singing.', 'flat'], [mum, 'I\u2019m so proud. Put it in the wash.', 'laugh']]) } await run(mu())
   })
@@ -139,11 +142,29 @@ export function story(g: Game, lane: Perigee) {
     [[dad, 'I\u2019m only having a small one. Then the other small one.', 'grin']],
     [[dad, 'Next door\u2019s gardening robot has watered the postbox again. I\u2019ve written a letter. I can\u2019t post it.', 'flat']],
   ])
-  g.person(dad, 2.6, async () => { if (dad.talkCount === 1) return run([[dad, 'Sit down, sit down! There\u2019s a view AND potatoes.', 'laugh'], [nib, 'I licked yours.', 'grin'], [dad, 'She did. She was very thorough.', 'smile']]); await run(da()) })
+  let told = 0
+  g.person(dad, 1.9, async () => {
+    if (K.telling) {
+      const k = await ask(dad, choose(['Ah, Ham. You\u2019ve got young eyes. Have you seen my glasses?', 'Ham! Quick question. Glasses.']), ['They\u2019re on your head.', told ? 'Try the garden.' : 'Have you tried the fridge?'], 'flat'); K.telling = false
+      if (k === 0) { K.tellHim(); return } told++; g.diary.did('fibbed'); await say(dad, told > 1 ? '\u2026I haven\u2019t got a garden. \u2026Have I?' : 'The FRIDGE. That\u2019s\u2026 do you know, I haven\u2019t. Not with my eyes shut.', 'gasp'); K.lost = false; K.wear('up'); K.later(0.8, () => K.inc.start('specs')); return
+    }
+    if (dad.what === 'fix') return run([[dad, choose(['Hold this. No. This. No, that\u2019s the floor.', 'It\u2019s only making the noise because it knows I\u2019m listening.']), 'flat']])
+    if (dad.what === 'view') return run([[dad, 'That\u2019s the one. \u201CThe View\u201D. I took it from the window.', 'smile'], [dad, 'Now you can see it from the landing, as well.', 'grin']])
+    if (dad.talkCount === 1 && dad.seated && nib.seated && nib.seat?.id === 'nib') return run([[dad, 'Sit down, sit down! There\u2019s a view AND potatoes.', 'laugh'], [nib, 'I licked yours.', 'grin'], [dad, 'She did. She was very thorough.', 'smile']]); await run(da())
+  })
   const ni = bag<Line[]>([
     [[nib, 'I can hold my breath for a HUNDRED. Watch. \u2026I did it before you looked.', 'grin']], [[nib, 'When I\u2019m big I\u2019m going to be a bus.', 'smile'], [nib, 'Not drive one.', 'flat']], [[nib, 'I sit on three books, so I\u2019m clever from the bottom up.', 'grin']], [[nib, 'Your room smells like a sock that\u2019s got a secret.', 'laugh'], [nib, 'I haven\u2019t been in it. It TOLD me.', 'smirk']],
   ])
-  g.person(nib, 2.2, async () => { await run(ni()) })
+  g.person(nib, 1.7, async () => {
+    if (K.caught) {
+      K.caught = false; const k = await ask(nib, 'You didn\u2019t see ANYTHING.', ['Didn\u2019t see what?', 'Want a hand?'], 'flat'); if (k === 0) { await say(nib, 'EXACTLY. \u2026You\u2019re good at this.', 'grin'); K.later(0.6, () => K.inc.start('heist')); return }
+      await say(nib, 'You do the arm. I\u2019ll do the EATING.', 'grin'); g.diary.did('accomplice'); K.team(); return
+    }
+    if (nib.what === 'bus') return run([[nib, choose(['You can\u2019t talk to the driver while the bus is MOVING.', 'Single or return? It\u2019s the same. It\u2019s a circle.', 'This is the number NIB. It goes everywhere there\u2019s a carpet.']), 'grin']])
+    if (nib.what === 'den') { const k = await ask(nib, 'Password.', ['Bus.', 'Please?'], 'flat'); return run(k ? [[nib, 'That\u2019s Mum\u2019s password.', 'flat']] : [[nib, '\u2026Who TOLD you?', 'gasp'], [nib, 'You can come in. But only your legs.', 'smile']]) }
+    if (nib.what === 'telly') return run([[nib, choose(['Shh. He\u2019s going to do the MOP.', 'I\u2019m not sitting too close. The telly\u2019s sitting too close to ME.']), 'flat']])
+    await run(ni())
+  })
 
   // ---------------------------------------------------------------- doors
   const doors: [string, string[]][] = [

@@ -55,7 +55,7 @@ export class Street {
       beside: r => { const y = P.yaw, p = P.pos, s = Math.sign((r.pos.x - p.x) * Math.cos(y) - (r.pos.z - p.z) * Math.sin(y)) || 1; for (const k of [s, -s]) { const q = V(p.x + Math.cos(y) * k * 1.05 + Math.sin(y) * 0.35, 0.1, p.z - Math.sin(y) * k * 1.05 + Math.cos(y) * 0.35); if (this.nav.free(q) && this.nav.clear(p, q, 0)) return q } return null } }
     this.early.join(this.house); this.early.haste = 1.32; this.early.away = true; this.early.solid.off = true; this.early.perch(T.at('early'), T.at('earlyback'), T.yaw('early')); this.presto.place(T.at('shop'), T.yaw('shopdoor'))
     this.notice = new Notice({ col, bonds: this.bonds, folk: () => [...L.npcs, ...L.others()].filter(n => !n.away), bark: (n, s) => { if (g.mode === 'play') g.bark(n, s, 2.2) }, fx: (n, w) => { if (w === 'shock') g.fx.shock(n.a as never, 5); else g.fx.sweat(n.a as never) }, you: () => ({ p: P.a.bonePos('head'), yaw: P.yaw, perf: P.perf, free: g.mode === 'play' && !P.seated, npcs: [] }) })
-    const list: Incident[] = [...pizza(this), ...late(this), ...small(this)]; this.inc = new Incidents(list, () => { const f = g.rig.forward(); return { p: P.pos, yaw: Math.atan2(f.x, f.z), busy: g.mode !== 'play' || this.quiet } }, this.bonds); return this
+    const list: Incident[] = [...pizza(this), ...late(this), ...small(this)]; this.inc = new Incidents(list, () => { const f = g.rig.forward(); return { p: P.pos, yaw: Math.atan2(f.x, f.z), busy: g.mode !== 'play' || this.quiet || this.L.shutIn } }, this.bonds); return this
   }
   /** something to do, somewhere in the street */
   spot(s: Spot) { this.L.spots.push(s) }
@@ -107,7 +107,7 @@ export class Street {
   }
   /** two people who know each other, going the other way */
   private hails(dt: number) {
-    this.hail -= dt; if (this.hail > 0) return; this.hail = 0.7; const F = this.L.npcs.filter(n => n.perf?.free && !n.talking && !n.hold && n.a.root.visible && n.near < 18 && !n.away)
+    this.hail -= dt; if (this.hail > 0) return; this.hail = 0.7; const F = this.L.npcs.filter(n => n.perf?.free && !n.talking && !n.hold && n.a.root.visible && n.near < 18 && !n.away && !this.L.kin.within(n.pos))
     for (let i = 0; i < F.length; i++) for (let j = i + 1; j < F.length; j++) {
       const a = F[i], b = F[j], d = flat(a.pos, b.pos); if (d > 4.2 || d < 0.7 || Math.abs(a.pos.y - b.pos.y) > 1.3) continue; const k = a.card.id < b.card.id ? a.card.id + b.card.id : b.card.id + a.card.id; if (this.clock - (this.met.get(k) ?? -1e3) < 95) continue
       const see = (p: Npc, q: Npc) => Math.abs(wrap(Math.atan2(q.pos.x - p.pos.x, q.pos.z - p.pos.z) - p.yaw)) < 1.5; if (!see(a, b) || !see(b, a)) continue; if ((a.a as { speed?: number }).speed! < 0.2 && (b.a as { speed?: number }).speed! < 0.2) continue; this.met.set(k, this.clock); if (Math.random() < 0.15) continue

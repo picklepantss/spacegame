@@ -50,3 +50,9 @@ export const COMIC: ((p: Pen) => void)[] = [
   p => { p.bg('#ffd24a').rays(W / 2, 460, 16, '#ffe07a', 1600); p.at(218, 700, 2.0, () => p.mop({ arm: 0.15, mopRot: 0.1 })); stain(p, 468, 690, 1.45, 'happy', true); p.shape([[60, 712], [600, 700], [620, 760], [40, 768]], '#a9705a'); p.oval(330, 716, 62, 17, '#fff1d6'); for (const [x, y] of [[306, 706], [342, 702], [326, 692]]) p.oval(x, y, 21, 11, '#d9862f'); p.text('Some things don\u2019t', 330, 96, 60, '#fff1d6', { edge: 18, max: 580 }).text('want getting rid of.', 330, 166, 60, '#fff1d6', { edge: 18, max: 580 }); p.bubble('They want asking in.', 330, 246, 330, 30, null); p.text('NEXT WEEK: The Limescale Brothers!', 330, 838, 32, INK, { max: 560 }) },
 ]
 export const comicPages = () => COMIC.map(f => { const s = new Sheet(W, H, 6); f(s.pen); return s.c })
+/** the notice on the den, by the management (aged six) */
+export const DEN = (p: Pen) => {
+  p.bg('#fff1d6'); p.x.save(); for (const [x, y, w, h, c] of [[40, 132, 262, 104, '#ffd24a'], [58, 148, 44, 40, '#a9dfe4'], [116, 148, 44, 40, '#a9dfe4'], [174, 148, 44, 40, '#a9dfe4']] as const) p.shape([[x, y + 5], [x + w, y - 3], [x + w + 5, y + h], [x - 6, y + h - 4]], c, { ink: 7 })
+  p.oval(92, 238, 25, 23, '#5d4c86', 7).oval(246, 240, 23, 26, '#5d4c86', 7); for (const [x, c] of [[80, '#8f7fce'], [138, '#7c9169'], [196, '#d97fb0']] as const) { p.oval(x, 172, 13, 12, c, 5); p.oval(x - 5, 170, 2.5, 3, INK, 0).oval(x + 5, 170, 2.5, 3, INK, 0) } p.oval(258, 168, 26, 24, '#a8cc4a', 6).oval(249, 164, 4, 5, INK, 0).oval(267, 164, 4, 5, INK, 0).line([[246, 178], [257, 184], [270, 177]], INK, 5)
+  let x = 34; for (const [c, k, r] of [['B', '#d8493f', -0.12], ['U', '#4b6fb8', 0.08], ['S', '#35a79a', -0.05]] as const) { p.text(c, x + 24, 56 + r * 60, 84, k, { rot: r }); x += 58 } p.text('KEEP', 270, 38, 38, INK, { rot: 0.10 }).text('OWT', 272, 82, 44, '#d8493f', { rot: -0.08 }); p.x.restore()
+}

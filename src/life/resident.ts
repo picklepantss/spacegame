@@ -17,14 +17,14 @@ import type { Nav } from './nav'
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
 const flat = (a: THREE.Vector3, b: THREE.Vector3) => Math.hypot(a.x - b.x, a.z - b.z)
 /** a place to sit. p: middle of the cushion, at floor height; h: how high the cushion is */
-export interface Seat { id: string; p: THREE.Vector3; yaw: number; h: number; front: THREE.Vector3; by: unknown }
+export interface Seat { id: string; p: THREE.Vector3; yaw: number; h: number; front: THREE.Vector3; by: unknown; /** on a long sofa: where you sit down, and the way along it to your own place */ along?: THREE.Vector3[]; /** what everybody on it is facing */ mid?: THREE.Vector3; /** whose knees are in the way */ past?: Seat[] }
 /** one thing somebody might get up and do */
 export interface Errand { id: string; /** how much they'd like to, right now. 0: no */ want: () => number; /** seconds before it crosses their mind again */ rest?: number; run: () => Script }
 /** a line of small talk: who says it (0 or 1), what, how they feel, what their hands do */
 export type Said = [0 | 1, string, Emotion?, Gesture?]
 /** what a building gives the people who live in it */
 export interface House {
-  T: Town; nav: Nav; /** not every street has one */ lift?: Lift; seats: Map<string, Seat>; folk: Resident[]; you: () => THREE.Vector3; /** somebody says something out loud; returns how long it takes */ line: (r: Resident, text: string, e?: Emotion, k?: number) => number; sound: (what: string, at: THREE.Vector3) => void; /** a good place to walk alongside: near, and not in front of anybody's camera */ beside: (r: Resident) => THREE.Vector3 | null; /** a quicker way to catch up with somebody, if there is one */ shortcut?: (r: Resident, you: THREE.Vector3) => Script | null
+  T: Town; nav: Nav; /** not every street has one */ lift?: Lift; /** from the bottom step to the top one */ stairs?: { line: THREE.Vector3[]; level: (y: number) => number }; seats: Map<string, Seat>; folk: Resident[]; you: () => THREE.Vector3; /** somebody says something out loud; returns how long it takes */ line: (r: Resident, text: string, e?: Emotion, k?: number) => number; sound: (what: string, at: THREE.Vector3) => void; /** a good place to walk alongside: near, and not in front of anybody's camera */ beside: (r: Resident) => THREE.Vector3 | null; /** a quicker way to catch up with somebody, if there is one */ shortcut?: (r: Resident, you: THREE.Vector3) => Script | null
 }
 /** how to get somewhere */
 export interface Way { pace?: number; near?: number; until?: () => boolean; /** in company: wait up for them */ with?: () => THREE.Vector3; /** what to do about it when they dawdle */ call?: () => void; /** won't press the button */ shy?: boolean; /** once everybody's in */ aboard?: () => void }
@@ -46,7 +46,7 @@ export class Resident extends Npc<Biped> {
   get now() { return this.clock }
   /** close enough to be worth making a fuss for */
   get seen() { return !this.away && this.near < 16 && Math.abs(this.pos.y - this.H.you().y) < 3 }
-  get level() { return this.H.lift?.level(this.pos.y) ?? 0 }
+  get level() { return this.H.lift?.level(this.pos.y) ?? this.H.stairs?.level(this.pos.y) ?? 0 }
   get free() { return !this.away && !this.talking && !this.hold && !this.riding && this.perf!.free }
 
   // ---------------------------------------------------------------- the day
@@ -77,6 +77,7 @@ export class Resident extends Npc<Biped> {
       return false
     }
   }
+  /** they've just had a word with you, so there's no call for a hello */ greet() { this.greeted = this.clock }
   sorries = ['Mind your back.', 'Coming through.', 'Oop. Sorry.']
   /** straight there, no map: thresholds, lifts, the last half metre */
   direct(to: THREE.Vector3, pace = this.pace, near = 0.07) { let T = 0; return (dt: number): boolean => { T += dt; if (this.sitK > 0) { this.rise(); return false } const D = flat(this.pos, to); if (D < near || T > 6) return true; this.step(dt, Math.min(pace, 0.35 + D * 2), (to.x - this.pos.x) / D, (to.z - this.pos.z) / D, D); return false } }
@@ -86,7 +87,17 @@ export class Resident extends Npc<Biped> {
     for (const k of this.keys) { const d = this.H.T.autos.get(k); if (d && flat(d.p, this.pos) < 1.35 && Math.abs(d.p.y - this.pos.y) < 1) d.hold = 0.5 }
   }
   /** anywhere in the building, by whatever it takes */
-  *go(to: THREE.Vector3, o: Way = {}): Script { const k = this.H.lift?.level(to.y) ?? 0; if (k !== this.level) yield this.ride(k, o); if (!this.H.lift) { yield this.stroll(to, o); return } const B = this.H.T.data.belt as number[], s = this.pos.z, e = to.z; if (k === 2 && s > B[3] + 1 && e < B[2] - 1) { yield this.stroll(V((B[0] + B[1]) / 2, to.y, B[3] + 0.3), { ...o, near: 0.35 }); yield this.stroll(V((B[0] + B[1]) / 2, to.y, B[2] - 0.4), { ...o, near: 0.35 }) } yield this.stroll(to, o) }
+  *go(to: THREE.Vector3, o: Way = {}): Script {
+    if (this.H.stairs) { const k = this.H.stairs.level(to.y); if (k !== this.level || this.halfway) yield this.climb(k, o); yield this.stroll(to, o); return } const k = this.H.lift?.level(to.y) ?? 0; if (k !== this.level) yield this.ride(k, o); if (!this.H.lift) { yield this.stroll(to, o); return } const B = this.H.T.data.belt as number[], s = this.pos.z, e = to.z; if (k === 2 && s > B[3] + 1 && e < B[2] - 1) { yield this.stroll(V((B[0] + B[1]) / 2, to.y, B[3] + 0.3), { ...o, near: 0.35 }); yield this.stroll(V((B[0] + B[1]) / 2, to.y, B[2] - 0.4), { ...o, near: 0.35 }) } yield this.stroll(to, o) }
+  /** part of the way up */ private get halfway() { const L = this.H.stairs!.line, y = this.pos.y; return y > L[0].y + 0.12 && y < L[L.length - 1].y - 0.12 }
+  climbing = false;
+  /** up or down. If you're on them already they'll wait, or squeeze past */
+  *climb(k: number, o: Way = {}): Script {
+    const L = this.H.stairs!.line, D = [0]; for (let i = 1; i < L.length; i++) D.push(D[i - 1] + flat(L[i], L[i - 1])); const len = D[D.length - 1], at = (s: number, out: THREE.Vector3) => { let i = 0; while (i < L.length - 2 && D[i + 1] < s) i++; return out.lerpVectors(L[i], L[i + 1], clamp((s - D[i]) / (D[i + 1] - D[i]), 0, 1)) }, q = V(); let s = k ? 0 : len
+    if (this.halfway) { let b = 1e9; for (let u = 0; u <= len; u += 0.1) { const d = at(u, q).distanceTo(this.pos); if (d < b) { b = d; s = u } } } else { yield this.stroll(at(s, V()), { ...o, near: 0.16 }); let w = 0; yield dt => { w += dt; const y = this.H.you(), on = y.y > L[0].y + 0.2 && y.y < L[L.length - 1].y - 0.2 && flat(y, at(len / 2, q)) < len * 0.7; return !on || w > 5 } }
+    this.climbing = true; this.solid.off = true; const pace = Math.min((o.pace ?? this.pace) * 0.85, 2.4), dir = k ? 1 : -1, side = V()
+    try { yield dt => { s = clamp(s + dir * pace * dt, 0, len); at(s, q); at(clamp(s + 0.2, 0, len), side); const ax = side.x - q.x, az = side.z - q.z, l = Math.hypot(ax, az) || 1, you = this.H.you(), by = Math.abs(you.y - this.pos.y) < 1.1 && flat(you, this.pos) < 1 ? 0.24 : 0; this.lane = damp(this.lane, by, 5, dt); const x = q.x + (az / l) * this.lane, z = q.z - (ax / l) * this.lane; const dx = x - this.pos.x, dz = z - this.pos.z, y0 = this.yaw; if (Math.hypot(ax, az) > 0.02) this.yaw = dampAngle(this.yaw, Math.atan2(ax * dir, az * dir), 8, dt); this.a.turn = dt > 0 ? wrap(this.yaw - y0) / dt : 0; this.moved = true; this.faceTo = null; this.speed = damp(this.speed, pace, 6, dt); this.pos.x += dx * Math.min(1, dt * 14); this.pos.z += dz * Math.min(1, dt * 14); this.pos.y = damp(this.pos.y, q.y, 16, dt); return dir > 0 ? s >= len : s <= 0 }; this.pos.y = (k ? L[L.length - 1] : L[0]).y } finally { this.climbing = false; this.solid.off = false; this.lane = 0 }
+  } private lane = 0
   /** turn to face a way, or a thing */
   turn(to: number | THREE.Vector3) { let T = 0; return (dt: number) => { T += dt; const y = typeof to === 'number' ? to : Math.atan2(to.x - this.pos.x, to.z - this.pos.z); this.faceTo = y; return Math.abs(wrap(y - this.yaw)) < 0.12 || T > 1.4 } }
   /** take the lift. With company: hold the doors until they're in too. shy: let somebody else press the button */
@@ -109,14 +120,18 @@ export class Resident extends Npc<Biped> {
   *comeOut(door: string): Script { const D = this.door(door); this.pos.copy(D.in); this.yaw = Math.atan2(D.out.x - D.in.x, D.out.z - D.in.z); D.d.hold = 3; yield () => D.d.open > 0.75; this.away = false; this.solid.off = false; yield this.direct(D.out, 1.1, 0.1); D.d.hold = 0.3 }
   // ---------------------------------------------------------------- sitting
   /** go and sit somewhere for a bit */
-  *sit(id: string, during: number | (() => Script)): Script { const s = this.H.seats.get(id)!; if (s.by && s.by !== this) return; s.by = this; try { yield this.go(s.front, { near: 0.12 }); yield this.turn(s.yaw); this.down(s); yield () => this.sitK >= 1; yield typeof during === 'number' ? during : during() } finally { this.rise() } }
+  *sit(id: string, during: number | (() => Script)): Script { const s = this.H.seats.get(id)!; if ((s.by && s.by !== this) || this.boxed(s)) return; s.by = this; try { yield this.go(s.front, { near: 0.12 }); yield this.turn(s.yaw); this.down(s); yield () => this.sitK >= 1 && (!s.along || this.slid >= 1); yield typeof during === 'number' ? during : during() } finally { this.rise() } }
   /** flat out, on their back, feet the way they face. Until somebody wakes them */ private bed: { p: THREE.Vector3; yaw: number } | null = null
   rest(p: THREE.Vector3, yaw: number) { this.bed = { p: p.clone(), yaw }; this.sitK = 0; this.a.sit = 0; this.solid.off = true }
   get asleep() { return !!this.bed }
   /** straight into the chair, for the start of the evening */
-  seatAt(id: string) { const s = this.H.seats.get(id)!; s.by = this; this.down(s); this.sitK = 1; this.pos.copy(s.p); this.yaw = s.yaw; return this }
-  private down(s: Seat) { this.seat = s; this.up = false; const a = this.a, r = a.rest, shin = r.shinL ? r.shinL.distanceTo(r.footL) : 0.3, foot = r.footL?.y ?? 0.08, h = s.h + this.pad; a.seat = { h, z: 0.02, knee: 0.05, spread: 0.07 * this.size, feet: Math.max(0, h - shin - foot), swing: h - shin - foot > 0.06 ? 0.9 : 0.15 } }
-  rise() { if (this.seat) this.up = true }
+  seatAt(id: string) { const s = this.H.seats.get(id)!; s.by = this; this.down(s); this.sitK = this.slid = 1; this.pos.copy(s.p); this.yaw = s.yaw; return this }
+  /** how far along the sofa */ private slid = 0
+  private down(s: Seat) { this.seat = s; this.up = false; this.slid = 0; const a = this.a, r = a.rest, shin = r.shinL ? r.shinL.distanceTo(r.footL) : 0.3, foot = r.footL?.y ?? 0.08, h = s.h + this.pad; a.seat = { h, z: 0.02, knee: 0.05, spread: 0.07 * this.size, feet: Math.max(0, h - shin - foot), swing: h - shin - foot > 0.06 ? 0.9 : 0.15 } }
+  /** you can't get past somebody's knees */ private boxed(s: Seat) { return !!s.past?.some(q => q.by && q.by !== this && (q.by as Resident).seat === q) }
+  rise() { if (this.seat && !this.boxed(this.seat)) this.up = true }
+  /** up, and clear of the chair */
+  stand() { return () => { if (!this.seat) return true; this.rise(); return false } }
   get seated() { return this.sitK > 0.5 }
   // ---------------------------------------------------------------- holding
   /** put something in their hands */
@@ -162,13 +177,19 @@ export class Resident extends Npc<Biped> {
     if (this.a.root.visible && !this.away) { this.acc = 0; super.update(c); return }
     this.near = Math.hypot(c.player.x - this.pos.x, c.player.z - this.pos.z); this.live(c); this.acc += c.dt; if (++this.skip % 6 === 0) { this.perf!.update(this.acc, this.speed > 0.2); this.a.update(this.acc); this.acc = 0 } this.sync()
   }
+  /** sit down at the end and bump along, like everybody does */
+  private shuffleAlong(s: Seat, dt: number) {
+    const a = this.a, A = s.along!, n = A.length - 1; let len = 0; for (let i = 0; i < n; i++) len += flat(A[i], A[i + 1]); if (!this.up) { if (this.sitK < 1) this.sitK = Math.min(1, this.sitK + dt / 0.5); else this.slid = Math.min(1, this.slid + (dt * 1.05) / len) } else if (this.slid > 0) this.slid = Math.max(0, this.slid - (dt * 1.2) / len); else this.sitK = Math.max(0, this.sitK - dt / 0.5)
+    const k = smooth(0, 1, this.sitK), u = this.slid * n, i = Math.min(n - 1, Math.floor(u)), hop = this.slid > 0 && this.slid < 1 ? Math.abs(Math.sin(this.slid * len * 7)) : 0; a.sit = k; if (this.slid > 0) this.pos.lerpVectors(A[i], A[i + 1], u - i); else this.pos.lerpVectors(s.front, A[0], k); this.pos.y = s.p.y + hop * 0.035; a.posture.side += hop * 5; const m = s.mid!; this.turnTo(this.slid >= 1 ? s.yaw : Math.atan2(m.x - this.pos.x, m.z - this.pos.z), dt, 8)
+    if (this.up && this.sitK <= 0) { a.sit = 0; if (s.by === this) s.by = null; this.seat = null; this.pos.y = s.front.y }
+  }
   live(c: Ctx) {
     const a = this.a, dt = c.dt; this.ctx = c; this.clock += dt; a.reach = {}; a.posture.lean = a.posture.chest = a.posture.neck = a.posture.side = 0; a.headYaw = Math.sin(c.t * 0.37 + this.card.voice) * 0.22; a.headPitch = 0; a.gaze.yaw = a.gaze.pitch = 0; this.moved = false
     if (this.away) { if (!this.hold) this.day.update(dt); return }
     if (this.bed) { a.speed = 0; a.headYaw = 0.25; a.face.over = { open: 0, low: 0, blink: 0 }; a.mood.mouth = 'smile'; this.pos.copy(this.bed.p); this.yaw = this.bed.yaw; return }
     if (!this.talking && !this.hold) this.day.update(dt); if (!this.moved) { this.speed = damp(this.speed, 0, 11, dt); a.turn = damp(a.turn, 0, 9, dt) }
     if (this.talking && !this.seat && this.facePlayer && !this.moved) this.turnTo(Math.atan2(c.player.x - this.pos.x, c.player.z - this.pos.z), dt, 6); else if (this.faceTo !== null && !this.seat) this.turnTo(this.faceTo, dt, 6); a.speed = this.speed > 0.06 ? this.speed : 0
-    if (this.seat) { const s = this.seat; this.sitK = clamp(this.sitK + (this.up ? -dt : dt) / 0.55, 0, 1); const k = smooth(0, 1, this.sitK); a.sit = k; this.pos.set(s.front.x + (s.p.x - s.front.x) * k, s.p.y, s.front.z + (s.p.z - s.front.z) * k); this.turnTo(s.yaw, dt, 8); if (this.up && this.sitK <= 0) { a.sit = 0; if (s.by === this) s.by = null; this.seat = null } }
+    if (this.seat?.along) this.shuffleAlong(this.seat, dt); else if (this.seat) { const s = this.seat; this.sitK = clamp(this.sitK + (this.up ? -dt : dt) / 0.55, 0, 1); const k = smooth(0, 1, this.sitK); a.sit = k; this.pos.set(s.front.x + (s.p.x - s.front.x) * k, s.p.y, s.front.z + (s.p.z - s.front.z) * k); this.turnTo(s.yaw, dt, 8); if (this.up && this.sitK <= 0) { a.sit = 0; if (s.by === this) s.by = null; this.seat = null } }
     this.grip = damp(this.grip, this.pose ? 1 : 0, 9, dt); this.pose?.(this, c)
     // a nod to whoever goes by
     if (this.near < 2.9 && this.free && this.clock - this.greeted > 70 && this.hellos.length && Math.abs(c.player.y - this.pos.y) < 1 && Math.abs(wrap(Math.atan2(c.player.x - this.pos.x, c.player.z - this.pos.z) - this.yaw)) < 1.3) { this.greeted = this.clock; const P = this.perf!; P.look(() => c.eye, 2.2); P.after(0.25, () => { if (this.free) { if (P.b.act.idle) P.do(this.moved && this.hello !== 'nod' ? 'nod' : this.hello); c.bark(this, this.hellos[Math.floor(rnd(this.hellos.length))]) } }) }

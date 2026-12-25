@@ -60,6 +60,7 @@ def ham_home(W, F, num=6, col='coral', dx=2.75):
     shelves(W, G.sub(-4.0, .84), 1.9, 2.1, 4, 3); goggle(W, G.sub(-4.74, -3.88, 146)); picture(W, G.sub(-5.46, -1.0, 90, 1.12), 'photo3', 1.10, .78); pot(W, G.sub(.15, -3.55, 20), 'teal', leafy, .8); spot(W, G, -4.3, .1, 2.82); spot(W, G, -.3, -.2, 2.82)
     # hall
     stairs(W, G.sub(4.30, 1.45), 12, .265, .33); coats(W, G.sub(5.04, .15, -90)); rug(W, G.sub(dx, -1.1), rrect(1.9, 1.0, .25, 2), 'cushiondk', 'cushion'); spot(W, G, 2.6, -1.0, 2.82, .9, 5.2); spot(W, G, 2.0, 1.9, 2.82, .8, 5.); spot(W, G, 2.4, 5.0, 2.82, .8, 5.); poster(W, G.sub(.96, .95, 90, 1.25), 1); shelves(W, G.sub(2.2, 6.36), 1.7, 1.0, 2, 8)
+    den(W, G.sub(4.25, 3.42, -90)); W.add(G.sub(-3.95, -2.95, 0), soft_(.46, .42, .12, 'mustard', .06)); W.ccyl(G.sub(-3.95, -2.95), 0, 0, .19, 0, .11, 'low'); W.anchor('tvspot', G, (-3.95, -2.95, .12))
     # kitchen
     kitchen(W, G.sub(-2.0, 6.20), 4.4, window=(-1.8, -.2)); cold(W, G.sub(.26, 5.55, -78)); elbow(W, G.sub(-2.0, 6.20)); I_ = G.sub(-2.0, 3.35); W.add(I_, bevel(box(2.3, .9, .82, 'sage'), .06, 1).move(0, 0, .04), bevel(box(2.5, 1.1, .08, 'bone'), .03, 1).move(0, 0, .86)); W.cbox(I_, 0, 0, 2.5, 1.1, 0, .94, 'low')
     for x in (-.8, 0, .8): W.add(I_, *[q.move(x, -.85, 0) for q in seat(.62, 'mustard')]); W.ccyl(I_, x, -.85, .2, 0, .62, 'low')

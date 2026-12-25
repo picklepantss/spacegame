@@ -92,7 +92,7 @@ export class Game {
   /** where a scene in the street gets its effects, its voices and its noises */
   stage: Stage = {
     fx: this.fx, sound: (w, at) => { if (this.mode !== 'title') this.sound.act(w, at) },
-    line: (p, text, e, k) => { const n = this.place.npcs.find(n => n.perf === p), secs = 0.35 + text.length * 0.052; p.say(text, e, k); p.b.talking = secs; if (n) { this.ui.bark(n, () => n.head().add(V(0, 0.52, 0)), text, secs + 1); if (this.mode !== 'title') this.sound.blip(n.card.voice, n.card.wave, n.pos) } return secs },
+    line: (p, text, e, k) => { const n = this.place.npcs.find(n => n.perf === p), secs = 0.35 + text.length * 0.052; p.say(text, e, k); p.b.talking = secs; if (n && !this.place.muffled(n)) { this.ui.bark(n, () => n.head().add(V(0, 0.52, 0)), text, secs + 1); if (this.mode !== 'title') this.sound.blip(n.card.voice, n.card.wave, n.pos) } return secs },
   }
   // ------------------------------------------------------------------ helpers for the story
   spot(s: Spot) { this.place.spots.push(s) }
@@ -121,8 +121,9 @@ export class Game {
   /** a small shuffle over to where the picture works */
   async mark(p: THREE.Vector3, yaw: number, secs = 0.4) { const P = this.player, a = P.pos.clone(), y0 = P.yaw, dy = wrap(yaw - y0); this.want = null; P.a.speed = 1.6; await this.during(secs, k => { const e = smooth(0, 1, k); P.pos.lerpVectors(a, p, e); P.yaw = y0 + dy * e }) }
   /** one passing remark at a time: is there a gap in the conversation? */
+  /** whoever's talking, and how much longer to keep them in the picture */ private heard: Npc | null = null; private lookT = 0
   private room(n: Npc) { if (this.time < this.chatter || this.ui.voices > (n.near < 5 ? 1 : 0)) return false; this.chatter = this.time + 1.8; return true } private chatter = 0
-  bark(n: Npc, s: string, secs = 2.6) { if (n.a && !/^\*/.test(s)) n.a.talking = Math.min(secs - 0.4, 0.25 + s.length * 0.045); this.ui.bark(n, () => n.head().add(V(0, n.card.id === 'gerald' ? 0.3 : n.card.id === 'nino' ? 0.75 : n.card.id === 'fenn' ? 0.6 : 0.52, 0)), s, secs); if (this.mode !== 'title') this.sound.blip(n.card.voice, n.card.wave, n.pos) }
+  bark(n: Npc, s: string, secs = 2.6) { if (n.a && !/^\*/.test(s)) n.a.talking = Math.min(secs - 0.4, 0.25 + s.length * 0.045); if (this.place.muffled(n)) return; this.ui.bark(n, () => n.head().add(V(0, n.card.id === 'gerald' ? 0.3 : n.card.id === 'nino' ? 0.75 : n.card.id === 'fenn' ? 0.6 : 0.52, 0)), s, secs); if (this.mode !== 'title') this.sound.blip(n.card.voice, n.card.wave, n.pos) }
   face(p: THREE.Vector3) { const y = Math.atan2(p.x - this.player.pos.x, p.z - this.player.pos.z); if (!this.player.seat) this.player.yaw += wrap(y - this.player.yaw) * 0.0; this.want = y } private want: number | null = null
   private setSpeaker(n: Npc | null) { if (this.lastSpeaker === n) { this.speaker = n; return } this.lastSpeaker?.a.root.traverse(o => o.layers.disable(FACE)); n?.a.root.traverse(o => o.layers.enable(FACE)); this.speaker = this.lastSpeaker = n; if (this.lastExpr && this.lastExpr !== n) this.lastExpr.a.talking = 0; this.lastExpr = n } private lastExpr: Npc | null = null
   sit(p: THREE.Vector3, yaw: number, _h: number, view?: { yaw: number; pitch: number }) { const g = this.town.col.floor(V(this.player.pos.x, this.player.pos.y + 0.1, this.player.pos.z), 0.3), h = p.y - g; this.player.sit(p.clone().setY(g), yaw, h); this.rig.focus = { p: p.clone(), w: 0.0, yaw: view?.yaw ?? yaw + Math.PI + 0.5, pitch: view?.pitch ?? rad(6), dist: 1 }; const f = this.rig.focus; setTimeout(() => { if (this.rig.focus === f) this.rig.focus = null }, 1500) }
@@ -153,6 +154,7 @@ export class Game {
     this.flick = Math.max(0, this.flick - dt); U.uPower.value = this.flick > 0 ? (Math.sin(this.flick * 23) * Math.sin(this.flick * 7.7) > -0.1 ? 1 : 0.15) : damp(U.uPower.value, this.power, this.power < 1 ? 1.6 : 8, dt)
     // the view
     const look = this.mode === 'play' || this.mode === 'scope' ? I.takeLook() : (I.takeLook(), { x: 0, y: 0 }); if (this.mode === 'title') { look.x = Math.cos(this.time * 0.22) * 0.0006; look.y = 0 }
+    { if ((this.lookT -= dt) < 0 || this.mode !== 'play') this.heard = null; if (this.mode === 'play' && !P.seat && Math.hypot(P.vel.x, P.vel.z) < 0.9) { if (!this.heard) { let b = 7.5; for (const n of [...L.npcs, ...L.others()]) if (((n.a as { talking?: number }).talking ?? 0) > 0 && n.a.root.visible && !n.away && n.near < b && Math.abs(n.pos.y - P.pos.y) < 1.6) { b = n.near; this.heard = n; this.lookT = 2.2 } } this.rig.lean(this.heard && this.heard.pos, P.pos, this.heard && this.heard.headH < 1.1 ? 0.30 : 0.52) } else if (this.mode === 'play') this.rig.lean(null, P.pos) }
     this.rig.tight = this.town.indoor(P.pos); this.rig.update(dt, P.pos, look, P.heading, P.seat || this.mode !== 'play' ? 0 : Math.hypot(P.vel.x, P.vel.z), P.seat ? 1.12 : 1.30); if (this.mode !== 'scope') P.a.root.visible = this.rig.gap > 0.72; this.clearShot()
     if (this.mode === 'scope') { const s = this.rig.scope!; const d = this.rig.cam.getWorldDirection(V()); void s; this.ui.scope(true, this.space.sight(d, this.rig.cam.position) || (this.time % 9 < 4 && !this.dragHint ? '' : '')) }
     this.space.update(dt, this.rig.cam.position); this.ui.update(dt, this.rig.cam, this.w, this.h, (this.mode === 'talk' && !this.airy) || this.mode === 'scope'); this.promptAt()

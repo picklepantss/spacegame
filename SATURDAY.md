@@ -82,4 +82,15 @@ Everybody's state is plain data: a profile, a temperament, memories, relationshi
 
 *Checked by walking a grid over every floor of the house, facing eight ways, and listing what can be used from where: everything can.*
 
-**2 to 6: not started.** What happens downstairs is still the family's old evening routine. That's next.
+**2. Everybody lives here: done.** Mum, Dad and Nib have the run of the house, stairs included, and get on with their Saturday whether you're there or not.
+
+- *What they do:* eat together, cook, make tea, watch the television, carry the washing up to your room ("Knock knock. I'm coming in. …I'm in."), mend something and have one bit left over, straighten a painting of nothing, stand at the window, play in the den under the stairs, and drive a bus. You can get on the bus: walk behind it.
+- *What goes wrong:* Dad loses his glasses, which are on his head, and you can tell him, or suggest the fridge. Nib goes after the biscuits, and Elbow, and you can look the other way or help. There is a war about the television, and choosing a programme ends it. Somebody ate the last sandwich, and there is an inquest, and it was you.
+- *Noticing you:* coming down late, going out, coming back smelling of pizza, wearing slippers in front of Mrs. Vandersloop, hanging about. They talk about what you really did, to each other, when they think you can't hear.
+- *Being a house:* people go round each other, wait at the top of the stairs, bump along the sofa to get out, and don't talk through walls. The street's own incidents wait until you're somewhere you could see them.
+- *The camera* leans round Ham's head when somebody's talking, doesn't turn away in the middle of a sentence, and glances round if you're standing still and somebody comes in to see you. Touch anything and it stops.
+- *Where the code is:* `src/home/household.ts` (the house and the three of them), `src/home/family-day.ts` (everything they might do or say), `src/life/resident.ts` (shared with Meridian Towers).
+
+*Checked by letting the family live for about ten simulated minutes, with Ham wandering through every room and up and down the stairs: nobody stuck, nobody jumping, nobody lost.*
+
+**3 to 6: not started.** Early is next.

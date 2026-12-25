@@ -30,7 +30,7 @@ npm run build      # static site in dist/, works from any folder
 - `src/game.ts` boots everything, runs the loop, and holds the helpers that conversations use.
 - `src/gameplay/story.ts` is all the dialogue, the things you can poke at, and the Dolores quest. Start here to add a line or an object.
 - `src/gameplay/player.ts`, `camera.ts` are movement and camera feel. The speeds are named constants at the top of `player.ts`.
-- `src/characters/actor.ts` is the procedural animation rig; `cast.ts` is each neighbour's behaviour, and `family.ts` is Ham's family at number six.
+- `src/characters/actor.ts` is the procedural animation rig; `cast.ts` is each neighbour's behaviour, `family.ts` is who Ham's family are, and `src/home/` is number six and what they all get up to in it.
 - `src/acting/` is faces, gestures, personalities and written scenes; `src/studio/` is the rehearsal room in the pause menu. [LIVING_WORLD.md](LIVING_WORLD.md) explains how they fit together and where the project is heading.
 - `src/home/` is everything you can use inside number six; `src/life/diary.ts` is what has happened so far, and the save. The direction is [A_LIFE_OF_YOUR_OWN.md](A_LIFE_OF_YOUR_OWN.md) and the plan, with its progress, is [SATURDAY.md](SATURDAY.md).
 - `src/places/` is one file per district: what's in it, what's awake, and what to draw from where you're standing. `src/gameplay/meridian.ts` is the towers' people, dialogue and story; `src/gameplay/travel.ts` is the Thoomp, the tube between districts.
