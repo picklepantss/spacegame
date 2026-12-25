@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { BASE, bytes, dress, loadGLB, track } from '../core/assets'
 import { choose, damp, rnd } from '../core/math'
+import { cuttable } from '../render/cutaway'
 import { toon } from '../render/materials'
 import { Air } from '../render/air'
 import { look, setLook } from '../render/look'
@@ -34,14 +35,15 @@ export class Town {
     this.air = await track(Air.load(id)).catch(() => null); const s = await track(loadGLB(id + '.glb')); this.g.add(s); if (this.data.plants) { const seeds = s.children.filter(o => /^plant_\d/.test(o.name)); for (const o of seeds) s.remove(o); this.plants = new Plants(seeds, this.data.plants); this.g.add(this.plants.g) } this.nodes = dress(s, 'world', { ground: n => n.startsWith('ground'), hull: n => !n.startsWith('ground') && !/glass|windows|bubbles/.test(n) })
     const t = (this.light = await tex); t.colorSpace = THREE.NoColorSpace; t.flipY = false; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.needsUpdate = true; U.uPaint.value ??= paintTexture(); U.uStroke.value ??= strokeTexture()
     for (const [k, o] of this.nodes) { if (o.userData.yaw !== undefined) o.rotation.y = o.userData.yaw; if (/^(town|ground|dome|bubbles|room)/.test(k)) { o.updateMatrixWorld(); o.matrixAutoUpdate = false; o.traverse(c => { c.matrixAutoUpdate = false }) } }
-    this.windows(); this.glass(); this.panes(); this.makeHalos(); this.doors(); this.fit()
+    this.windows(); this.glass(); this.panes(); this.makeHalos(); this.doors(); this.fit(); { const see = this.sheer; see.add(this.clear); for (const n of ['windows', 'waters', 'panes']) { const m = this.nodes.get(n) as THREE.Mesh | undefined; if (m) see.add(m.material as THREE.ShaderMaterial) } for (const [k, o] of this.nodes) if (/glass$/.test(k)) see.add((o as THREE.Mesh).material as THREE.ShaderMaterial); if (this.gel) see.add(this.gel.material as THREE.ShaderMaterial); see.add(this.halos.material as THREE.ShaderMaterial); for (const m of see) cuttable(m, false) }
     for (let i = 0; i < this.data.windows; i++) this.win[i] = this.winGoal[i] = i % 7 === 3 ? 0 : 1
     this.activate(); return this
   }
   /** this district's light map is the one on the ground */
   activate() { this.air?.use(); setLook(look.id, this.air); U.uGround.value = this.light; U.uGroundRect.value.fromArray(this.data.rect); U.uSoft.value = this.soft }
   /** give the graphics card all of it back. It can't be shown again */
-  free() { this.g.removeFromParent(); this.g.traverse(o => (o as THREE.Mesh).geometry?.dispose()); this.light.dispose(); this.state.dispose(); this.air?.free() }
+  /** glass and light, which come with their own ways of being drawn */ private sheer = new Set<THREE.ShaderMaterial>()
+  free() { this.g.removeFromParent(); this.g.traverse(o => (o as THREE.Mesh).geometry?.dispose()); this.light.dispose(); this.state.dispose(); this.air?.free(); for (const m of this.sheer) m.dispose() }
   /** hang whatever moves */
   protected fit() {}
   private windows() {

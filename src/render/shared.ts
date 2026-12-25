@@ -46,14 +46,32 @@ export const U = {
   uThin: { value: 0 },
   /** and somebody standing right in front of Ham goes thin just there: where he is on the picture (x, y), how big he is (z), and how near is in front (w) */
   uHole: { value: new THREE.Vector4(0, 0, 1, 0) },
+  /** indoors: flat cuts through the scenery, how far gone each one is, and the floor (which stays). They only go as far as the walls of this house (uCutB, measured along uCutX and uCutZ), or as far as Ham (uCutD). Nobody behind uCutP is cut, unless they're in the house */
+  uCut: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) }, uCutK: { value: new Array<number>(6).fill(0) }, /** and how much of that was only for the coats on the wall. People don't go with the coats */ uCutU: { value: new Array<number>(6).fill(0) }, uCutY: { value: new THREE.Vector4() }, uCutX: { value: new THREE.Vector4() }, uCutZ: { value: new THREE.Vector4() }, uCutB: { value: new THREE.Vector4() }, uCutD: { value: 0 }, uCutP: { value: 0 },
+  /** and tall furniture that's been wheeled out of shot: middle and half its size (a negative one: it's round), which way it's turned and how far gone, and the wall behind it, which stays */
+  uCutO: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) }, uCutR: { value: Array.from({ length: 4 }, () => new THREE.Vector3()) }, uCutW: { value: Array.from({ length: 4 }, () => new THREE.Vector3()) },
   /** what distance does: colour, and how much of it by 80 metres */
   uFar: { value: new THREE.Vector4(0.03, 0.035, 0.04, 0.4) },
   uSoft: { value: 0 }, // 0: orange street lamps, 1: the calmer light indoors
 }
 
+/** how many flat cuts there can be at once */
+export const CUTS = 6, OUTS = 4
+const CUT_U = /* glsl */`uniform vec4 uCut[6], uCutY, uCutX, uCutZ, uCutB; uniform float uCutK[6];
+  float cutWeave(vec2 a) { a = floor(a); return fract(a.x * 0.5 + a.y * a.y * 0.75); }
+  vec2 cutPlan(vec3 s) { return vec2(uCutX.x + dot(uCutX.yzw, s), uCutZ.x + dot(uCutZ.yzw, s)); }
+  bool cutHere(vec3 s, vec2 g, float near) { return s.x < near || (all(greaterThan(g, uCutB.xy)) && all(lessThan(g, uCutB.zw))); }`
+/** the missing fourth wall: is this bit of scenery on our side of it? true: it's the very edge, and wants drawing in ink */
+export const CUT_F = /* glsl */`${CUT_U} uniform float uCutD; uniform vec4 uCutO[4]; uniform vec3 uCutR[4], uCutW[4];
+  bool cutaway() {
+    vec3 s = vec3(1.0, gl_FragCoord.xy) / gl_FragCoord.w; vec2 g = cutPlan(s); float y = uCutY.x + dot(uCutY.yzw, s), n = cutWeave(gl_FragCoord.xy * 0.5) * 0.25 + cutWeave(gl_FragCoord.xy), m = -1e3; bool gone = false, here = y > 0.0 && cutHere(s, g, uCutD);
+    for (int i = 0; i < 6; i++) { float k = uCutK[i], v = uCut[i].x + dot(uCut[i].yzw, s); if (k > 0.995) m = max(m, v); else if (v > 0.0 && n < k) gone = true; }
+    for (int j = 0; j < 4; j++) if (n < uCutR[j].z) { vec4 o = uCutO[j]; vec2 c = uCutR[j].xy, d = g - o.xy, e = vec2(dot(c, d), c.x * d.y - c.y * d.x); if ((o.w < 0.0 ? dot(e, e) < o.z * o.z : all(lessThan(abs(e), o.zw))) && dot(uCutW[j].xy, g) < uCutW[j].z) gone = true; }
+    float f = fwidth(m); if (here && (gone || m > 0.0)) discard; return here && m > -f * 1.7 && f < 0.5;
+  }`
 /** first thing in every fragment shader that draws a person */
-export const THIN_F = /* glsl */`uniform float uThin; uniform vec4 uHole; float weave(vec2 a) { a = floor(a); return fract(a.x * 0.5 + a.y * a.y * 0.75); }
-  void thin() { float q = 1.0 / gl_FragCoord.w; if (q >= max(uThin, uHole.w)) return; float n = weave(gl_FragCoord.xy * 0.5) * 0.25 + weave(gl_FragCoord.xy); if (q < uThin * mix(0.60, 1.0, n)) discard;
+export const THIN_F = /* glsl */`${CUT_U} uniform float uThin, uCutP, uCutU[6]; uniform vec4 uHole; float weave(vec2 a) { a = floor(a); return fract(a.x * 0.5 + a.y * a.y * 0.75); }
+  void thin() { float q = 1.0 / gl_FragCoord.w; if (uCutP > 0.0) { vec3 s = vec3(1.0, gl_FragCoord.xy) * q; if (cutHere(s, cutPlan(s), uCutP)) for (int i = 0; i < 6; i++) if (uCutK[i] > 0.5 && uCut[i].x + dot(uCut[i].yzw, s) > uCutU[i]) discard; } if (q >= max(uThin, uHole.w)) return; float n = weave(gl_FragCoord.xy * 0.5) * 0.25 + weave(gl_FragCoord.xy); if (q < uThin * mix(0.60, 1.0, n)) discard;
     if (q < uHole.w) { vec2 d = (gl_FragCoord.xy - uHole.xy) / uHole.z; if (n < 0.86 * smoothstep(1.0, 0.45, dot(d, d * vec2(1.5, 0.85)))) discard; } }`
 export const PARS_V = /* glsl */`
   uniform float uTime; uniform vec4 uInk; uniform vec4 uShy[2];

@@ -18,6 +18,7 @@ import { reach, thoomp } from './gameplay/travel'
 import { Yoo } from './gameplay/yoo'
 import { Perigee } from './places/perigee'
 import type { Mover, Place, PlaceId, Spot } from './places/place'
+import { Cutaway, setCut, whole } from './render/cutaway'
 import { Pace } from './render/pace'
 import { Thrift } from './render/thrift'
 import { Shadow } from './render/shadow'
@@ -45,10 +46,10 @@ export class Game {
     try { Object.assign(this.settings, JSON.parse(localStorage.getItem('perigee') ?? '{}')) } catch { /* storage may be blocked */ } setLook(this.settings.look, null);
     { const max = Math.min(devicePixelRatio || 1, touch ? 1.75 : 2); this.size = new Pace(this.settings.quality === 'Low' ? Math.min(1, max) : Math.min(max, 1.5), max) }
     this.apply()
-    const bits = track(loadGLB('bits.glb')), home = (this.places.perigee = new Perigee(this)); this.player = new Player(); this.rig = new Rig(); await Promise.all([this.space.load(), this.player.load(), bits.then(b => { this.bits = dress(b, 'world') })]); await home.build(); this.scene.add(this.space.g, this.player.a.root, this.fx.mesh); this.acts(this.player.perf)
+    const bits = track(loadGLB('bits.glb')), home = (this.places.perigee = new Perigee(this)); this.player = new Player(); this.rig = new Rig(); await Promise.all([this.space.load(), this.player.load(), bits.then(b => { this.bits = dress(b, 'world') })]); await home.build(); whole(this.player.a.root); this.scene.add(this.space.g, this.player.a.root, this.fx.mesh); this.acts(this.player.perf)
     this.shadow = new Shadow(touch ? 1024 : 2048, 13)
     this.enter(home); this.yoo = new Yoo(this); this.yoo.meet(home); this.wire(); this.resize(); addEventListener('resize', () => this.resize()); await home.home.ready(); this.recall(); home.titleShot(); addEventListener('resize', () => { if (this.mode === 'title') home.titleShot() })
-    for (let i = 0; i < 40; i++) this.step(0.033); this.r.compile(this.scene, this.rig.cam); this.render(); this.ui.loading(1); this.ui.mode('title'); this.front(); { const q = new URLSearchParams(location.search).get('models'); if (q !== null) await this.shelve(q) } void home.home.later().then(() => home.sat?.load()).catch(e => console.error(e)); await this.ui.dark(false); let last = performance.now()
+    for (let i = 0; i < 40; i++) this.step(0.033); this.r.compile(this.scene, this.rig.cam); setCut(true); this.r.compile(this.scene, this.rig.cam); /* and draw one of each while nobody's looking, or the first time through the front door would stutter */ this.render(); setCut(false); this.render(); this.ui.loading(1); this.ui.mode('title'); this.front(); { const q = new URLSearchParams(location.search).get('models'); if (q !== null) await this.shelve(q) } void home.home.later().then(() => home.sat?.load()).catch(e => console.error(e)); await this.ui.dark(false); let last = performance.now()
     const loop = (t: number) => { requestAnimationFrame(loop); if (this.manual) return; const ms = t - last; last = t; if (document.hidden) return; if (this.rehearsing) { this.studio?.frame(clamp(ms / 1000, 0.001, 0.05)); return } if (this.shelving) { this.shelf?.frame(clamp(ms / 1000, 0.001, 0.05)); return } this.pace(ms); this.step(clamp(ms / 1000, 0.001, 0.05)); this.render() }; requestAnimationFrame(loop)
   }
   /** the title */
@@ -71,7 +72,7 @@ export class Game {
   /** and back on */
   carryOn() { this.mode = 'play'; this.ui.mode('play'); this.cool = 0.25; this.input.free = false; this.input.clear(); this.input.lock() }
   /** repaint and relight everything, where you stand */
-  setLook(id: string) { this.settings.look = id; setLook(id, this.place?.town.air ?? null) } /** for trying things out by hand */ lab = { LOOKS, forget, U }
+  setLook(id: string) { this.settings.look = id; setLook(id, this.place?.town.air ?? null) } /** for trying things out by hand */ lab = { LOOKS, forget, U, setCut }
   /** nudge the whole picture over, to make room for something in front of it */
   slide(x: number, y: number) { const c = this.rig.cam; if (Math.abs(x) + Math.abs(y) < 0.002) { if (c.view?.enabled) c.clearViewOffset(); return } c.setViewOffset(this.w, this.h, Math.round(x * this.w), Math.round(y * this.h), this.w, this.h) }
   /** back to where you first stood */
@@ -179,7 +180,7 @@ export class Game {
     // the view
     I.peek = this.mode === 'talk' && this.airy; const look = this.mode === 'play' || this.mode === 'scope' || I.peek ? I.takeLook() : (I.takeLook(), { x: 0, y: 0 }); if (this.mode === 'title') { look.x = Math.cos(this.time * 0.22) * 0.0006; look.y = 0 }
     { if ((this.lookT -= dt) < 0 || this.mode !== 'play') this.heard = null; if (this.mode === 'play' && !P.seat && Math.hypot(P.vel.x, P.vel.z) < 0.9) { if (!this.heard) { let b = 7.5; for (const n of [...L.npcs, ...L.others()]) if (((n.a as { talking?: number }).talking ?? 0) > 0 && n.a.root.visible && !n.away && n.near < b && Math.abs(n.pos.y - P.pos.y) < 1.6) { b = n.near; this.heard = n; this.lookT = 2.2 } } this.rig.lean(this.heard && this.heard.pos, P.pos, this.heard && this.heard.headH < 1.1 ? 0.30 : 0.52) } else if (this.mode === 'play') this.rig.lean(null, P.pos) }
-    this.rig.tight = this.town.indoor(P.pos); this.rig.update(dt, P.pos, look, P.heading, P.seat || this.mode !== 'play' ? 0 : Math.hypot(P.vel.x, P.vel.z), P.seat ? 1.12 : 1.30); U.uThin.value = this.rig.orbit || this.mode === 'scope' ? 0 : this.rig.shot ? 0.55 : 0.95; if (this.mode !== 'scope') P.a.root.visible = this.rig.gap > 0.86; this.clearShot(); this.place.crowd.step(dt, this.rig.cam)
+    this.rig.tight = this.town.indoor(P.pos); this.rig.stage = this.open.on; this.rig.update(dt, P.pos, look, P.heading, P.seat || this.mode !== 'play' ? 0 : Math.hypot(P.vel.x, P.vel.z), P.seat ? 1.12 : 1.30); this.open.update(dt, P.pos, this.rig.cam.position, !this.rig.shot && !this.rig.orbit && this.mode !== 'scope' && this.mode !== 'title', (a, b) => Math.min(col.sweep(a, b, 0.05, 0.22), this.rig.shut(a, b), this.town.pressed(a, b))); U.uThin.value = this.rig.orbit || this.mode === 'scope' ? 0 : this.rig.shot ? 0.55 : 0.95; if (this.mode !== 'scope') P.a.root.visible = this.rig.gap > 0.86; this.clearShot(); this.place.crowd.step(dt, this.rig.cam)
     if (this.mode === 'scope') { const s = this.rig.scope!; const d = this.rig.cam.getWorldDirection(V()); void s; this.ui.scope(true, this.space.sight(d, this.rig.cam.position) || (this.time % 9 < 4 && !this.dragHint ? '' : '')) }
     this.space.update(dt, this.rig.cam.position); this.ui.update(dt, this.rig.cam, this.w, this.h, (this.mode === 'talk' && !this.airy) || this.mode === 'scope'); this.promptAt(); this.yoo?.update(dt)
     const right = V(Math.cos(this.rig.yaw), 0, -Math.sin(this.rig.yaw)); this.sound.update(this.rig.cam.position, right, this.place.mix(), dt)
@@ -195,6 +196,7 @@ export class Game {
     if (b !== this.near) { this.near = b; if (b) this.sound.tick() }
   }
   private promptAt() { if (this.mode === 'toy') return; const s = this.near; if (this.mode === 'play' && this.player.seat && this.rig.shot) { this.ui.setPrompt({ x: this.w / 2, y: this.h - 34, verb: this.player.seat.how === 'lie' ? 'Get up' : 'That\u2019ll do', kind: 'jump' }); return } if (!s || this.mode !== 'play') { this.ui.setPrompt(null); return } const p = s.at().clone().project(this.rig.cam); let x = (p.x * 0.5 + 0.5) * this.w, y = (0.5 - p.y * 0.5) * this.h; if (p.z > 1) { x = this.w / 2; y = this.h * 0.4 } this.ui.setPrompt({ x: clamp(x, 110, this.w - 110), y: clamp(y, 74, this.h * 0.80), verb: s.verb, kind: s.kind, quiet: [s.who, s.also].some(n => n && this.ui.saying(n)) }) }
+  /** the wall that isn't there: one lot of rooms for each place */ private get open() { let s = this.opens.get(this.town); if (!s) this.opens.set(this.town, (s = new Cutaway(this.town.data.indoors, this.town.col, this.town.nodes))); return s } private opens = new WeakMap<object, Cutaway>()
   private thrift = new Thrift(); private view = new THREE.Frustum(); private viewM = new THREE.Matrix4(); private ball = new THREE.Sphere()
   private castAt = V(); private castT = -1
   /** which way shadows fall: away from the big light in the ribs, or from whichever lamp is nearer */
@@ -206,7 +208,7 @@ export class Game {
   private cull(cam: THREE.PerspectiveCamera) { const near = (this.input.touch ? 24 : 40) * (48 / cam.fov); cam.updateMatrixWorld(); this.view.setFromProjectionMatrix(this.viewM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); for (const n of [...this.place.npcs, ...this.place.others()]) { const m = n.a?.model; if (!m || !n.a.root.visible) continue; if (n === this.speaker) { m.visible = true; n.a.distant = false; continue } this.ball.center.copy(n.pos); this.ball.center.y += 1; this.ball.radius = 3.2; if ((m.visible = this.view.intersectsSphere(this.ball))) n.a.distant = n.pos.distanceTo(cam.position) > near + (n.a.far ? -1 : 1) } }
   render() {
     const r = this.r, cam = this.rig.cam, P = this.player.pos; r.info.reset(); this.cull(cam); this.place.crowd.draw(cam); const f = this.rig.forward(); this.lean(P); this.shadow.render(r, this.scene, P.clone().addScaledVector(f, 5)); const low = this.settings.quality === 'Low' || (this.settings.quality === 'Auto' && (this.size.lean || this.size.scale < 0.95)); const t = this.input.touch, high = this.place.lofty; this.town.reach.value = high ? (low || t ? 18 : 28) : low ? 25 : t ? 32 : 41; this.town.plants?.update(cam, high ? 24 : low ? 26 : t ? 32 : 40, high ? 9 : low ? 11 : t ? 15 : 21); this.thrift.update(this.place.g, cam, this.h, high ? 13 : low ? 20 : t ? 28 : 56, high ? (t || low ? 14 : 24) : low ? 28 : t ? 38 : 84, high ? this.player.pos.y - 6 : -1e9)
-    const ink = this.rig.portrait ? 0.80 : 1; U.uInk.value.set(3.4, 1.0, (2 * Math.tan(rad(cam.fov / 2)) / 1080) * ink, 0.62); const px = r.getPixelRatio(); U.uRes.value.set(this.w * px, this.h * px * 1); r.setViewport(0, 0, this.w, this.h); r.setScissorTest(false); r.setClearColor(SPACE); r.clear(); this.window(cam, px); r.render(this.scene, cam); U.uHole.value.w = 0; this.calls = [r.info.render.triangles, r.info.render.calls]
+    const ink = this.rig.portrait ? 0.80 : 1; U.uInk.value.set(3.4, 1.0, (2 * Math.tan(rad(cam.fov / 2)) / 1080) * ink, 0.62); const px = r.getPixelRatio(); U.uRes.value.set(this.w * px, this.h * px * 1); r.setViewport(0, 0, this.w, this.h); r.setScissorTest(false); r.setClearColor(SPACE); r.clear(); this.window(cam, px); this.open.aim(cam, this.w * px, this.h * px, this.player.pos); r.render(this.scene, cam); this.open.rest(); U.uHole.value.w = 0; this.calls = [r.info.render.triangles, r.info.render.calls]
     if (this.speaker && this.ui.talking) this.portrait(this.speaker)
   } calls = [0, 0]
   /** wherever he is, he can be seen: people in between go thin, just there */

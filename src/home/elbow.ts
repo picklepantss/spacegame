@@ -1,6 +1,7 @@
 /** Elbow: the kitchen's arm. It came with the ceiling, it does the washing-up, and it counts the biscuits. */
 import * as THREE from 'three'
 import { choose, clamp, damp, rnd, smooth } from '../core/math'
+import { keep } from '../render/cutaway'
 import type { Town } from '../world/town'
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), DOWN = V(0, -1, 0), UP = 0.76, LOW = 0.72
@@ -12,7 +13,7 @@ export class Elbow {
   /** somebody whose head could do with a pat */ mum: (() => THREE.Vector3 | null) = () => null; private lid: THREE.Object3D | undefined; private lidHome = V(); /** lid off, 0 to 1 */ ajar = 0
   constructor(T: Town) {
     const g = (k: string) => T.nodes.get('el' + k)!; this.n = { base: g('base'), arm: g('arm'), fore: g('fore'), hand: g('hand'), spoon: g('spoon') }; const a = T.data.anchors.elbow; this.o = T.at('elbow'); this.yaw = T.yaw('elbow'); this.rt = V(Math.cos(this.yaw), 0, -Math.sin(this.yaw)); this.fr = V(Math.sin(this.yaw), 0, Math.cos(this.yaw)); this.lim = [a.x0, a.x1]; this.jar = T.at('jar'); this.pot = T.at('pot')
-    this.n.hand.add(this.n.spoon); this.n.spoon.position.set(0, -0.06, 0); this.n.spoon.rotation.set(0, 0, 0); for (const k of ['base', 'arm', 'fore', 'hand'] as const) this.n[k].matrixAutoUpdate = true; this.lid = T.nodes.get('jarlid'); if (this.lid) this.lidHome.copy(this.lid.position); this.p.copy(this.pot).add(V(0, 0.4, 0)); this.x = this.along(this.pot)
+    for (const o of Object.values(this.n)) keep(o); this.n.hand.add(this.n.spoon); this.n.spoon.position.set(0, -0.06, 0); this.n.spoon.rotation.set(0, 0, 0); for (const k of ['base', 'arm', 'fore', 'hand'] as const) this.n[k].matrixAutoUpdate = true; this.lid = T.nodes.get('jarlid'); if (this.lid) this.lidHome.copy(this.lid.position); this.p.copy(this.pot).add(V(0, 0.4, 0)); this.x = this.along(this.pot)
   }
   get hand() { return this.p } get near() { return this.job === 'guard' && this.p.distanceTo(this.jar) < 0.75 }
   private along(p: THREE.Vector3) { return p.clone().sub(this.o).dot(this.rt) }

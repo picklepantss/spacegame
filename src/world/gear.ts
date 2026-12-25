@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { cuttable } from '../render/cutaway'
 import { dress, loadGLB, track } from '../core/assets'
 import { clamp, damp, rnd } from '../core/math'
 import { U } from '../render/shared'
@@ -23,7 +24,7 @@ export class Gear {
     { const P = new Line((town.data.arrow as number[][]).map(q => V(q[0], q[1], q[2]))), n = 17, f = town.facing('shop').multiplyScalar(0.10), b = (this.arrow = new THREE.InstancedMesh(new THREE.SphereGeometry(0.075, 8, 6), new THREE.MeshBasicMaterial(), n)), m = new THREE.Matrix4(), c = new THREE.Color(1, 1, 1); for (let i = 0; i < n; i++) { const q = P.at((i + 0.5) / n * P.len).add(f); b.setMatrixAt(i, m.makeTranslation(q.x, q.y, q.z)); b.setColorAt(i, c) } b.computeBoundingSphere(); this.g.add(b) }
     if (has('bigscreen')) { const t = this.tv, a = town.data.anchors.bigscreen; t.c.width = 176; t.c.height = 108; t.t = new THREE.CanvasTexture(t.c); t.t.colorSpace = THREE.NoColorSpace; t.t.generateMipmaps = false; t.t.minFilter = THREE.LinearFilter; t.at = town.at('bigscreen')
     t.m = new THREE.ShaderMaterial({ uniforms: { map: { value: t.t }, uTime: U.uTime, uPower: U.uPower }, vertexShader: 'varying vec2 u; void main() { u = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'varying vec2 u; uniform sampler2D map; uniform float uTime, uPower; void main() { vec2 q = abs(u * 2.0 - 1.0); if (pow(q.x, 3.6) + pow(q.y, 3.6) > 1.02) discard; vec3 c = texture2D(map, u).rgb; c *= 0.94 + 0.06 * step(0.5, fract(u.y * 54.0)); c += 0.05 * smoothstep(0.06, 0.0, abs(fract(u.y + uTime * 0.13) - 0.5)); float g = step(0.0, u.x * 0.9 + u.y - 1.42) * step(u.x * 0.9 + u.y - 1.52, 0.0); gl_FragColor = vec4((c + g * 0.10) * uPower, 1.0); }' })
-    const s = new THREE.Mesh(new THREE.PlaneGeometry(a.w, a.h), t.m); s.position.copy(t.at); s.rotation.y = a.yaw; this.g.add(s); this.draw(0) } return this
+    cuttable(t.m, false); const s = new THREE.Mesh(new THREE.PlaneGeometry(a.w, a.h), t.m); s.position.copy(t.at); s.rotation.y = a.yaw; this.g.add(s); this.draw(0) } return this
   }
   /** four programmes, all of them repeats */
   private draw(T: number) {

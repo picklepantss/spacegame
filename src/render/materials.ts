@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { FACE_V, Moulds, moulds } from '../acting/mouth'
+import { cuttable } from './cutaway'
 import { LIGHT_F, LINE_V, PARS_V, THIN_F, U } from './shared'
 
 /** world: stays put. prop: can be moved, opened or picked up. plant: grows */
@@ -105,7 +106,7 @@ export function toon(kind: Kind = 'world', o: { tint?: THREE.Color; unique?: boo
   const k = kind + (o.side ?? 0)
   if (!o.unique && !o.tint && cache.has(k)) return cache.get(k)!
   const m = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: pick(kind === 'actor' ? moulds() : {}), defines: { [kind.toUpperCase()]: 1 }, side: o.side ?? THREE.FrontSide, name: 'toon-' + kind })
-  if (o.tint) m.uniforms.uTint.value = o.tint
+  if (o.tint) m.uniforms.uTint.value = o.tint; else if (kind !== 'actor') cuttable(m)
   if (!o.unique && !o.tint) cache.set(k, m)
   return m
 }
@@ -156,10 +157,11 @@ export const hullMat = new THREE.ShaderMaterial({
       varying vec3 vInk; void main() { gl_FragColor = vec4(vInk, 1.0); }
     #endif`,
 })
+const HULL_F = hullMat.fragmentShader
 /** round things that can move */
-export const hullProp = new THREE.ShaderMaterial({ name: 'hull-prop', side: THREE.BackSide, uniforms: { ...U, uHull: { value: 1 }, uMine: { value: 1 } }, vertexShader: hullMat.vertexShader, fragmentShader: hullMat.fragmentShader })
+export const hullProp = new THREE.ShaderMaterial({ name: 'hull-prop', side: THREE.BackSide, uniforms: { ...U, uHull: { value: 1 }, uMine: { value: 1 } }, vertexShader: hullMat.vertexShader, fragmentShader: HULL_F }); cuttable(hullMat, false); cuttable(hullProp, false)
 /** each person has their own, because the outline has to follow their cheeks */
-export const actorHull = (m: Moulds) => new THREE.ShaderMaterial({ name: 'hull-actor', side: THREE.BackSide, defines: { ACTOR: 1 }, uniforms: { ...U, uHull: { value: 1.12 }, ...m }, vertexShader: hullMat.vertexShader, fragmentShader: hullMat.fragmentShader })
+export const actorHull = (m: Moulds) => new THREE.ShaderMaterial({ name: 'hull-actor', side: THREE.BackSide, defines: { ACTOR: 1 }, uniforms: { ...U, uHull: { value: 1.12 }, ...m }, vertexShader: hullMat.vertexShader, fragmentShader: HULL_F })
 
 /** Crease lines: each edge is a camera-facing ribbon with a pixel width, anti-aliased by MSAA like any other geometry. */
 export const ribbonMat = new THREE.ShaderMaterial({
@@ -182,7 +184,7 @@ export const ribbonMat = new THREE.ShaderMaterial({
     }`,
   fragmentShader: `varying vec3 vInk; void main() { gl_FragColor = vec4(vInk, 1.0); }`,
 })
-export const ribbonProp = new THREE.ShaderMaterial({ name: 'ribbon-prop', side: THREE.DoubleSide, uniforms: { ...U, uMine: { value: 1 } }, vertexShader: ribbonMat.vertexShader, fragmentShader: ribbonMat.fragmentShader })
+export const ribbonProp = new THREE.ShaderMaterial({ name: 'ribbon-prop', side: THREE.DoubleSide, uniforms: { ...U, uMine: { value: 1 } }, vertexShader: ribbonMat.vertexShader, fragmentShader: ribbonMat.fragmentShader }); cuttable(ribbonMat, false); cuttable(ribbonProp, false)
 const quad = { p: new Float32Array([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0]), i: [0, 1, 2, 0, 2, 3] }
 export function ribbons(lines: THREE.BufferGeometry, prop = false): THREE.Mesh {
   const P = lines.getAttribute('position'), F = lines.getAttribute('_fx'), n = P.count / 2, a = new Float32Array(n * 3), b = new Float32Array(n * 3), w = new Float32Array(n * 2)

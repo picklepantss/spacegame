@@ -1,5 +1,6 @@
 /** Everything printed, painted or broadcast in this house is drawn here, by hand, with a fat black pen. */
 import * as THREE from 'three'
+import { cuttablePrint } from '../render/cutaway'
 export const INK = '#0f0b18', PAPER = '#fff1d6'
 export type Ctx2 = CanvasRenderingContext2D
 export const font = (px: number, bold = true) => `${bold ? 800 : 600} ${px}px Grandstander, 'Comic Sans MS', sans-serif`
@@ -53,6 +54,6 @@ export class Sheet {
   /** cut to size, with round corners. dim is how much of the room's gloom it gets */
   hang(w: number, h: number, r = 0, dim: THREE.ColorRepresentation = 0xffffff, bulge = 0) {
     const s = new THREE.Shape(), a = w / 2, b = h / 2, k = Math.min(r, a, b); s.moveTo(-a + k, -b); s.lineTo(a - k, -b); if (k) s.absarc(a - k, -b + k, k, -Math.PI / 2, 0, false); s.lineTo(a, b - k); if (k) s.absarc(a - k, b - k, k, 0, Math.PI / 2, false); s.lineTo(-a + k, b); if (k) s.absarc(-a + k, b - k, k, Math.PI / 2, Math.PI, false); s.lineTo(-a, -b + k); if (k) s.absarc(-a + k, -b + k, k, Math.PI, Math.PI * 1.5, false)
-    const g = new THREE.ShapeGeometry(s, 5), p = g.getAttribute('position'), u = g.getAttribute('uv'); for (let i = 0; i < p.count; i++) { u.setXY(i, p.getX(i) / w + 0.5, p.getY(i) / h + 0.5); if (bulge) p.setZ(i, bulge * (1 - (p.getX(i) / a) ** 2) * (1 - (p.getY(i) / b) ** 2)) } this.mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: this.tex, color: new THREE.Color().set(dim) })); return this.mesh
+    const g = new THREE.ShapeGeometry(s, 5), p = g.getAttribute('position'), u = g.getAttribute('uv'); for (let i = 0; i < p.count; i++) { u.setXY(i, p.getX(i) / w + 0.5, p.getY(i) / h + 0.5); if (bulge) p.setZ(i, bulge * (1 - (p.getX(i) / a) ** 2) * (1 - (p.getY(i) / b) ** 2)) } this.mesh = new THREE.Mesh(g, cuttablePrint(new THREE.MeshBasicMaterial({ map: this.tex, color: new THREE.Color().set(dim) }))); return this.mesh
   }
 }
