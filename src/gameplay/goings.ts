@@ -11,7 +11,10 @@ import type { Game } from '../game'
 import type { Guest, Layer } from '../life/party'
 import { conducts, pitch, Song, Verse, Voices } from '../life/song'
 import { polar, type Hour, type Sit } from './evening'
+import { Counter } from './counter'
 import { asides, evening, more } from './goings-more'
+import { chats } from './chats'
+import { Orders } from './orders'
 import type { Dish } from '../life/service'
 import type { Spot } from '../places/place'
 import type { Saturnino } from './saturnino'
@@ -31,8 +34,8 @@ export interface Going { hours: Hour[]; /** how often, against the others */ w: 
 export interface Prompt { verb: string; at: () => THREE.Vector3; act: () => unknown; r?: number; kind?: string; on?: () => boolean }
 
 export class Goings {
-  dir = new Director(); song: Song; /** what's happening, if it's anything */ now = ''; private next = 20; private last = ''; private been = new Map<string, number>(); private swaying = 0; /** would anybody like to join in? */ private room = 0; private joined = false; private kid: Guest | null = null
-  constructor(public G: Game, private S: Saturnino) { this.song = new Song(G.sound, ROUND, TUNE); Object.assign(this.list, more(this)) }
+  dir = new Director(); song: Song; /** what's happening, if it's anything */ now = ''; private next = 20; private last = ''; private been = new Map<string, number>(); private swaying = 0; /** would anybody like to join in? */ private room = 0; private joined = false; private kid: Guest | null = null; /** somewhere to sit when there's nobody with you */ counter: Counter; /** what Verbatim's been told to do, by him */ orders: Orders
+  constructor(public G: Game, private S: Saturnino) { this.song = new Song(G.sound, ROUND, TUNE); Object.assign(this.list, more(this)); this.counter = new Counter(this); this.orders = new Orders(this) }
   get E() { return this.S.eve } get U() { return this.S.up } get P() { return this.G.player }
   by(id: string) { return this.E.by.get(id)! }
   sit(id: string) { return this.E.sits.find(s => s.id === id) }
@@ -45,12 +48,12 @@ export class Goings {
 
   // ---------------------------------------------------------------- one thing after another
   story() {
-    const { G, U, P } = this, lad = () => U.at('satladder'), deck = () => U.at('satladdertop'), up = () => U.in && P.pos.y > U.y + 2.4, yaw = () => U.yaw('satladder') + Math.PI
+    const { G, U, P } = this, shot = (secs: number) => G.rig.frame(this.E.mid(6.2, -4.1, 1.5), this.E.mid(2.7, -6.0, 2.1), { fov: 64, secs, sway: 0.2 }), lad = () => U.at('satladder'), deck = () => U.at('satladdertop'), up = () => U.in && P.pos.y > U.y + 2.4, yaw = () => U.yaw('satladder') + Math.PI
     G.spot({ id: 'satsing', kind: 'use', verb: 'Join in', r: 3, at: () => P.pos.clone().add(V(0, 1.55, 0)), on: () => this.room > 0 && !this.joined && !P.seat, act: async () => { this.joined = true; P.perf.feel('delighted', 1.1, 6); P.perf.do('bounce') } })
     for (let i = 0; i < 2; i++) { const s: Spot = { id: 'satdo' + i, kind: 'use', verb: '', r: 1.6, at: () => this.prompts[i]?.at() ?? V(0, -99, 0), on: () => !!this.prompts[i] && (this.prompts[i]!.on?.() ?? true), act: () => this.prompts[i]?.act() }; this.does.push(s); G.spot(s) }
-    asides(this); G.spot({ id: 'satup', kind: 'use', verb: 'Up the ladder', r: 1.2, at: () => lad().add(V(0, 1.4, 0)), on: () => U.in && !up() && !this.taken, act: async () => { const a = lad(), b = this.k(54.5, 4.24, 2.75), y = this.inward(a); await G.mark(a, y, 0.3); await P.climb(a, b, deck(), y); if (G.diary.first('sat deck')) P.perf.feel('amazement', 1.1, 2.4) } }); void yaw
+    this.counter.story(); this.orders.story(); chats(this); asides(this); G.spot({ id: 'satup', kind: 'use', verb: 'Up the ladder', r: 1.2, at: () => lad().add(V(0, 1.4, 0)), on: () => U.in && !up() && !this.taken, act: async () => { const a = lad(), b = this.k(54.5, 4.24, 2.75), y = this.inward(a); shot(0.6); try { await G.mark(a, y, 0.3); await P.climb(a, b, deck(), y) } finally { G.rig.release(0.7) } if (G.diary.first('sat deck')) P.perf.feel('amazement', 1.1, 2.4) } }); void yaw
     G.spot({ id: 'satdown', kind: 'jump', verb: 'Slide down', r: 1.3, at: () => U.at('satslide').add(V(0, 0.7, 0)), on: up, act: () => this.whee() })
-    G.spot({ id: 'satdeck', kind: 'use', verb: 'Down the ladder', r: 0.9, at: () => this.k(56, 3.55, 3.7), on: up, act: async () => { const a = this.k(54.5, 4.24, 2.75), b = lad(), y = this.inward(b), on = deck(); await G.mark(on, y + Math.PI, 0.25); await G.during(0.35, k => { P.pos.lerpVectors(on, a.clone().setY(on.y), k); P.yaw = y + Math.PI * (1 - k) }); await P.climb(a, b, b, y) } })
+    G.spot({ id: 'satdeck', kind: 'use', verb: 'Down the ladder', r: 0.9, at: () => this.k(56, 3.55, 3.7), on: up, act: async () => { const a = this.k(54.5, 4.24, 2.75), b = lad(), y = this.inward(b), on = deck(); shot(0); try { await G.mark(on, y + Math.PI, 0.25); await G.during(0.35, k => { P.pos.lerpVectors(on, a.clone().setY(on.y), k); P.yaw = y + Math.PI * (1 - k) }); await P.climb(a, b, b, y) } finally { G.rig.release(0.7) } } })
   }
   private prompts: (Prompt | null)[] = [null, null]; private does: Spot[] = []
   /** would he like to do something about it? */
@@ -62,18 +65,18 @@ export class Goings {
     await new Promise<void>(ok => P.slide(line, out, () => { G.sound.act('hooray', out); ok() })); await G.wait(1.45)
   }
   /** a new evening, and a clean floor */
-  reset() { this.stop(); this.dir.cancel(); this.falling = []; this.next = 22; this.last = ''; this.been.clear(); this.room = 0; evening(this); const k = (this.kid = this.by('slide')), few = this.G.input.touch && this.G.settings.quality === 'Low'; k.e.shown = false; if (this.E.hour !== 'full' || few) { this.kid = null; return } this.U.riders.delete(k.e.root); void this.dir.run('slide', this.slides(k)) }
+  reset() { this.stop(); this.dir.cancel(); this.counter.reset(); this.orders.reset(); this.falling = []; this.next = 22; this.last = ''; this.been.clear(); this.room = 0; evening(this); const k = (this.kid = this.by('slide')), few = this.G.input.touch && this.G.settings.quality === 'Low'; k.e.shown = false; if (this.E.hour !== 'full' || few) { this.kid = null; return } this.U.riders.delete(k.e.root); void this.dir.run('slide', this.slides(k)) }
   /** that's enough of that */
   stop() { this.offer(0, null); this.offer(1, null); if (!this.now) return; this.now = ''; this.dir.cancel('it'); this.dir.cancel('hold') }
   force(n: string) { this.stop(); this.begin(n) }
-  private begin(n: string) { const g = this.list[n]; this.now = this.last = n; this.been.set(n, this.times(n) + 1); void this.dir.run('it', g.go()).then(() => { if (this.now === n) this.now = ''; this.next = (g.rest ?? 14) * rnd(0.8, 1.4) }) }
+  private begin(n: string) { const g = this.list[n]; this.now = this.last = n; this.been.set(n, this.times(n) + 1); this.G.diary.quietly('saw ' + n); void this.dir.run('it', g.go()).then(() => { if (this.now === n) this.now = ''; this.next = (g.rest ?? 14) * rnd(0.8, 1.4) }) }
   /** how often it's happened this evening */ times(n: string) { return this.been.get(n) ?? 0 }
   private pick() {
-    const h = this.E.hour, L = Object.entries(this.list).filter(([n, g]) => g.hours.includes(h!) && n !== this.last && (g.on?.() ?? true)).map(([n, g]) => [n, g.w / (1 + 2 * this.times(n))] as const); let r = rnd(L.reduce((s, x) => s + x[1], 0)); for (const [n, w] of L) if ((r -= w) <= 0) return this.begin(n); this.next = 8; this.last = ''
+    const h = this.E.hour, D = this.G.diary, L = Object.entries(this.list).filter(([n, g]) => g.hours.includes(h!) && n !== this.last && (g.on?.() ?? true)).map(([n, g]) => [n, g.w / (1 + 9 * this.times(n)) / (1 + 0.6 * D.times('saw ' + n))] as const); let r = rnd(L.reduce((s, x) => s + x[1], 0)); for (const [n, w] of L) if ((r -= w) <= 0) return this.begin(n); this.next = 8; this.last = ''
   }
   update(dt: number) {
     const { E, U, G } = this; if (!E.ready || !E.hour) return; const inn = U.in; if (this.kid) this.kid.e.shown = inn; if (!inn || E.dining) { this.stop(); if (!inn) return }
-    this.song.update(dt); this.dir.update(dt); this.fall(dt); if (E.dining) return; this.swaying = damp(this.swaying, this.song.on && this.room > 0 ? 1 : 0, 1.5, dt); if (this.swaying > 0.01) for (const s of E.sits) if (s.id !== 'choir' && s.id !== 'birthday') for (const g of s.who) if (!g.asleep) g.lean = this.song.sway * 0.28 * this.swaying
+    this.song.update(dt); this.dir.update(dt); this.counter.update(dt); this.orders.update(dt); this.fall(dt); if (E.dining) return; this.swaying = damp(this.swaying, this.song.on && this.room > 0 ? 1 : 0, 1.5, dt); if (this.swaying > 0.01) for (const s of E.sits) if (s.id !== 'choir' && s.id !== 'birthday') for (const g of s.who) if (!g.asleep) g.lean = this.song.sway * 0.28 * this.swaying
     if (!this.now && G.mode === 'play' && (this.next -= dt) < 0) this.pick()
   }
 
@@ -96,7 +99,7 @@ export class Goings {
     const { E, G, U, P } = this, S = this.song, B = this.sit('birthday')!, C = this.sit('choir')!, by = (n: string) => this.by(n), dad = by('b.dad'), wilf = by('b.wilf'), maj = by('c.maj'), kids = ['b.stalk', 'b.ket', 'b.flat', 'b.lump'].map(by), sing = C.who.filter(g => g !== maj), was = maj.layer, two = ['birthday', 'choir'], cake = () => U.out(U.place(1, 0, 0, 1.05))
     const word = (i: number, slow = 0) => ROUND[i].beats.reduce((a, b) => a + b, 0) * S.beat * (1 + slow * 0.5) + 0.3
     try {
-      this.joined = false; for (const s of [B, C]) s.party.still(90); for (const s of E.sits) if (s !== B && s !== C) s.party.still(rnd(31, 36)); E.hushed = 34; E.service.hush = 60; for (const g of B.who) if (g !== wilf) g.e.held = []; G.rig.glance(() => B.at.clone().setY(B.at.y + 0.3)); wilf.perf.feel('excited', 1.2); wilf.perf.do('bounce', { pri: 3 })
+      this.joined = false; for (const s of [B, C]) s.party.still(90); for (const s of E.sits) if (s !== B && s !== C) s.party.still(rnd(46, 52)); E.hushed = 70; E.service.hush = 60; for (const g of B.who) if (g !== wilf) g.e.held = []; G.rig.glance(() => B.at.clone().setY(B.at.y + 0.3)); wilf.perf.feel('excited', 1.2); wilf.perf.do('bounce', { pri: 3 })
       yield this.say(dad, 'Right. Is everybody READY?', 'nervous') + 0.1; for (const k of kids) { k.perf.after(rnd(0, 0.3), () => { k.perf.feel('excited', 1.2, 4); k.perf.do(choose<Gesture>(['bounce', 'pump']), { pri: 3 }) }) } yield this.say(kids[1], 'YES!', 'excited') * 0.6
       G.sound.act('thud', U.at('host')); this.stare(cake, 4, two); yield E.dim(0.04, 1.1, true); for (const g of kids) g.look(wilf, 14); dad.look(wilf, 14); yield this.say(dad, 'One. Two. And\u2026', 'concentrating', 'count') - 0.2
       // the family version
@@ -120,7 +123,7 @@ export class Goings {
       // there's a certain amount of puff in somebody who's six
       wilf.look(cake, 4); wilf.perf.feel('concentrating', 1.3, 2.4); wilf.e.squash.v += 2; G.sound.act('gasp', wilf.face); yield 0.75; wilf.e.face.mouthful = 'purse'; G.sound.act('wind', wilf.face); wilf.perf.do('crouchwind', { pri: 5, tempo: 1.4 }); yield 0.45
       const f = E.flames, c = cake(); if (f) { E.top.take(f); E.flames = null; for (let i = 0; i < 6; i++) G.fx.add('puff', c.clone().add(V(rnd(-0.14, 0.14), rnd(0, 0.08), rnd(-0.14, 0.14))), { v: V(rnd(-0.1, 0.1), rnd(0.25, 0.5), rnd(-0.1, 0.1)), drag: 1.2, life: rnd(0.8, 1.5), size: 0.035, grow: 0.09, col: '#d9cfe0' }) } G.sound.act('thud', U.at('host')); E.lamps(0, false); yield 0.55; G.sound.act('ooh', B.at); yield 0.5
-      yield this.say(wilf, 'I did the LIGHTS!', 'amazement') + 0.1; yield this.say(dad, 'You did.', 'affection'); G.sound.act('thud', U.at('host')); yield E.dim(1, 0.35); this.applaud(2.6); wilf.perf.feel('proud', 1.4, 5); wilf.perf.do('pump', { pri: 4 }); yield 2.2
+      yield this.say(wilf, 'I did the LIGHTS!', 'amazement') + 0.1; yield this.say(dad, 'You did.', 'affection'); G.sound.act('thud', U.at('host')); yield E.dim(1, 0.35); E.hushed = 0; this.applaud(2.6); wilf.perf.feel('proud', 1.4, 5); wilf.perf.do('pump', { pri: 4 }); yield 2.2
       const L = E.hands.ledger; G.rig.glance(() => maj.face); yield this.say(L.g, 'Thank you, Marjorie.', 'forced') + 0.25; maj.perf.feel('innocent', 1, 2); yield this.say(maj, '\u2026ONE more?', 'innocent') + 0.05; yield this.say(L.g, 'NO.', 'irritated', 'fold') + 0.4
     } finally {
       this.room = 0; E.glows = []; S.end(); maj.layer = was; E.service.hush = Math.min(E.service.hush, 0.5); E.hushed = Math.min(E.hushed, 0); if (E.lit < 1) E.lamps(1); for (const s of [B, C]) { s.party.still(rnd(0.5, 2)); for (const g of s.who) { g.perf.unlook(); g.perf.settle() } } E.dine(B, 'cake')
@@ -160,5 +163,5 @@ export class Goings {
     }
   }
   private busyLadder() { const p = this.P.pos, f = this.U.at('satladder'); return this.P.sliding && Math.hypot(p.x - f.x, p.z - f.z) < 1.4 }
-  private shout(g: Guest, s: string) { if (this.E.hushed > 0) return; this.G.ui.bark(g, this.over(g), s, 1.8); this.G.sound.blip(g.voice.hz, g.voice.wave, g.face); g.e.talking = 0.3 + s.length * 0.04 }
+  private shout(g: Guest, s: string) { if (this.E.hushed > 0 || this.E.dining) return; this.G.ui.bark(g, this.over(g), s, 1.8); this.G.sound.blip(g.voice.hz, g.voice.wave, g.face); g.e.talking = 0.3 + s.length * 0.04 }
 }

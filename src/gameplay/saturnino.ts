@@ -17,6 +17,12 @@ export class Saturnino {
   get T() { return this.L.town } get you() { return this.G.player } /** is he up there? */ get in() { return this.up.in }
   async load() { await this.up.load(); this.up.onTurn = d => { const P = this.you; if (this.up.in && this.up.moves(P.pos)) { P.turn(this.up.c, d); this.G.rig.turn(this.up.c, d) } }; await this.eve.load(); this.eve.set('full') }
 
+  /** what a room with this many people in it sounds like, from wherever he is */
+  room() {
+    const E = this.eve, U = this.up, late = this.hour === 'late'; if (!E.ready) return undefined; if (!U.in) { const p = this.you.pos, d = Math.hypot(p.x - U.c.x, p.z - U.c.z, (p.y - U.y) * 0.8); return d > 45 ? undefined : { v: 0.5 / (1 + (d / 9) ** 2), lp: 460 } }
+    return { v: (late ? 0.10 : 0.55) * (E.hushed > 0 ? 0.04 : E.dining ? 0.6 : 1), lp: late ? 1100 : 2100, band: late ? 'late' as const : 'full' as const, duck: E.hushed > 0 ? 0.04 : E.dining ? 0.75 : 1 }
+  }
+
   // ---------------------------------------------------------------- the lift
   story() {
     const G = this.G, D = this.T.at('satdoor')

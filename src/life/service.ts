@@ -49,7 +49,7 @@ export interface Way { (from: THREE.Vector3, to: () => THREE.Vector3): ((p: THRE
 
 /** two feet, and something hot */
 export class Hand {
-  dir = new Director(); v = 0; turnV = 0; job = ''; /** what's on each arm, from the top one down */ load: Thing[] = []; private k = 0; private low = 0; private want = 0; private a = V(); private b = V(); private c = V(); private d = V(); private legs: ((p: THREE.Vector3) => THREE.Vector3 | null)[] = []; /** writing it down */ pad = 0; private pk = 0; private jolt = 0; side = 0; /** never quite in step */ private T = rnd(9); off = false; /** somebody or something else has hold of them */ lifted = false; /** what the hands do otherwise */ idle: Layer | null = null
+  dir = new Director(); v = 0; turnV = 0; job = ''; /** what's on each arm, from the top one down */ load: Thing[] = []; private k = 0; private low = 0; private want = 0; private a = V(); private b = V(); private c = V(); private d = V(); private legs: ((p: THREE.Vector3) => THREE.Vector3 | null)[] = []; /** writing it down */ pad = 0; private pk = 0; private jolt = 0; side = 0; /** never quite in step */ private T = rnd(9); off = false; /** somebody or something else has hold of them */ lifted = false; /** a word with somebody, on the way past */ stop: (() => THREE.Vector3) | null = null; /** and where to have it, if it isn't here */ stand: THREE.Vector3 | null = null; /** what the hands do otherwise */ idle: Layer | null = null
   constructor(public id: string, public g: Guest, private way: Way, public o: { v: number; both?: boolean; four?: boolean; sway?: number }) { g.layer = (q, dt) => this.arms(q, dt) }
   get p() { return this.g.e.root.position } get yaw() { return this.g.e.root.rotation.y } set yaw(y: number) { this.g.e.root.rotation.y = y }
   at(p: THREE.Vector3, yaw: number) { this.p.copy(p); this.yaw = yaw; this.v = 0; this.legs = []; return this }
@@ -72,7 +72,7 @@ export class Hand {
   *go(to: () => THREE.Vector3, o: { v?: number; near?: number; look?: () => THREE.Vector3 } = {}): Script { if (!this.load.length && !this.pad) this.g.e.held = []; this.legs = this.way(this.p, to); const near = o.near ?? 0.16; yield dt => this.stride(to(), dt, o.v ?? this.o.v, near); if (o.look) yield* this.turn(o.look) }
   *turn(at: () => THREE.Vector3): Script { let t = 0; yield dt => { const q = at(), y = Math.atan2(q.x - this.p.x, q.z - this.p.z); t += dt; this.yaw = dampAngle(this.yaw, y, 8, dt); return Math.abs(wrap(y - this.yaw)) < 0.06 || t > 1.2 } }
   private stride(q: THREE.Vector3, dt: number, v: number, near: number) {
-    const p = this.p; let aim: THREE.Vector3 | null = null; while (this.legs.length && !(aim = this.legs[0](p))) this.legs.shift(); if (!aim) aim = q; const x = aim.x - p.x, z = aim.z - p.z, d = Math.hypot(x, z), last = !this.legs.length; if (last && d < near) { this.v = 0; this.g.e.speed = 0; return true }
+    const p = this.p; if (this.stop) return false; let aim: THREE.Vector3 | null = null; while (this.legs.length && !(aim = this.legs[0](p))) this.legs.shift(); if (!aim) aim = q; const x = aim.x - p.x, z = aim.z - p.z, d = Math.hypot(x, z), last = !this.legs.length; if (last && d < near) { this.v = 0; this.g.e.speed = 0; return true }
     const y = Math.atan2(x, z), off = Math.abs(wrap(y - this.yaw)), want = v * clamp(1.25 - off, 0.15, 1) * (last ? clamp(d / 0.55, 0.3, 1) : 1) * (1 - 0.75 * clamp(this.held, 0, 1)); this.v = damp(this.v, want, 6, dt); this.yaw = dampAngle(this.yaw, y, 7.5, dt); const s = Math.min(d, this.v * dt); p.x += Math.sin(this.yaw) * s + Math.cos(this.yaw) * this.side * dt; p.z += Math.cos(this.yaw) * s - Math.sin(this.yaw) * this.side * dt; this.g.e.speed = this.v / this.g.e.size; return false
   }
   /** somebody's in the way: 0 not at all, 1 completely */ held = 0
@@ -80,7 +80,8 @@ export class Hand {
   mind(others: { p: THREE.Vector3 }[], dt: number) { let side = 0, stop = 0; const f = V(Math.sin(this.yaw), 0, Math.cos(this.yaw)), r = V(f.z, 0, -f.x); if (this.v > 0.1) for (const o of others) { if (o.p === this.p) continue; P.copy(o.p).sub(this.p); if (Math.abs(P.y) > 1.5) continue; const on = P.dot(f), across = P.dot(r); if (on < 0.05 || on > 1.5 || Math.abs(across) > 0.62) continue; const k = 1 - on / 1.5; side += (across > 0.12 ? 1 : -1) * k * 0.9 * -1; if (on < 0.62) stop = Math.max(stop, 1 - Math.abs(across) / 0.6) } this.side = damp(this.side, clamp(side, -0.9, 0.9), 6, dt); this.held = damp(this.held, stop, 8, dt) }
   /** onto the table, or off it */
   *stoop(f: () => void): Script { this.want = 1; yield 0.42; f(); yield 0.22; this.want = 0; yield 0.2 }
-  update(dt: number) { if (this.off) return; if (this.v > 0.02 && !this.legs.length) this.g.e.speed = this.v / this.g.e.size; this.dir.update(dt) }
+  private wait(at: THREE.Vector3, dt: number) { const p = this.p, d = this.stand ? Math.hypot(this.stand.x - p.x, this.stand.z - p.z) : 0, go = d > 0.08, o = go ? this.stand! : at; this.v = damp(this.v, go ? 1.7 * clamp(d / 0.4, 0.3, 1) : 0, 8, dt); this.yaw = dampAngle(this.yaw, Math.atan2(o.x - p.x, o.z - p.z), 7, dt); if (go) { const s = Math.min(1, (this.v * dt) / d); p.x += (o.x - p.x) * s; p.z += (o.z - p.z) * s } this.g.e.speed = this.v / this.g.e.size }
+  update(dt: number) { if (this.off) return; if (this.stop) this.wait(this.stop(), dt); if (this.v > 0.02 && !this.legs.length) this.g.e.speed = this.v / this.g.e.size; this.dir.update(dt) }
 }
 
 // ---------------------------------------------------------------- the whole business

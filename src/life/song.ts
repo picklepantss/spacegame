@@ -42,7 +42,7 @@ export class Song {
   /** somebody comes in, whether or not it's time */
   sing(p: Voices, i: number, j: number, secs: number) {
     const v = this.verses[i], step = p.line[i]?.[j]; if (step === undefined || step === null) return; const m = p.hum ? 'mm' : SHAPE[v.says[j]] ?? 'ah', sure = p.sure ?? 1, late = (p.late ?? 0) + (1 - sure) * rnd(0, 0.06), q = this.open.get(p) ?? { k: 0, hold: 0, m }; q.m = m; q.hold = secs * 0.80 + late; this.open.set(p, q)
-    this.sound.note(p.who[0].face, pitch(p.doh, step) * (1 + (1 - sure) * rnd(-0.022, 0.018)), secs * 0.96, { at: late, vol: p.vol, size: p.size, rough: p.rough, vib: p.vib })
+    this.sound.note(p.who[0].face, pitch(p.doh, step) * (1 + (1 - sure) * rnd(-0.022, 0.018)), secs * 0.96, { at: late, vol: (p.vol ?? 0.12) * 3.8, size: p.size, rough: p.rough, vib: p.vib })
   }
   update(dt: number) { this.swing = damp(this.swing, this.on ? 1 : 0, 2, dt); for (const o of this.open.values()) { o.hold -= dt; o.k = damp(o.k, o.hold > 0 ? 1 : 0, 18, dt) } }
 }

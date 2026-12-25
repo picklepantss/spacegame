@@ -25,10 +25,10 @@ const top = (g: Goings, T: Table) => g.U.out(T.mid)
 const awake = (s: Sit) => s.who.filter(q => !q.asleep)
 
 export function more(g: Goings): Record<string, Going> {
-  const full = (w: number, go: () => Script, on?: () => boolean, rest = 16): Going => ({ hours: ['full'], w, go, on, rest }), free = () => !g.E.verbatim.away, has = (...ids: string[]) => () => free() && ids.every(i => !!g.sit(i))
+  const full = (w: number, go: () => Script, on?: () => boolean, rest = 16): Going => ({ hours: ['full'], w, go, on, rest }), free = () => !g.E.verbatim.away && !g.orders.now, has = (...ids: string[]) => () => free() && ids.every(i => !!g.sit(i))
   return {
     hand: full(1.4, () => hand(g), has('regular')), eye: full(1.4, () => eye(g), has('parents')), show: full(1.2, () => show(g), has('queue')), wait: full(1.4, () => wait(g), has('teens')), space: full(1.4, () => space(g), has('throck')), drop: full(1.2, () => drop(g), has('queue')),
-    pudding: full(3, () => pudding(g), undefined, 24), arms: full(3, () => arms(g), () => g.E.service.hands.length > 1 && g.P.pos.distanceTo(g.E.hands.lumley.p) < 11, 24), tower: full(2.4, () => tower(g), () => !!g.sit('regular') && !g.times('tower'), 24), stop: full(0.8, () => stop(g), has('regular'), 10),
+    pudding: full(3, () => pudding(g), free, 24), arms: full(3, () => arms(g), () => g.E.service.hands.length > 1 && g.P.pos.distanceTo(g.E.hands.lumley.p) < 11, 24), tower: full(2.4, () => tower(g), () => !!g.sit('regular') && !g.times('tower'), 24), stop: full(0.8, () => stop(g), has('regular'), 10),
     hum: { hours: ['late'], w: 3, go: () => hum(g), on: () => !!g.sit('choir'), rest: 40 },
   }
 }
@@ -174,7 +174,7 @@ function* tower(g: Goings): Script {
   const { E, G } = g, D = E.hands.dibs, L = E.hands.lumley, R = g.by('regular'), T = g.sit('regular')!.table!, M = E.hands.ledger.g, N = 6, H = 0.185, stack: Dish[] = [], sway = new Spring(0, 5.2, 0.16); let amp = 0, t = 0, lean = 0, on = true, base: () => THREE.Vector3 = () => V(); const side = V(1, 0, 0)
   const hold = function* (): Script { yield dt => { t += dt; const b = base(), x = sway.step(Math.sin(t * 1.9) * amp + Math.sin(t * 4.3) * amp * 0.3 + lean, dt); side.set(Math.cos(D.yaw), 0, -Math.sin(D.yaw)); stack.forEach((d, i) => { const q = Math.pow((i + 1) / N, 1.7); d.p.copy(b).addScaledVector(side, x * q); d.p.y += i * H * (1 - Math.abs(x) * q * 0.12); d.tip = 0 }); return !on } }
   try {
-    yield off(D); yield D.go(() => T.stand(), { look: () => T.centre(), v: 2.0 }); T.party.still(16); R.look(D.g, 9); G.rig.glance(() => D.g.face); yield g.say(D.g, 'Shall I take THOSE?', 'excited') + 0.15; yield g.say(R, 'One lot at a TIME, son.', 'concern') + 0.15; yield g.say(D.g, 'I can do it in ONE!', 'proud', 'pump') + 0.1
+    L.job = 'off'; yield off(D); yield D.go(() => T.stand(), { look: () => T.centre(), v: 2.0 }); T.party.still(16); R.look(D.g, 9); G.rig.glance(() => D.g.face); yield g.say(D.g, 'Shall I take THOSE?', 'excited') + 0.15; yield g.say(R, 'One lot at a TIME, son.', 'concern') + 0.15; yield g.say(D.g, 'I can do it in ONE!', 'proud', 'pump') + 0.1
     D.g.top = T.mid.y; yield D.stoop(() => { const old = E.top.all.filter(d => d.what === 'plates' && d.p.distanceTo(T.mid) < 0.9); E.top.take(...old); D.take('plates'); for (let i = 0; i < N; i++) stack.push(E.loose.put('plates', D.palm(), { k: 1, age: 1 })); base = () => D.palm().add(V(0, 0.05, 0)); void g.dir.run('hold', hold()); G.sound.act('clink', D.p) }); amp = 0.10; yield 0.6
     // everybody's seen it now
     g.stare(() => D.g.face.clone().setY(D.g.face.y + 0.8), 7, ['regular']); void g.dir.run('watch', (function* (): Script { yield 1.0; yield g.say(M, 'Dibs. DIBS.', 'panicked') + 0.2; yield g.say(D.g, 'Don\u2019t LOOK at me!', 'panicked') + 0.4; g.stare(() => D.g.face.clone().setY(D.g.face.y + 0.8), 9, []); G.sound.act('ooh', D.p); const s = nearest(E.sits.filter(q => q.ring && awake(q).length), q => q.at, D.p); yield 1.0; if (s) yield g.say(choose(awake(s)), choose(['Nobody SNEEZE.', 'He\u2019s going to do it.', 'I can\u2019t LOOK.', 'GO ON, son!']), 'amazement') + 0.6 })())
@@ -202,11 +202,11 @@ function* hum(g: Goings): Script {
 }
 
 // ---------------------------------------------------------------- when it's nearly closing
-const LID = { id: 'verbatim', name: VERBATIM.name, colour: VERBATIM.colour, voice: VERBATIM.voice, wave: VERBATIM.wave }
-let wiping = false, resting = false
+export const LID = { id: 'verbatim', name: VERBATIM.name, colour: VERBATIM.colour, voice: VERBATIM.voice, wave: VERBATIM.wave }
+let wiping = false, resting = false, looked = false
 /** before anybody gets here: whatever's still true from last time */
 export function evening(g: Goings) {
-  const { E, U, G } = g, B = E.verbatim; wiping = resting = false; B.wipe = 0; B.claps = 0; if (!E.hour) return
+  const { E, U, G } = g, B = E.verbatim; wiping = resting = looked = false; B.wipe = 0; B.claps = 0; if (!E.hour) return
   if (G.diary.get('pudding', 0)) { const k = Math.min(2.4, 1.2 + G.diary.times('pudding gone') * 0.25); E.top.put('wobbler', polar(7.5 * PITCH, 8.56, 0.72), { k, jig: 0.05, yaw: 7.5 * PITCH - Math.PI / 2 }) }
   // told to wipe a table, some hours ago
   if (E.hour === 'late') { wiping = true; B.tray = 'cloth'; const at = () => U.out(U.place(1, -0.98, 0.05)), to = () => U.out(U.place(1, 0, 0)); B.at(at(), 0); void g.dir.run('wipe', (function* (): Script { yield dt => { B.wipe = 1; B.p.copy(at()).setY(B.p.y); B.face(to(), dt); return !wiping } })()) }
@@ -214,11 +214,12 @@ export function evening(g: Goings) {
 export function asides(g: Goings) {
   const { G } = g, P = g.P, U = () => g.U, E = () => g.E, B = () => E().verbatim, say = (s: string, choices?: string[]) => { B().talking = 0.5 + s.length * 0.05; return G.ui.say(LID, s, choices ? { choices } : {}) }
   G.spot({ id: 'satwipe', kind: 'talk', verb: 'Verbatim', r: 1.9, at: () => B().head(V()).add(V(0, 0.34, 0)), on: () => U().in && wiping, act: async () => {
-    const b = B(); P.yaw = Math.atan2(b.p.x - P.pos.x, b.p.z - P.pos.z); b.eyes = P.a.bonePos('head'); await say('I was told to wipe the table.'); await say('That was at half past eight.', ['It\u2019s CLEAN, Verbatim.', 'When do you stop?']).then(k => say(k ? 'When somebody says so.' : 'It has been clean for some time. Nobody has said stop.', ['Stop.']))
+    const b = B(), here = U().out(U().place(1, -1.62, 0.80)); await G.mark(here, Math.atan2(b.p.x - here.x, b.p.z - here.z), 0.45); G.rig.frame(U().out(U().place(1, 1.02, -0.5, 1.42)), U().out(U().place(1, -0.98, 0.12, 0.98)), { fov: 50, secs: 0.8, sway: 0.25 }); await G.wait(0.5); b.eyes = P.a.bonePos('head'); try { await say('I was told to wipe the table.'); await say('That was at half past eight.', ['It\u2019s CLEAN, Verbatim.', 'When do you stop?']).then(k => say(k ? 'When somebody says so.' : 'It has been clean for some time. Nobody has said stop.', ['Stop.']))
     wiping = false; b.wipe = 0; b.mood = 'puzzled'; b.ding(); await G.wait(0.5); await say('Thank you.'); for (let first = true; ; first = false) { b.mood = 'thinking'; const k = await say(first ? 'What shall I do now?' : 'And NOW?', ['Go home.', 'Sit down for a bit.', 'Have a nice evening.']); if (k === 0) { b.mood = 'plain'; await say('I am home.') } else if (k === 1) { b.mood = 'puzzled'; await say('I would need to be a different shape.') } else break }
-    b.mood = 'thinking'; await say('\u201CHave a nice evening.\u201D'); b.mood = 'proud'; b.ding(); await say('At once.'); G.ui.endTalk(); b.eyes = null; b.tray = null; const win = () => U().out(U().place(2, 1.02, 0.02)); void g.dir.run('wipe', (function* (): Script { yield E().roll(win, 1.1); b.mood = 'plain'; const out = () => U().out(U().place(2, 3, 0.02)); yield dt => b.face(out(), dt); resting = true; yield dt => { b.p.copy(win()).setY(b.p.y); b.face(out(), dt); b.eyes = out().setY(U().y + 2.0); return !resting } })()) } })
+    b.mood = 'thinking'; await say('\u201CHave a nice evening.\u201D'); b.mood = 'proud'; b.ding(); await say('At once.') } finally { G.ui.endTalk() } b.eyes = null; b.tray = null; void G.wait(1.1).then(() => G.rig.release(1.0)); const win = () => U().out(U().place(2, 1.02, 0.02)); void g.dir.run('wipe', (function* (): Script { yield E().roll(win, 1.1); b.mood = 'plain'; const out = () => U().out(U().place(2, 3, 0.02)); yield dt => b.face(out(), dt); resting = true; yield dt => { b.p.copy(win()).setY(b.p.y); b.face(out(), dt); b.eyes = out().setY(U().y + 2.0); return !resting } })()) } })
   G.spot({ id: 'satstars', kind: 'use', verb: 'Look out with him', r: 1.8, at: () => B().head(V()).add(V(0, 0.34, 0)), on: () => U().in && resting, act: async () => {
-    const b = B(), at = () => U().out(U().place(2, 0.98, -0.62)), out = () => U().out(U().place(2, 3, -0.4)); await G.mark(at(), Math.atan2(out().x - at().x, out().z - at().z), 0.5); P.held = true; const eye = () => U().out(U().place(2, -1.35, -0.25, 1.55)), aim = () => U().out(U().place(2, 6, -0.3, 2.3)); G.rig.frame(eye(), aim(), { fov: 52, secs: 1.6, sway: 0.3 }); P.perf.feel('relaxed', 1, 20); try {
+    const b = B(), at = () => U().out(U().place(2, 0.98, -0.62)), out = () => U().out(U().place(2, 3, -0.4)); await G.mark(at(), Math.atan2(out().x - at().x, out().z - at().z), 0.5); P.held = true; const eye = () => U().out(U().place(2, -1.9, -0.25, 1.75)), aim = () => U().out(U().place(2, 6, -0.3, 1.0)); G.rig.frame(eye(), aim(), { fov: 52, secs: 1.6, sway: 0.3 }); P.perf.feel('relaxed', 1, 20); try {
+      if (looked) { await G.wait(4.5); await say('Still nice.'); G.ui.endTalk(); await G.wait(2.5); return } looked = true
       await G.wait(2.4); b.mood = 'plain'; await say('This is the evening?'); const k = await say('All of it?', ['There\u2019s more behind it.', 'You\u2019ve got the best seat.']); if (k === 0) { b.mood = 'thinking'; await say('Then I shall need longer.') } else { b.mood = 'proud'; await say('I am STANDING.'); await G.wait(0.3) } G.ui.endTalk(); G.diary.did('nice evening'); await G.wait(3.2); G.sound.act('whistle', b.p); await G.ui.say(LID, 'It IS nice.', {}); G.ui.endTalk()
     } finally { P.held = false; G.rig.release(1.2) } } })
   // it does say

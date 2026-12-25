@@ -80,7 +80,7 @@ export class Dinner {
   // ---------------------------------------------------------------- the whole evening
   private async sit() {
     const { G, E, U, P, D } = this, c = (U.data.ring.seats as { p: number[]; yaw: number; slot: number; k: number }[]).find(s => s.slot === 7 && s.k === HIS)!, at = U.out(V(c.p[0], 0, c.p[2])), f = U.podium(V(c.p[0], 0, c.p[2])), n = D.did(this.late ? 'late seven' : 'dinner seven')
-    this.on = true; this.due = null; this.had = 0; this.clock = 0; this.left = 3; E.dining = true; E.heard = new Set([...E.seven.who, E.by.get(KEITH)!]); G.airy = true; this.dir.cancel(); this.loose(false); P.sit(at.setY(U.y + f), c.yaw + U.a, c.p[1] - f); P.table(TOPS.booth - f); this.shot('table', 1.1); void this.dir.run('robot', this.attend()); this.all((g, k) => { g.look(() => P.a.bonePos('head'), 4); g.perf.feel(k === 'iris' ? 'smug' : 'delighted', 1, 3) }); await this.beat(0.8)
+    this.on = true; this.called = 1; this.due = null; this.had = 0; this.clock = 0; this.left = 3; E.dining = true; E.heard = new Set([...E.seven.who, E.by.get(KEITH)!]); G.airy = true; this.dir.cancel(); this.loose(false); P.sit(at.setY(U.y + f), c.yaw + U.a, c.p[1] - f); P.table(TOPS.booth - f); this.shot('table', 1.1); void this.dir.run('robot', this.attend()); this.all((g, k) => { g.look(() => P.a.bonePos('head'), 4); g.perf.feel(k === 'iris' ? 'smug' : 'delighted', 1, 3) }); await this.beat(0.8)
     try {
       await this.hello(n)
       for (;;) {

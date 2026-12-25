@@ -188,7 +188,7 @@ export class Game {
   private castAt = V(); private castT = -1
   /** which way shadows fall: away from the big light in the ribs, or from whichever lamp is nearer */
   private lean(p: THREE.Vector3) {
-    const c = U.uCast.value, air = this.town.air; if (U.uStyle.value < 0.5 || !air) { c.copy(U.uKey.value); return } const q = p.clone(); q.y += 1.1; const l = air.from(q, V()), k = U.uKey.value, w = (U.uKeyC.value.y + 0.02) * air.open(q); l.addScaledVector(k, w); l.y = Math.max(l.y, l.length() * 0.62, 0.02); l.normalize()
+    const c = U.uCast.value, air = this.place.air; if (U.uStyle.value < 0.5 || !air) { c.copy(U.uKey.value); return } const q = p.clone(); q.y += 1.1; const l = air.from(q, V()), k = U.uKey.value, w = (U.uKeyC.value.y + 0.02) * air.open(q); l.addScaledVector(k, w); l.y = Math.max(l.y, l.length() * 0.62, 0.02); l.normalize()
     if (this.castT < 0 || this.castAt.distanceToSquared(p) > 25) c.copy(l); else c.lerp(l, 1 - Math.exp(-Math.min(0.1, Math.max(0, U.uTime.value - this.castT)) * 3)).normalize(); this.castT = U.uTime.value; this.castAt.copy(p)
   }
   /** nobody behind the camera needs a body. Their shadows still do, so there's plenty to spare */

@@ -136,6 +136,7 @@ export const LATE: Record<string, Booth> = {
 }
 export const NIGHT: typeof STILL = {
   night: { where: 'stools', seats: [0], who: ['s.night'], o: { gap: [5, 11], talks: [[[0, 'Finished at eight.', 'exhausted'], [0, 'I start again at eight.', 'neutral']]] } },
+  alone: { where: 'stools', seats: [7], who: ['s.alone'], o: { gap: [6, 14] } },
 }
 
 /** what the staff say when they get there; what they say when it does; and what everybody else says */

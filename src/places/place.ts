@@ -8,7 +8,7 @@ import { Crowd } from '../render/crowd'
 export interface Spot { id: string; who?: Npc; also?: Npc; kind: string; verb: string; r: number; at: () => THREE.Vector3; act: () => unknown; on?: () => boolean; tall?: boolean; /** before anything else you could be doing here */ first?: boolean; /** after everything else you could be doing here, and only if you stop and look at them */ shy?: () => boolean; /** can be done without getting up */ seated?: () => boolean }
 export type Mover = { p: THREE.Vector3; r: number }
 /** what the sound desk needs to know about a district */
-export interface Mix { music: THREE.Vector3 | null; inside: boolean; open: number; engine: { p: THREE.Vector3; v: number }; hum: THREE.Vector3 | null; awake: boolean; water: THREE.Vector3 | null }
+export interface Mix { music: THREE.Vector3 | null; inside: boolean; open: number; engine: { p: THREE.Vector3; v: number }; hum: THREE.Vector3 | null; awake: boolean; water: THREE.Vector3 | null; /** a lot of people in one room: how loud, how muffled, and which band they've got in */ room?: { v: number; lp: number; band?: 'full' | 'late'; /** the band's stopped to listen */ duck?: number } }
 export type PlaceId = 'perigee' | 'meridian' | 'aurora'
 
 /** One district: its scenery, the people in it, and what there is to do. Built the first time you visit, kept after that. */
@@ -22,6 +22,7 @@ export abstract class Place {
   abstract update(x: Ctx, movers: Mover[]): void
   abstract goal(): string
   abstract mix(): Mix
+  /** the lamplight he's standing in */ get air() { return this.town.air }
   abstract start(): { p: THREE.Vector3; yaw: number }
   /** people who are driven by something else but still count as company */
   others(): Npc[] { return [] }

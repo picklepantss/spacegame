@@ -179,7 +179,7 @@ def kitchen_(W, K):
     # over the counter: a hood with a floor on top of it
     W.add(K, plate(Point(0, 0).buffer(3.93, 36).difference(Point(0, 0).buffer(.40, 12)), 2.69, 2.72, 'satcream', side='satcream', bottom=True, ink=180, line=0, hull=0), curb(3.93, [(-.06, -.08), (.05, -.08), (.11, -.02), (.11, .25), (.04, .30), (-.06, .30)], 0, 360, 2.70, 'satteal', 60), plate(Point(0, 0).buffer(3.90, 40).difference(Point(0, 0).buffer(2.1, 30)), 2.86, 2.95, 'satfloor2', ink=180, line=0, hull=0), curb(3.42, box2(.05, .05, .01), 0, 360, 2.62, 'sattealdk', 48, ink=180, line=.5))
     for i in range(10): a = -90+18+i*36; F = out(K, 3.0, a, 2.68); W.add(F, front(crect(-.42, .42, -.15, .15, .07), -.03, .0, 'satglow', glow=1, ink=180, hull=0).rot('x', 90).move(0, 0, .0).set(line=.8)); i % 2 or W.lamp(K, pol(2.7, a, 2.35), 4.6, .85)
-    for a in (-142, -38, 24, 90, 156): W.add(K, tube([pol(3.02, a, 1.04), pol(3.02, a, 2.72)], .055, 'sattealdk', 8, ink=180), torus(.075, .022, 'satbrass', 10, 4).move(*pol(3.02, a, 1.06)))
+    for a in (-142, -38, 24, 90, 203): W.add(K, tube([pol(3.02, a, 1.04), pol(3.02, a, 2.72)], .055, 'sattealdk', 8, ink=180), torus(.075, .022, 'satbrass', 10, 4).move(*pol(3.02, a, 1.06)))
     # the pass: where things wait to be carried, under a row of small hot lamps
     W.add(K, curb(3.02, box2(.30, .045, .012), -136, -72, 1.40, 'satcream', 14), *[tube([pol(3.02, a, 1.04), pol(3.02, a, 1.41)], .02, 'satbrass', 5, ink=180) for a in (-134, -112, -96, -74)])
     for a in (-131, -118, -105, -76): W.add(K.sub(*pol(3.14, a)[:2], 0, 1.92), *lampion(.17, 'satbrass', .56, n=8)); W.lamp(K, pol(3.2, a, 1.80), 2.2, .55); W.glowat(K, pol(3.14, a, 1.92), .42, c='#ffb060')
@@ -189,7 +189,7 @@ def kitchen_(W, K):
         p = pol(2.35, a, 2.66); k = i % 4; W.add(K.sub(p[0], p[1], a, 0), tube([(0, 0, 2.70), (0, 0, 2.46)], .008, 'satbrass', 4, ink=180), *([cyl(.15, .05, 'metaldk', 12).rot('x', 90).move(0, 0, 2.18), box(.03, .02, .16, 'wood').move(0, 0, 2.31)] if k == 0 else [lathe([(.02, 0), (.10, .03), (.14, .10), (.13, .10)], 'chrome', 12, caps=(True, False), smooth=40).rot('x', 90).move(0, 0, 2.24), box(.02, .02, .14, 'chrome').move(0, 0, 2.32)] if k == 1 else [cyl(.10, .14, 'coral', 12, .11).move(0, 0, 2.20), torus(.10, .010, 'chrome', 12, 4).rot('x', 90).move(0, 0, 2.36)] if k == 2 else [gball(1, 'chrome', 9, 6, sq=(.05, .05, .04)).move(0, 0, 2.05), cyl(.010, .34, 'chrome', 5).move(0, 0, 2.08)]))
     W.add(K, rail(2.35, 0, 360, 2.67, .016, 'satbrass', 41, 5))
     # work going on, all round the inside of the counter
-    for a, c in ((-12, 'dough'), (4, 'dough'), (118, 'pep'), (134, 'leek'), (150, 'cheese'), (60, 'tooth')): W.add(K.sub(*pol(2.92, a)[:2], a, 1.05), lathe([(.08, 0), (.13, .09), (.12, .09), (.07, .02)], 'satcream', 12, smooth=40), gball(1, c, 9, 6, sq=(.10, .10, .055)).move(0, 0, .07).set(line=0))
+    for a, c in ((-12, 'dough'), (4, 'dough'), (114, 'pep'), (48, 'leek'), (38, 'cheese'), (60, 'tooth')): W.add(K.sub(*pol(2.92, a)[:2], a, 1.05), lathe([(.08, 0), (.13, .09), (.12, .09), (.07, .02)], 'satcream', 12, smooth=40), gball(1, c, 9, 6, sq=(.10, .10, .055)).move(0, 0, .07).set(line=0))
     W.add(K.sub(*pol(2.92, 24)[:2], 24, 1.05), *[cyl(.24, .03, 'metal', 14).move(0, 0, .042*i) for i in range(6)], ); W.add(K.sub(*pol(2.90, -26)[:2], -26, 1.05), box(.42, .62, .03, 'wood'), cyl(.045, .46, 'woodlt' if 'woodlt' in IDX else 'sattable', 8).rot('x', 90).move(.06, .23, .075), gball(1, 'dough', 12, 6, sq=(.15, .15, .05)).move(-.08, 0, .06).set(line=0))
     for i in range(3): W.add(K.sub(*pol(2.92, 78+i*11)[:2], 78+i*11, 1.05), cyl(.055, .22, ('petal', 'neonamber', 'lime')[i], 10, .05), cyl(.03, .06, 'chrome', 8).move(0, 0, .22), box(.10, .02, .02, 'chrome').move(-.05, 0, .27))
     # the dome on top, with the moon-pizza on it, back and front
@@ -217,7 +217,7 @@ def kitchen_(W, K):
     e = P[-1]; W.add(K.sub(e[0]-.35, e[1]-.62, -50), plate(Polygon(rrect(1.3, 1.15, .28, 4)), 0, .05, 'satseatlt' if 'satseatlt' in IDX else 'satteallt', ink=40), plate(Polygon(rrect(.95, .8, .2, 4)), .05, .055, 'satcream', ink=60, hull=0, line=.6))
     # stools, and the drinks, which play a tune whether you wanted one or not
     W.stools = []
-    for i in range(9): a = 62+i*13.2; F = into_(K, 3.88, a); W.add(F, *stool_()); W.ccyl(F, 0, 0, .20, 0, .66, 'low'); W.stools.append(dict(p=g3(F.pt(0, 0, .70)), yaw=round(math.radians(F.dir()), 4)))
+    for i in range(8): a = 62+i*13.2; F = into_(K, 3.88, a); W.add(F, *stool_()); W.ccyl(F, 0, 0, .20, 0, .66, 'low'); W.stools.append(dict(p=g3(F.pt(0, 0, .70)), yaw=round(math.radians(F.dir()), 4)))
     fizz(W, out(K, 3.30, 186)); W.anchor('kitchen', K); W.anchor('nino_', K, pol(2.25, -96, .10), 0)
 TILT, BZ, CH = 10.5, 3.74, -60
 def stool_(): return Grp([lathe([(.20, 0), (.19, .04), (.05, .08), (.04, .60)], 'satbrass', 12, smooth=40, ink=60), torus(.13, .014, 'satbrass', 12, 4).move(0, 0, .24), cyl(.215, .11, 'satred', 14, bev=.035, smooth=30).move(0, 0, .60)])
@@ -228,6 +228,10 @@ def fizz(W, F):
         x = -1.0+i*.25; h = .62+.62*math.sin(math.pi*(i+.5)/9)**1.4+(.10 if i % 2 else 0); c = ('coral', 'neonamber', 'lime', 'aqua', 'sky', 'petal3', 'petal', 'foam', 'mustard')[i]
         W.add(F, cyl(.092, h, c, 12, glow=.35).move(x, 0, 1.72).set(line=0), torus(.095, .016, 'satbrass', 12, 5).move(x, 0, 1.74), torus(.095, .016, 'satbrass', 12, 5).move(x, 0, 1.72+h), lathe([(.05, 0), (.06, .10), (.12, .22), (.135, .24)], 'satbrass', 12, caps=(True, False), smooth=40).move(x, 0, 1.72+h), tube([(x, -.18, 1.48), (x, -.34, 1.50), (x, -.36, 1.40)], .018, 'satbrass', 5, ink=180), bevel(box(.10, .09, .035, 'satcream' if i % 2 == 0 else 'sattealdk'), .01).move(x, -.24, 1.20))
     W.lamp(F, (0, -.9, 1.7), 3.2, .5); W.anchor('fizz', F, (0, -.80, 0)); W.anchor('fizztaps', F, (0, -.36, 1.36))
+    # round the back, where somebody who works here can get at it: happy, thinking, and one that bites
+    W.add(F, box(1.02, .19, .022, 'chrome', ink=40).move(-.56, .345, 1.05), front(crect(-1.02, -.10, 1.40, 1.64, .05), .148, .175, 'satcream', ink=34))
+    for i, c in enumerate(('petal2', 'satteallt', 'lime')):
+        x = -.86+i*.30; W.add(F, tube([(x, .14, 1.52), (x, .29, 1.545), (x, .345, 1.50), (x, .345, 1.405)], .024, 'satbrass', 7, ink=120), cyl(.034, .03, 'satbrass', 9).move(x, .345, 1.385), tube([(x, .24, 1.55), (x, .25, 1.70)], .012, 'satbrass', 5, ink=180), gball(1, c, 11, 7, sq=(.045, .045, .058)).move(x, .252, 1.74)); W.anchor(f'sattap{i}', F, (x, .345, 1.072))
 def host(W):
     """Ms. Ledger's. The book has everybody in it, going back to before there were tables"""
     F = S.sub(-2.75, -3.75, 58); W.add(F, plate(Polygon(rrect(.86, .60, .14, 3)), 0, .08, 'sattealdk', ink=40), stack_box(.62, .40, .08, 1.02), bevel(box(.80, .52, .05, 'satcream'), .015).rot('x', 13).move(0, 0, 1.05), box(.50, .32, .04, 'paper').rot('x', 13).move(0, -.02, 1.10), front(at(circ(.17, 16), 0, .60), -.225, -.19, 'satbrass', ink=60), *pizzaface(.13, ring_=False).move(0, -.16, .60), tube(bez([(.30, .12, 1.08), (.40, .16, 1.62), (.24, .06, 1.84), (.10, -.04, 1.74)], 9), .014, 'satbrass', 5, ink=180), *lampion(.12, n=8).move(.10, -.04, 1.58)); W.lamp(F, (.1, -.1, 1.5), 2.6, .5); W.add(F, bevel(box(.72, .52, .20, 'sattealdk'), .02).move(0, .66, 0), box(.64, .44, .012, 'satred', hull=0).move(0, .66, .20)); W.cbox(F, 0, .66, .72, .52, 0, .21, 'low'); W.cbox(F, 0, 0, .84, .56, 0, 1.15, 'low'); W.line(F, [(0, -.17, 1.105), (0, .13, 1.175)], .7); W.anchor('host', F, (0, .62, 0), 0); W.anchor('hostfront', F, (0, -1.0, 0))

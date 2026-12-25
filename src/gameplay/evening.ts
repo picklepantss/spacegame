@@ -41,7 +41,7 @@ export class Evening {
   constructor(private G: Game, private L: Perigee, private U: Upstairs) { this.top = new Spread(U.ring); this.service = new Service(this.house()) }
   get you() { return this.G.player }
   /** he's sat down with them. While he has, nobody else's conversation is any of his business, except whoever's in here */ dining = false; heard: Set<Guest> | null = null
-  /** is anybody in a position to listen? */ private get open() { const m = this.G.mode; return m === 'play' || m === 'title' || (this.dining && m === 'talk') }
+  /** is anybody in a position to listen? */ private get open() { const m = this.G.mode; return m === 'play' || m === 'title' || ((this.dining || this.word) && m === 'talk') } /** he's having a word with somebody, standing up */ word = false
 
   async load() {
     const { L, G } = this, slow = () => new Promise<void>(ok => setTimeout(ok, 8)); await L.crowd.things.load(); await Promise.all([...new Set(Object.values(PEOPLE).map(p => p.kind))].map(kindOf)); let n = 0
@@ -55,7 +55,7 @@ export class Evening {
 
   // ---------------------------------------------------------------- places, please
   /** so many out from the middle of the room, and at such a bearing. South is the way in */
-  private mid(x: number, z: number, y = 0) { const c = this.U.c; return V(c.x + x, c.y + y, c.z + z) }
+  mid(x: number, z: number, y = 0) { const c = this.U.c; return V(c.x + x, c.y + y, c.z + z) }
   /** onto a chair that's going round */
   seat(g: Guest, slot: number, k: number, top: number) {
     const U = this.U, c = (U.data.ring.seats as { p: number[]; yaw: number; slot: number; k: number; fit?: string }[]).find(q => q.slot === slot && q.k === k)!, q = V(c.p[0], 0, c.p[2]), f = U.podium(q), r = g.e.root, small = clamp((0.80 - g.e.size) * 0.55, 0, 0.20); U.out(q, r.position); r.position.y = U.y + f; r.rotation.y = c.yaw + U.a
@@ -91,7 +91,7 @@ export class Evening {
     on('ledger', -3.28, 3.42, 1.01, 'off'); on('basil', KITCHEN[0] - 0.4, KITCHEN[1] - 2.25, Math.PI, 'off'); H.basil.idle = polishes(); H.ledger.idle = writes(); H.lumley.idle = droops(); H.dibs.idle = bobs(); H.mabel.idle = folds()
     const n = this.nino; n.away = hour === 'late'; n.put(this.U.c.x + 0.17, this.U.y + 0.10, this.U.c.z - 0.36, 0); n.home = 0; n.a.root.visible = !n.away; this.disc.visible = !n.away; const v = this.verbatim; v.away = false; v.at(this.mid(-4.6, 0.9), 0.6); v.tray = 'drinks'; v.mood = 'plain'; U.riders.add(v.root)
     this.busy = 6; this.began = 0; for (const g of [...this.by.values()]) if (g.e.shown) g.e.tick(0.05); this.lamps(1)
-  } seven!: Sit; began = 0
+  } seven!: Sit; began = 0; /** he's at the counter, not the table */ bar = false
   /** a table, and everybody at it */
   private table(id: string, b: Booth) {
     const U = this.U, kind = (U.data.ring.slots as { kind: keyof typeof TOPS }[])[b.slot].kind, h = TOPS[kind], along = kind === 'two' ? (b.seats[0] < 2 ? 1.10 : -1.10) : kind === 'odd' ? 0.35 : 0, out = kind === 'two' ? 0.92 : 0, who = b.who.map((w, i) => { const g = this.by.get(w)!; g.e.shown = true; this.seat(g, b.slot, b.seats[i], kind === 'odd' && i === 0 ? 1.15 : h); return g }), s = this.gather(id, who, b.o, true), mid = kind === 'long' ? long(2.468) : U.place(b.slot, out, along, h); s.cup = b.cup ?? null
@@ -135,7 +135,7 @@ export class Evening {
     // from the street you can only make out the ones by the window
     if (inn !== this.wasIn) { this.wasIn = inn; for (const h of Object.values(this.hands)) if (!h.off) h.g.e.shown = inn; for (const s of this.sits) if (!s.ring) for (const g of s.who) g.e.shown = inn; this.nino.a.root.visible = inn && !this.nino.away; this.disc.visible = inn && !this.nino.away; this.top.on = this.hatch.on = this.loose.on = inn; for (const g of this.seven.who) g.e.shown = inn; /* who are also, at this moment, down there */ this.seven.party.on = inn; for (const s of this.solids) s.off = !inn } if (on !== this.wasOn) { this.wasOn = on; for (const s of this.sits) if (s.ring && s !== this.seven) { for (const g of s.who) g.e.shown = on; s.party.on = on } } if (!on) return
     for (const s of this.sits) { if (s.ring) U.out(s.mid, s.at); s.d = inn ? s.at.distanceTo(me.pos) : 99 }
-    if ((this.look -= dt) < 0) { this.look = 0.4; const L = [...this.sits].sort((a, b) => a.d - b.d); L.forEach((s, i) => { const E = s.party.ears, dine = this.dining, open = inn && (G.mode === 'play' || dine); E.near = dine ? (s === this.seven ? 0.9 : clamp(0.9 - s.d / 9, 0, 0.24)) : open ? (i < 2 && s.d < 5.5 && G.ui.voices < 3 ? clamp(1.35 - s.d / 5.5, 0.31, 1) : clamp(0.9 - s.d / 9, 0, 0.24)) : 0; E.face = open && !dine && i < 2 && s.d < 5 && me.a.root.visible ? me.a.bonePos('head').add(V(0, 0.15, 0)) : null }) }
+    if ((this.look -= dt) < 0) { this.look = 0.4; const L = [...this.sits].sort((a, b) => a.d - b.d); L.forEach((s, i) => { const E = s.party.ears, dine = this.dining, open = inn && (G.mode === 'play' || dine); E.near = dine ? (s === this.seven && !this.bar ? 0.9 : clamp(0.9 - s.d / 9, 0, 0.24)) : open ? (i < 2 && s.d < 5.5 && G.ui.voices < 3 ? clamp(1.35 - s.d / 5.5, 0.31, 1) : clamp(0.9 - s.d / 9, 0, 0.24)) : 0; E.face = open && !dine && i < 2 && s.d < 5 && me.a.root.visible ? me.a.bonePos('head').add(V(0, 0.15, 0)) : null }) }
     for (const s of this.sits) s.party.update(dt); for (const k of Object.keys(this.bodies) as Friend[]) { const b = this.bodies[k]; if (b.shown) b.tick(dt) } if (!inn) return
     this.top.update(dt); this.hatch.update(dt); this.loose.update(dt); const Vb = this.verbatim, feet = this.who; feet.length = 0; feet.push({ p: me.pos }); if (!Vb.away) feet.push({ p: Vb.p }); this.service.update(dt, feet); for (const h of Object.values(this.hands)) { if (h.off) continue; if (!this.service.hands.includes(h)) { h.mind(feet, dt); h.update(dt) } if (!h.lifted) { const p = h.p, f = this.floor(p); p.y = damp(p.y, f, 14, dt) } }
     if (!Vb.away) { if (!Vb.lifted) Vb.p.y = damp(Vb.p.y, this.floor(Vb.p), 14, dt); Vb.update(dt) } if (!this.nino.away) { this.nino.update(x) } this.bodiesInTheWay(); if ((this.hum -= dt) < 0) { this.hum = rnd(0.12, 0.5) * (this.hour === 'full' ? 1 : 5); this.clatter() }

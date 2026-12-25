@@ -5,7 +5,7 @@ import { CAST } from './shadow'
 
 export type Thing = 'mug' | 'glass' | 'fork' | 'slice' | 'paper' | 'book' | 'ladle' | 'phone' | 'game' | 'knit' | 'menu' | 'tray' | 'drinks' | 'balloon' | 'can' | 'bag' | 'box' | 'bins'
   | 'pizza' | 'pizza5' | 'pizza2' | 'pan' | 'cake' | 'flames' | 'bread' | 'jug' | 'candle' | 'margherita' | 'melt' | 'soup' | 'wobbler' | 'horizon' | 'comet' | 'lasagne' | 'chips' | 'sundae' | 'plate' | 'crumbs' | 'plates' | 'cloche' | 'sign' | 'present' | 'pad' | 'pencil' | 'cloth' | 'spoon' | 'crayon'
-  | 'margherita2' | 'margherita3' | 'melt2' | 'melt3' | 'comet2' | 'comet3' | 'lasagne2' | 'lasagne3' | 'sundae2' | 'sundae3' | 'pizza1' | 'minute' | 'strand' | 'soup2' | 'soup3' | 'wobbler2' | 'wobbler3' | 'chips3' | 'chips1' | 'chips0' | 'chip' | 'spoon2'
+  | 'margherita2' | 'margherita3' | 'melt2' | 'melt3' | 'comet2' | 'comet3' | 'lasagne2' | 'lasagne3' | 'sundae2' | 'sundae3' | 'pizza1' | 'minute' | 'strand' | 'soup2' | 'soup3' | 'wobbler2' | 'wobbler3' | 'chips3' | 'chips1' | 'chips0' | 'chip' | 'spoon2' | 'fizz1' | 'fizz2' | 'fizz3' | 'cherry' | 'brolly' | 'gherkin'
 /** on: which bone. at and turn: how it sits there, in that bone's own terms. level: whatever the hand's up to, this end stays up */
 export interface Held { what: Thing; on: string; at?: [number, number, number]; turn?: [number, number, number]; level?: boolean; size?: number }
 interface Lot { body: THREE.InstancedMesh; ink: THREE.InstancedMesh | null; n: number }
