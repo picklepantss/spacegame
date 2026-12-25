@@ -8,20 +8,22 @@ import type { Collide, Solid } from '../world/collide'
 import { CUTS, CUT_F, OUTS, U } from './shared'
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
-const all = new Set<THREE.Material>(), NEEDS = ['uCut', 'uCutK', 'uCutY', 'uCutX', 'uCutZ', 'uCutB', 'uCutD', 'uCutO', 'uCutR', 'uCutW'] as const; let cutting = false
-const wired = (f: string, line: boolean) => `#ifdef CUT\n${CUT_F}\n#endif\n` + f.replace(/void\s+main\s*\(\s*\)\s*\{/g, `void main() {\n#ifdef CUT\n  ${line ? 'if (cutaway()) { gl_FragColor = vec4(0.055, 0.045, 0.080, 1.0); return; }' : 'cutaway();'}\n#endif\n`)
+const all = new Set<THREE.Material>(), NEEDS = ['uCut', 'uCutK', 'uCutY', 'uCutX', 'uCutZ', 'uCutB', 'uCutD', 'uCutH', 'uCutO', 'uCutR', 'uCutW'] as const; let cutting = false
+const soft = new WeakSet<THREE.Material>()
+/* the real main() is still in there. It only gets asked about dots that are left */
+const wired = (f: string, line: boolean, smooth: boolean) => `#ifdef CUT\n${CUT_F}\n#define main cutMain\n#endif\n${f}\n#ifdef CUT\n#undef main\nvoid main() { float ink = cutaway(); cutMain(); ${line ? 'gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.055, 0.045, 0.080), ink);' : ''} ${smooth ? 'gl_FragColor.a = cutA;' : ''} }\n#endif\n`
 /** scenery that can be cut through. It costs a phone something to be able to, so only while it's wanted. line: draw the edge of the cut */
 export function cuttable<T extends THREE.ShaderMaterial>(m: T, line = true): T {
-  for (const k of NEEDS) m.uniforms[k] = U[k]; m.fragmentShader = wired(m.fragmentShader, line); return enrol(m)
+  for (const k of NEEDS) m.uniforms[k] = U[k]; if (!m.transparent) soft.add(m); m.fragmentShader = wired(m.fragmentShader, line, soft.has(m)); return enrol(m)
 }
-function enrol<T extends THREE.Material>(m: T): T { if (cutting) m.defines = { ...m.defines, CUT: 1 }; all.add(m); m.addEventListener('dispose', () => all.delete(m)); return m }
+function enrol<T extends THREE.Material>(m: T): T { if (cutting) { m.defines = { ...m.defines, CUT: 1 }; m.alphaToCoverage = soft.has(m) } all.add(m); m.addEventListener('dispose', () => all.delete(m)); return m }
 /** the same for something printed and stuck to a wall */
-export function cuttablePrint<T extends THREE.Material>(m: T): T { m.onBeforeCompile = sh => { for (const k of NEEDS) sh.uniforms[k] = U[k]; sh.fragmentShader = wired(sh.fragmentShader, false) }; return enrol(m) }
+export function cuttablePrint<T extends THREE.Material>(m: T): T { m.onBeforeCompile = sh => { for (const k of NEEDS) sh.uniforms[k] = U[k]; sh.fragmentShader = wired(sh.fragmentShader, false, false) }; return enrol(m) }
 /** but not this. It may hang from the ceiling, but it's one of the cast */
 export function keep(root: THREE.Object3D) { root.traverse(o => { const q = o as THREE.Mesh, m = q.material as THREE.ShaderMaterial | undefined; if (!m || !all.has(m)) return; let k = kept.get(m); if (!k) { const { CUT: _, ...defines } = m.defines ?? {}; kept.set(m, (k = new THREE.ShaderMaterial({ name: m.name, side: m.side, transparent: m.transparent, depthWrite: m.depthWrite, vertexShader: m.vertexShader, fragmentShader: m.fragmentShader, uniforms: { ...m.uniforms }, defines }))) } q.material = k }) }
 const kept = new Map<THREE.Material, THREE.ShaderMaterial>()
 /** get every material ready to be cut, or back to not having to think about it */
-export function setCut(on: boolean) { if (on === cutting) return; cutting = on; for (const m of all) { m.defines ??= {}; if (on) m.defines.CUT = 1; else delete m.defines.CUT; m.needsUpdate = true } }
+export function setCut(on: boolean) { if (on === cutting) return; cutting = on; for (const m of all) { m.defines ??= {}; if (on) m.defines.CUT = 1; else delete m.defines.CUT; m.alphaToCoverage = on && soft.has(m); m.needsUpdate = true } }
 
 interface Side { n: THREE.Vector3; /** where the room stops, along that */ s: number; /** and where the outside starts */ o: number; /** how far whatever hangs on it sticks out: skirting and picture frames, or a row of coats */ deep: number }
 interface Room { p: number[][]; y0: number; y1: number; sides: Side[]; /** the whole house it's in: x, z, x, z */ box: number[]; /** where the ceiling is */ lid: number }
@@ -36,6 +38,7 @@ type Way = (a: THREE.Vector3, b: THREE.Vector3) => number
 export class Cutaway {
   private rooms: Room[]; private at: Room | null = null; private cuts: Cut[] = []; private outs: Out[] = []; private tall: Solid[]; private T = 0; private need = 0; private clear = 9; private hit: THREE.Vector3 | null = null; private floor = 0; private off = 9; private box = [0, 0, 0, 0]; private was = V()
   /** the camera can stand where it likes */ on = false
+  /** one whole side off the house, to see everybody at once: which way it faced, how far along that to cut, and somewhere inside. low: how much less of downstairs to take off, and how far up downstairs goes */ side: { n: THREE.Vector3; d: number; in: THREE.Vector3; low: { y: number; d: number } } | null = null
   constructor(rooms: { p: number[][]; y0: number; y1: number }[] | undefined, private col: Collide, scenery: Iterable<[string, THREE.Object3D]>) {
     this.rooms = (rooms ?? []).map(r => { const X = r.p.map(q => q[0]), Z = r.p.map(q => q[1]); return { ...r, sides: this.measure(r), box: [Math.min(...X), Math.min(...Z), Math.max(...X), Math.max(...Z)], lid: r.y1 } })
     for (let more = true; more;) { more = false; for (const a of this.rooms) for (const b of this.rooms) { const A = a.box, B = b.box; if (A === B || A[0] > B[2] + 0.3 || B[0] > A[2] + 0.3 || A[1] > B[3] + 0.3 || B[1] > A[3] + 0.3) continue; const u = [Math.min(A[0], B[0]), Math.min(A[1], B[1]), Math.max(A[2], B[2]), Math.max(A[3], B[3])]; for (const r of this.rooms) if (r.box === A || r.box === B) r.box = u; more = true } }
@@ -70,9 +73,11 @@ export class Cutaway {
   private room(p: THREE.Vector3, was: Room | null = null) { let b: Room | null = null, w = 0; for (const r of this.rooms) { const d = this.holds(r, p) + (r === was ? 0.25 : 0); if (d > w && this.holds(r, p) > 0) { w = d; b = r } } return b }
   /** him: where he's standing. eye: where the camera is. way: how clear it is between two places */
   update(dt: number, him: THREE.Vector3, eye: THREE.Vector3, want: boolean, way: Way) {
+    for (const c of this.cuts) c.on = false
+    if (this.side) { const s = this.side, r = this.room(s.in); setCut(true); this.on = true; this.off = 0; this.at = null; this.floor = this.col.floor(s.in, 0.3); /* the washing's out of the way as well */ if (r) { const b = r.box, n = s.n, g = 5; this.box = [b[0] + Math.min(0, n.x * g), b[1] + Math.min(0, n.z * g), b[2] + Math.max(0, n.x * g), b[3] + Math.max(0, n.z * g)] } this.outs = []; const c = this.put(s.n, s.d, 'side'); this.fade(dt); c.d = s.d; return }
     /* on the stairs, he belongs to whichever floor his knees are on */ const y = him.y + (this.at && this.at.y0 > him.y ? 0.86 : 0.72), mine = this.room(V(him.x, y, him.z), this.at), its = this.room(V(eye.x, y, eye.z)); this.at = mine
     this.on = this.rooms.length > 0 && (!!mine || (this.on && !!its)); this.off = this.on ? 0 : this.off + dt; if (this.on) setCut(true); else if (this.off > 1.5) setCut(false)
-    const under = this.col.floor(V(him.x, him.y + 0.1, him.z), 0.3), here = mine ?? its; this.floor = this.off > 0.5 ? under : damp(this.floor, under, 12, dt); if (here) this.box = here.box; for (const c of this.cuts) c.on = false; if (!this.on || !want) for (const o of this.outs) o.on = false
+    const under = this.col.floor(V(him.x, him.y + 0.1, him.z), 0.3), here = mine ?? its; this.floor = this.off > 0.5 ? under : damp(this.floor, under, 12, dt); if (here) this.box = here.box; if (!this.on || !want) for (const o of this.outs) o.on = false
     if (this.on && want) {
       const look = (this.T -= dt) < 0; if (look) { this.T = 0.07; this.look(him, eye, way); if (mine?.sides.some(s => s.deep > 0.2 && s.n.x * eye.x + s.n.z * eye.z > s.s - s.deep)) this.need = 1 } const v = Math.hypot(him.x - this.was.x, him.z - this.was.z) / Math.max(dt, 1e-3); this.was.copy(him); /* don't go putting walls back while everybody's standing still */ this.clear = this.need ? 0 : this.clear + (v > 0.4 || this.clear < 0.1 ? dt : 0)
       if (this.clear < 1.4) {
@@ -85,6 +90,9 @@ export class Cutaway {
       }
       const r = mine ?? its; if (r && eye.y > r.lid - 0.1) this.put(V(0, 1, 0), r.lid, 'top'); if (look) this.furniture(him, eye)
     }
+    this.fade(dt)
+  }
+  private fade(dt: number) {
     for (const o of this.outs) o.k = clamp(o.k + (o.on ? dt : -dt) / 0.16, 0, 1); this.outs = this.outs.filter(o => o.k > 0 || o.on)
     for (const c of this.cuts) { c.k = clamp(c.k + (c.on ? dt : -dt) / 0.16, 0, 1); c.d = c.k < 0.05 ? c.to : damp(c.d, c.to, c.to < c.d ? 14 : 5, dt) } this.cuts = this.cuts.filter(c => c.k > 0 || c.on)
   }
@@ -127,10 +135,11 @@ export class Cutaway {
   /** tell the shaders. w, h: the picture, in its own dots */
   aim(cam: THREE.PerspectiveCamera, w: number, h: number, him: THREE.Vector3) {
     const k = U.uCutK.value, on = this.cuts.length + this.outs.length > 0; this.rest(); if (!on) return
+    if (this.side) U.uCutH.value.set(this.side.low.y, this.side.low.d)
     const m = cam.matrixWorld.elements, c = cam.position, ty = Math.tan((cam.fov * Math.PI) / 360), tx = ty * cam.aspect, right = V(m[0], m[1], m[2]), up = V(m[4], m[5], m[6]), f = V(-m[8], -m[9], -m[10])
     /* a flat cut, as the picture sees it: how far a dot is past it, from where it is on the screen and how deep */ const flat = (n: THREE.Vector3, d: number, o: THREE.Vector4) => o.set(n.dot(c) - d, n.dot(f) - n.dot(right) * tx - n.dot(up) * ty, (2 * tx * n.dot(right)) / w, (2 * ty * n.dot(up)) / h)
-    const L = [...this.cuts].sort((a, b) => b.k - a.k).slice(0, CUTS); L.forEach((q, i) => { flat(q.n, q.d, U.uCut.value[i]); k[i] = q.k; U.uCutU.value[i] = q.deep }); [...this.outs].sort((a, b) => b.rank - a.rank).slice(0, OUTS).forEach((o, i) => { U.uCutO.value[i].set(o.s.x, o.s.z, o.w, o.d); U.uCutR.value[i].set(o.c, o.q, o.k); U.uCutW.value[i].copy(o.wall) }); flat(V(0, 1, 0), this.floor + 0.045, U.uCutY.value); flat(V(1, 0, 0), 0, U.uCutX.value); flat(V(0, 0, 1), 0, U.uCutZ.value); const b = this.box, e = V(him.x, him.y + 1.1, him.z).sub(c).dot(f); U.uCutB.value.set(b[0] - 0.8, b[1] - 0.8, b[2] + 0.8, b[3] + 0.8); U.uCutD.value = Math.max(0.01, e); U.uCutP.value = Math.max(0.01, e - 0.5)
+    const L = [...this.cuts].sort((a, b) => b.k - a.k).slice(0, CUTS); L.forEach((q, i) => { flat(q.n, q.d, U.uCut.value[i]); k[i] = q.k; U.uCutU.value[i] = q.deep }); [...this.outs].sort((a, b) => b.rank - a.rank).slice(0, OUTS).forEach((o, i) => { U.uCutO.value[i].set(o.s.x, o.s.z, o.w, o.d); U.uCutR.value[i].set(o.c, o.q, o.k); U.uCutW.value[i].copy(o.wall) }); flat(V(0, 1, 0), this.floor + 0.045, U.uCutY.value); flat(V(1, 0, 0), 0, U.uCutX.value); flat(V(0, 0, 1), 0, U.uCutZ.value); const b = this.box, e = V(him.x, him.y + 1.1, him.z).sub(c).dot(f); U.uCutB.value.set(b[0] - 0.8, b[1] - 0.8, b[2] + 0.8, b[3] + 0.8); U.uCutD.value = this.side ? 0 : Math.max(0.01, e); U.uCutP.value = this.side ? 0 : Math.max(0.01, e - 0.5)
   }
   /** for pictures that aren't of the room */
-  rest() { U.uCutK.value.fill(0); U.uCutP.value = 0; for (const r of U.uCutR.value) r.z = 0 }
+  rest() { U.uCutK.value.fill(0); U.uCutH.value.set(0, 0); U.uCutP.value = 0; for (const r of U.uCutR.value) r.z = 0 }
 }

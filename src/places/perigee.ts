@@ -2,6 +2,7 @@ import { Ends } from '../gameplay/operators'
 import { Operator } from '../life/operator'
 import * as THREE from 'three'
 import { dress, loadGLB, track } from '../core/assets'
+import { lerp, rad, smooth } from '../core/math'
 import { guiltyPlunk, oldStory, sideEye, yawns } from '../acting/scenes'
 import { Bench, Dough, Dreel, Fenn, Gerald, Nino, Oort, Rope, Vander } from '../characters/cast'
 import { Ctx, Npc, Path } from '../characters/npc'
@@ -14,7 +15,8 @@ import { Guests } from '../gameplay/guests'
 import { Street } from '../gameplay/street'
 import { Home } from '../home/home'
 import { Household } from '../home/household'
-import { settle } from '../home/six'
+import { overture } from '../home/overture'
+import { settle, six } from '../home/six'
 import type { Resident } from '../life/resident'
 import { booth } from '../gameplay/travel'
 import { casts } from '../render/shadow'
@@ -68,7 +70,15 @@ export class Perigee extends Place {
   }
   recall() { restore(this.game, this) }
   /** the house from the lane, for the front of the box */
-  titleShot() { const G = this.game, w = innerWidth / innerHeight, tall = w < 0.9; G.rig.shift = 0; G.rig.frame(tall ? V(-42.6, 1.7, 2.4) : V(-43.0, 2.0, 1.2), tall ? V(-43.7, 4.1, -14) : V(-43.4, 2.9, -20), { fov: tall ? 62 : 54, secs: 0, wide: 0.5 }) }
+  /** the first thing anybody sees: number six with one side off it, and everybody in */
+  titleShot() {
+    const G = this.game, a = innerWidth / innerHeight, k = smooth(0.7, 1.6, a), fov = lerp(60, 41, k), t = Math.tan(rad(fov / 2)), span = lerp(0.97, 0.56, k), D = 6.3 / (t * a * span), off = t * a * D * (1 - span) * 0.94 * k, up = lerp(2.0, 0.1, k) * t * D * 0.1, c = six(-12.55, 0, 6.5)
+    G.open.side = { n: V(0, 0, 1), d: c.z, in: six(-11, 0.4, 5.5), low: { y: 2.72, d: 1.6 } }; G.rig.shift = 0
+    G.rig.frame(V(c.x + lerp(-1.9, 0.6, k), lerp(6.4, 5.0, k), c.z + D), V(c.x - off, 3.5 + up, c.z), { fov, secs: 0, wide: 0.1 })
+    G.ui.least = 0.92
+  }
+  /** curtain up */
+  overture() { const G = this.game; if (G.dir.running('overture')) return; void G.dir.run('overture', overture(G, this, G.diary.fresh)); G.dir.update(0) }
   story() { story(this.game, this); lane(this.game, this); this.home.story(); booth(this.game, this, this.ends); this.guests.meetings(); for (const f of this.street.talks) f(); this.sat?.story() }
   interrupt(n: Npc, also?: Npc) { this.kin.interrupt(n); if (also) this.kin.interrupt(also); this.street.interrupt(n, also) }
   used(s: Spot) { this.street.pal.used(s.id, s.who) }
@@ -78,7 +88,7 @@ export class Perigee extends Place {
   /** at home, with the wall between him and the lane. The window doesn't count */
   get lofty() { return !!this.sat?.in }
   get shutIn() { return !!this.sat?.in || !!this.home?.in && this.game.player.seat?.how !== 'lean' }
-  muffled(n: Npc) { if (this.sat?.in) return n !== this.sat.eve.nino; return this.shutIn && !this.kin.within(n.pos) && n.near > 2.2 && !(n.near < 6 && this.town.autos.get('front6')!.open > 0.5) }
+  muffled(n: Npc) { if (this.game.open.side) return false; if (this.sat?.in) return n !== this.sat.eve.nino; return this.shutIn && !this.kin.within(n.pos) && n.near > 2.2 && !(n.near < 6 && this.town.autos.get('front6')!.open > 0.5) }
   async drink(v: string) { const G = this.game; G.diary.did('can'); const c = G.bits.get('can')!.clone(); c.scale.setScalar(1.15); const p = this.town.at(v + 'can'); this.town.vendT[v === 'vend1' ? 0 : 1] = 1.6; G.sound.clunk(p); G.player.take(c, 'drink'); await G.wait(1.5) }
   goal() { const q = this.game.quest; return q.hummed ? 'Nothing needs doing. Something behind the hatch knows the tune.' : q.done ? 'Dolores is home. She mentioned a round door at the end of the alley.' : q.found === 3 ? 'All of Dolores is in your backpack. Take her back to Nino at Saturnino\u2019s.' : q.met ? `Find Nino\u2019s runaway sourdough (${q.found} of 3). She likes a view, a swing and her programmes.` : 'Nothing much on. Somebody is shouting at a jar in Saturnino\u2019s.' }
   inside() { const s = this.town.at('shop'), y = this.town.yaw('shop'), d = this.game.player.pos.clone().sub(s), x = d.x * Math.cos(y) - d.z * Math.sin(y), z = d.x * Math.sin(y) + d.z * Math.cos(y); return Math.abs(x) < 5.4 && Math.abs(z) < 4.3 }
@@ -87,7 +97,7 @@ export class Perigee extends Place {
   movers(): Mover[] { return [{ p: this.cast.scooter.pos, r: 0.5 }, ...(this.out?.movers() ?? [])] }
   ignores(n: Npc, p: THREE.Vector3) { const c = this.cast; return n === c.gerald || (n === c.vander && p === c.gerald.pos) }
   asleep(n: Npc) { if (n instanceof Dough && n.state === 'gone') { n.solid.off = true; return true } return false }
-  visible(n: Npc, d: number) { if (n.away) return false; if (this.sat?.in) { const c = this.cast; return d < (this.game.input.touch ? 0 : 30) && ![c.bench.plunk, c.bench.iris, c.scooter.pip, c.nino, this.street.early, this.guests.plunk, this.guests.iris].includes(n as never) } if (n === this.cast.mum || n === this.cast.dad || n === this.cast.nib || (n === this.street.early && this.street.pal.inside) || ((n === this.guests.plunk || n === this.guests.iris) && this.kin.within(n.pos))) return d < (this.town.indoor(n.pos) ? this.town.reach.value : 62); return n instanceof Dough || d < (this.game.input.touch ? 46 : 62) }
+  visible(n: Npc, d: number) { if (n.away) return false; const { mum, dad, nib } = this.cast; if (this.game.open.side && (n === mum || n === dad || n === nib)) return true; if (this.sat?.in) { const c = this.cast; return d < (this.game.input.touch ? 0 : 30) && ![c.bench.plunk, c.bench.iris, c.scooter.pip, c.nino, this.street.early, this.guests.plunk, this.guests.iris].includes(n as never) } if (n === this.cast.mum || n === this.cast.dad || n === this.cast.nib || (n === this.street.early && this.street.pal.inside) || ((n === this.guests.plunk || n === this.guests.iris) && this.kin.within(n.pos))) return d < (this.town.indoor(n.pos) ? this.town.reach.value : 62); return n instanceof Dough || d < (this.game.input.touch ? 46 : 62) }
   update(x: Ctx, movers: Mover[]) {
     const G = this.game, c = this.cast, P = G.player, dt = x.dt, bus = this.shuttle
     x.movers = movers.filter(m => m.p !== c.scooter.pos); if (bus.g.visible) { const s = Math.sin(bus.yaw), k = Math.cos(bus.yaw); for (const o of [-2, 0, 2]) x.movers.push({ p: bus.pos.clone().add(V(s * o, 0, k * o)), r: 1.1 }) } c.scooter.update(x); if (c.scooter.bell) { G.sound.ding(c.scooter.pos); this.street.tell({ what: 'bell', at: c.scooter.pos.clone(), tone: 'loud', size: 0.35, reach: 7, heard: true, by: [c.scooter.pip] }) }

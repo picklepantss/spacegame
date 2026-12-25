@@ -114,6 +114,23 @@ export class Sound {
     this.bus.gain.setTargetAtTime(engine.v * 0.16 * this.at(engine.p, 10)[0], t, 0.1); this.busOsc.frequency.setTargetAtTime(46 + engine.v * 34, t, 0.15); this.water.gain.setTargetAtTime(x.water ? 0.34 * clamp(1 - pos.distanceTo(x.water) / 26, 0, 1) * (0.75 + 0.25 * Math.sin(t * 0.9)) : 0, t, 0.3); const hd = x.hum ? pos.distanceTo(x.hum) : 99; this.hatch.gain.setTargetAtTime((x.awake ? 0.13 : 0.05) * clamp(1 - hd / 9, 0, 1) ** 2 * (0.7 + 0.3 * Math.sin(t * 1.4)), t, 0.2)
     if (this.on) { while (this.next < t + 0.25) this.play(this.next - t); this.padT -= dt; if (this.padT < 0) { this.padT = rnd(9, 17); const r = [196, 220, 246.9, 293.7, 329.6, 392][Math.floor(rnd(6))]; for (const [m, dl] of [[1, 0], [1.5, 0.5], [2.25, 1.1]]) this.tone(r * m, r * m * 0.998, 4.2, 'sine', 0.020, undefined, dl, 1.2) } } else this.next = t + 0.1
   }
+  // --- the tune at the front of every episode: vibes, a walking bass, brushes, and a theremin that would rather be somewhere else
+  /** beats: how much of it. 8 is all of it. The last chord lands on beats * 0.6 seconds, and hangs about */
+  theme(beats = 8) {
+    const c = this.ctx; if (!c || !this.on) return; const B = 0.6, T0 = c.currentTime + 0.06, from = 8 - beats, out = c.createGain(), hz = (n: number) => 130.8 * Math.pow(2, n / 12), t = (b: number) => (b - from) * B; out.gain.value = 0.9; out.connect(this.master)
+    const to = (vol: number) => { const g = c.createGain(); g.gain.value = vol; g.connect(out); return g }, v = (b: number, n: number, d: number, vol: number, type: OscillatorType = 'sine', atk = 0.005, k = 1) => { if (t(b) > -0.01) this.tone(hz(n) * k, hz(n) * k, d, type, 1, undefined, 0.06 + t(b), atk, to(vol)) }, vibe = (b: number, n: number, d: number, vol: number) => { v(b, n, d, vol); v(b, n, 0.13, vol * 0.20, 'sine', 0.002, 3.98) }
+    // the bass takes the stairs
+    for (const [b, n] of [[0, 0], [1, 4], [2, 9], [3, 7], [4, 5], [5, 9], [6, 7], [7, 11]]) { v(b, n - 12, 0.46, 0.34, 'triangle', 0.008); v(b, n, 0.16, 0.05, 'triangle', 0.004) } v(8, -12, 2.6, 0.36, 'triangle', 0.008)
+    // chords in between the beats, the way you'd put plates down
+    for (const [b, ch] of [[0.64, [4, 7, 11]], [1.64, [4, 7, 11]], [2.64, [4, 7, 12]], [4.64, [4, 9, 12]], [5.64, [4, 9, 12]], [6.64, [5, 9, 14]], [7.32, [5, 9, 11]]] as [number, number[]][]) ch.forEach((n, i) => v(b, n + 12, 0.42, 0.055, 'sine', 0.006 + i * 0.004))
+    for (const [b, n, d] of [[0, 28, 1.1], [1.64, 26, 0.5], [2, 19, 0.7], [3, 21, 0.9], [4, 21, 1.1], [5.64, 23, 0.5], [6, 28, 0.7], [7, 26, 0.8]]) vibe(b, n, d, 0.16)
+    ;[0, 7, 14, 16, 21, 26, 31].forEach((n, i) => vibe(8 + i * 0.085, n + 12, 2.6 - i * 0.08, 0.085)); vibe(9.5, 40, 1.6, 0.035)
+    for (let b = from; b < 8; b += 0.5) { const on = b % 1 === 0, at = T0 + t(on ? b : b + 0.14), s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), k = on && b % 2 === 1 ? 0.85 : 0.40; s.buffer = this.noise; f.type = 'highpass'; f.frequency.value = 5400; g.gain.setValueAtTime(k, at); g.gain.exponentialRampToValueAtTime(0.001, at + 0.08); s.connect(f); f.connect(g); g.connect(out); s.start(at, Math.random()); s.stop(at + 0.1) }
+    { const o = c.createOscillator(), l = c.createOscillator(), lg = c.createGain(), e = c.createGain(), line: [number, number][] = [[0, 16], [2, 12], [3, 16], [4, 17], [6, 14], [7, 17], [8, 19]]; o.type = 'sine'; l.frequency.value = 5.4; l.connect(lg); lg.connect(o.frequency); const first = line.filter(([b]) => b >= from)[0]; o.frequency.setValueAtTime(hz(first[1]) * 1.5, T0); e.gain.setValueAtTime(0.0001, T0)
+      for (const [b, n] of line) if (b >= from) { const at = T0 + t(b), f = hz(n) * 2; o.frequency.setTargetAtTime(f, at, 0.055); lg.gain.setTargetAtTime(f * (b === 8 ? 0.018 : 0.009), at, 0.3) }
+      e.gain.linearRampToValueAtTime(0.055, T0 + 0.35); e.gain.setValueAtTime(0.055, T0 + t(8) + 0.5); e.gain.linearRampToValueAtTime(0.0001, T0 + t(8) + 2.6); o.connect(e); e.connect(out); for (const x of [o, l]) { x.start(T0); x.stop(T0 + t(8) + 2.7) } }
+    setTimeout(() => out.disconnect(), (t(8) + 5) * 1000)
+  }
   // --- a small lounge band: bass, vibes, brushes. Three moods on the jukebox.
   private band: '' | 'full' | 'late' = ''; private slid = 0
   /** upstairs they've got vibes, a double bass, and somebody who plays the theremin and doesn't like to be asked about it. Late on he's gone home */

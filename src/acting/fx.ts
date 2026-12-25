@@ -5,8 +5,8 @@ import { PARS_V, U } from '../render/shared'
 import type { Biped } from '../characters/actor'
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
-export type Shape = 'drop' | 'puff' | 'star' | 'line' | 'note' | 'crumb' | 'heart' | 'bang'
-const SHAPES: Shape[] = ['drop', 'puff', 'star', 'line', 'note', 'crumb', 'heart', 'bang']
+export type Shape = 'drop' | 'puff' | 'star' | 'line' | 'note' | 'crumb' | 'heart' | 'bang' | 'zed'
+const SHAPES: Shape[] = ['drop', 'puff', 'star', 'line', 'note', 'crumb', 'heart', 'bang', 'zed']
 interface Bit { on: boolean; p: THREE.Vector3; v: THREE.Vector3; g: number; drag: number; t: number; life: number; size: number; grow: number; rot: number; spin: number; shape: number; col: THREE.Color; to: THREE.Object3D | null; wait: number }
 const hex = (c: string) => new THREE.Color().setStyle(c, THREE.NoColorSpace as any)
 
@@ -26,8 +26,9 @@ export class Fx {
           if (vS < 4.5) { float h = length((p - vec2(-0.25, -0.55)) * vec2(1.0, 1.35)) - 0.36, st = max(abs(p.x - 0.04) - 0.09, abs(p.y - 0.10) - 0.70), fl = max(abs(p.x - 0.28 - 0.0) - 0.30, abs(p.y - 0.68 + p.x * 0.5) - 0.14); return min(h, min(st, fl)); }
           if (vS < 5.5) return length(p * vec2(1.0, 1.3)) - 0.7;
           if (vS < 6.5) { p.y -= 0.12; p.x = abs(p.x); return p.y + p.x > 0.62 ? length(p - vec2(0.31, 0.31)) - 0.44 : max(abs(p.x) + abs(p.y + 0.10) - 0.86, -9.0) * 0.707; }
+          if (vS > 7.5) { vec2 a = vec2(-0.44, -0.56), b = vec2(0.88, 1.12); float h = clamp(dot(p - a, b) / dot(b, b), 0.0, 1.0); return min(length(p - a - b * h) - 0.24, max(abs(p.x) - 0.74, abs(abs(p.y) - 0.62) - 0.24)); }
           return min(max(abs(p.x) - 0.20 - 0.10 * p.y, abs(p.y - 0.32) - 0.62), length(p - vec2(0.0, -0.75)) - 0.20); }
-        void main() { float d = shape(vQ), f = fwidth(d) + 0.002, L = min(vL, 0.30); float gone = vS > 0.5 && vS < 1.5 ? smoothstep(0.45, 1.0, vK) : 0.0; if (gone > 0.0) d = max(d, -(length(vQ - vec2(0.12, -0.10)) - 0.95 * gone));
+        void main() { float d = shape(vQ), f = fwidth(d) + 0.002, L = min(vL, vS > 7.5 ? 0.17 : 0.30); float gone = vS > 0.5 && vS < 1.5 ? smoothstep(0.45, 1.0, vK) : 0.0; if (gone > 0.0) d = max(d, -(length(vQ - vec2(0.12, -0.10)) - 0.95 * gone));
           float a = smoothstep(f, -f, d - L * 0.5); if (a < 0.02) discard; vec3 c = mix(vC, vec3(0.043, 0.035, 0.063), smoothstep(-L * 0.5 - f, -L * 0.5 + f, d)); if (vS < 0.5) c = mix(c, vec3(1.0), smoothstep(0.02, -0.02, length((vQ - vec2(-0.20, -0.36)) * vec2(1.0, 0.7)) - 0.14)); if (vS > 2.5 && vS < 3.5) { c = vC; a *= 0.9; } gl_FragColor = vec4(c, a); }` })
     this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.renderOrder = 6; for (let i = 0; i < n; i++) this.b.push({ on: false, p: V(), v: V(), g: 0, drag: 0, t: 0, life: 1, size: 0.05, grow: 0, rot: 0, spin: 0, shape: 0, col: new THREE.Color(), to: null, wait: 0 })
   }
@@ -55,5 +56,7 @@ export class Fx {
   notes(a: Biped, n = 2) { const p = a.bones.chest.localToWorld(a.act.mark('mouth', 1)); for (let i = 0; i < n; i++) this.add('note', p, { v: V(rnd(0.05, 0.25), rnd(0.25, 0.4), 0), drag: 0.5, life: 1.3, size: 0.055, spin: rnd(-0.6, 0.6), wait: i * 0.45, col: '#2a2140' }) }
   hearts(a: Biped, n = 1) { const p = a.bones.chest.localToWorld(a.act.mark('top', 1)); for (let i = 0; i < n; i++) this.add('heart', p.clone().add(V(rnd(-0.1, 0.1), 0.05, 0)), { v: V(rnd(-0.1, 0.1), 0.35, 0), drag: 0.6, life: 1.1, size: 0.05, wait: i * 0.3, col: '#ef5d7a' }) }
   bang(a: Biped) { const p = a.bones.chest.localToWorld(a.act.mark('top', 0)).add(V(0, 0.22, 0)); this.add('bang', p, { v: V(0, 0.5, 0), drag: 6, life: 0.7, size: 0.10, col: '#ffd34d' }) }
+  /** asleep. big: how big it has to be drawn to be seen from here */
+  snore(p: THREE.Vector3, big = 0.055) { this.add('zed', p, { v: V(rnd(0.02, 0.10), 0.20 + big, 0).multiplyScalar(0.6 + big * 2), drag: 0.25, life: 2.6, size: big * 0.7, grow: big * 0.6, rot: rnd(-0.25, 0.1), spin: rnd(-0.12, 0.2), col: '#fff4d2' }) }
   crumbs(p: THREE.Vector3, n = 4, col = '#e6b25a') { for (let i = 0; i < n; i++) this.add('crumb', p, { v: V(rnd(-0.6, 0.6), rnd(0.4, 1.1), rnd(-0.6, 0.6)), g: 6, life: 0.6, size: rnd(0.012, 0.022), spin: 5, col }) }
 }

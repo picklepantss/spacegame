@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import { wardrobe } from '../characters/actor'
 import type { Npc } from '../characters/npc'
 import { dress, loadGLB, track } from '../core/assets'
-import { choose, clamp, damp, rad, rnd, smooth } from '../core/math'
+import { choose, clamp, damp, lerp, rad, rnd, smooth } from '../core/math'
 import type { Game, Wear } from '../game'
 import type { Perigee } from '../places/perigee'
 import { Bumper, RIVALS } from './bumper'
@@ -16,6 +16,7 @@ import { bath, family, snap } from './photos'
 import { comicPages, DEN, POSTERS, thumb, view } from './prints'
 import { Telly } from './telly'
 import { un } from './six'
+import { natter } from './overture'
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
 /** shuffle bag: nothing twice until everything once */
@@ -94,9 +95,19 @@ export class Home {
   private lie(now = false) { const b = this.T.at('bed'), f = this.T.at('bedside'), h = b.y - f.y; this.P.lieDown(b.clone().setY(f.y), this.T.yaw('bed'), h, f, now); if (now) this.tuck(true); else this.after(0.55, () => this.P.seat && this.tuck(true)); this.bed = 0; this.G.onRise = () => { this.tuck(false); this.G.power = 1; this.P.doze = this.P.nestle = 0; this.G.sound.act('fwip', b) } }
   private tuck(on: boolean) { this.node('duvetout').visible = !on; this.node('duvetin').visible = on }
   private bedShot(secs: number) { this.G.rig.frame(this.at('bed', -1.28, 0.92, 0.50), this.at('bed', -0.02, 0.20, -0.52), { fov: 40, secs, wide: 1.15, sway: 0.12 }) }
+  private zed = 1
+  /** in bed, in his pyjamas, dead to the world */
+  async abed() { await this.P.dress('pj'); this.lie(true); this.P.doze = 1; this.P.a.mood.open = 0; this.G.power = 1 }
+  /** from the whole house to one pillow, in one go */
+  private async comeIn(secs: number) {
+    const G = this.G, rig = G.rig, s = rig.shot; if (!s) return; const B = this.at('bed', -1.28, 0.92, 0.50), b = this.at('bed', -0.02, 0.20, -0.52), a = s.at.clone(), va = s.from.clone().sub(b), vb = B.clone().sub(b), la = va.length(), lb = vb.length(), f0 = rig.cam.fov, f1 = (Math.atan(Math.tan(rad(20)) * Math.max(1, 1.15 / rig.cam.aspect)) * 360) / Math.PI; va.divideScalar(la); vb.divideScalar(lb)
+    G.airy = true; void G.dir.run('overture', (function* (L: Perigee) { yield 0.35; yield natter(G, L, [['nib', 'Is he up YET?', 'excited', 'bounce'], ['dad', 'Give him a minute.', 'relaxed']]) })(this.L))
+    G.sound.theme(8)
+    await G.during(secs, k => { const e = k * k * k * (k * (k * 6 - 15) + 10); rig.frame(va.clone().lerp(vb, e).normalize().multiplyScalar(la * Math.pow(lb / la, e)).add(b), a.clone().lerp(b, e), { fov: lerp(f0, f1, e), secs: 0, wide: 0.1 }) }); G.airy = false; G.ui.least = 0.72; G.ui.mode('talk')
+  }
   /** the first morning */
   async wake() {
-    const G = this.G, P = this.P, ui = G.ui, S = G.sound, D = this.D, clk = this.T.at('clock'); await P.dress('pj'); this.lie(true); P.doze = 1; P.a.mood.open = 0; this.bedShot(0); G.power = 1; await ui.dark(false); await G.wait(1.3); S.beep(clk); P.nestle = 0.14; await G.wait(0.8); S.beep(clk); P.nestle = -0.10; await G.wait(0.7)
+    const G = this.G, P = this.P, ui = G.ui, S = G.sound, D = this.D, clk = this.T.at('clock'); if (!P.seat) await this.abed(); await this.comeIn(4.8); this.bedShot(0); G.open.side = null; await ui.dark(false); await G.wait(0.5); S.beep(clk); P.nestle = 0.14; await G.wait(0.8); S.beep(clk); P.nestle = -0.10; await G.wait(0.7)
     let k = await this.speak(THING.clock, 'It\u2019s Saturday. It\u2019s been Saturday for quite some time.', ['Five more minutes.', 'All right, I\u2019m up.']); ui.endTalk()
     for (let n = 0; k === 0; n++) { D.did('five more'); await ui.dark(true); await G.wait(0.7); await ui.dark(false); await G.wait(0.5); S.beep(clk); await G.wait(0.5); if (n === 0) { k = await this.speak(THING.clock, 'That was five minutes. I counted them out loud. You said \u201Cshh\u201D.', ['Five more minutes.', 'All right, I\u2019m up.']); ui.endTalk() } else { await this.speak(THING.clock, 'I\u2019ve told your mother.'); ui.endTalk(); ui.shout('Mum', 'HAMMOND! IT\u2019S NEARLY THE AFTERNOON!', '#d97fb0'); await G.wait(0.5); k = 1 } }
     P.doze = 0; P.perf.feel('sleepy', 1, 3); P.nestle = 0; await G.wait(0.9); G.rise(); await G.wait(1.0); P.yaw = this.T.yaw('bedside'); P.perf.do('stretch'); S.act('creak', P.pos); G.rig.frame(this.at('bedside', -0.55, 1.25, 1.95), this.at('bedside', 0.02, 0.74, 0), { fov: 46, secs: 0.8, wide: 0.95 }); await G.wait(1.5); if (!D.times('five more')) ui.shout('Mum', 'HAM! BREAKFAST! IT\u2019S STARTED WITHOUT YOU!', '#d97fb0'); await G.wait(1.7)
@@ -221,10 +232,11 @@ export class Home {
 
   // ------------------------------------------------------------------ every frame
   update(dt: number) {
-    const { G, T, D } = this, P = this.P, ui = G.ui, p = P.pos, at = un(p), d = Math.hypot(at.x + 12, at.z - 5); this.t += dt; this.g.visible = d < 34
+    const { G, T, D } = this, P = this.P, ui = G.ui, p = G.open.side?.in ?? P.pos, at = un(p), d = Math.hypot(at.x + 12, at.z - 5); this.t += dt; this.g.visible = d < 34
     for (const l of this.later_) if ((l.t -= dt) <= 0) l.f(); this.later_ = this.later_.filter(l => l.t > 0)
     if (this.meal && (this.meal.t -= dt) <= 0) { const m = this.meal; this.meal = null; this.eating = ''; P.drop(); m.done?.() }
     if (this.jelly > 0) { this.jelly -= dt; P.spring = 3.4 * smooth(0, 3, this.jelly); if (!P.grounded && this.fly <= 0) { this.fly = 1; this.hops++; G.sound.boing(p); if (this.hops === 4 && this.in && !this.said.has('hops')) { this.said.add('hops'); this.voice('mum', p.y > 2.6 ? 'NO JELLY UPSTAIRS!' : 'NOT ON THE FURNITURE!') } } if (P.grounded) { if (this.fly > 0) P.a.squash.v -= 3; this.fly = 0 } } else P.spring = 0
+    if (P.doze > 0.7 && P.seat?.how === 'lie' && (this.zed -= dt) < 0) { this.zed = 1.5; const h = P.a.bonePos('head'); h.y += 0.24; G.fx.snore(h, clamp(h.distanceTo(G.rig.cam.position) * 0.011, 0.05, 0.27)) }
     this.fashion(); this.view0.rotation.z = damp(this.view0.rotation.z, this.crooked, 9, dt); if (d > 22) return
     const inside = this.in, low = p.y < 2.4, room = this.room(); this.slow -= dt
     // downstairs
