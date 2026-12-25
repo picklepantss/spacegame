@@ -17,6 +17,7 @@ export class Nav {
     for (const y of levels) {
       const S = new Sheet(y, rect[0], rect[1], w, h, cell); col.solids = all.filter(s => !ignore(s.t) && s.y1 > y - 0.6 && s.y0 < y + 1.4)
       for (let i = 0; i < w * h; i++) { S.at(i, p); p.y = y + 0.12; const f = col.floor(p, 0.2, 0.02); if (Math.abs(f - y) > 0.24) continue; p.y = f; q.copy(p); col.resolve(q, this.r, 1.4, 0.24); if (Math.abs(q.x - p.x) + Math.abs(q.z - p.z) < 1e-3) S.open[i] = 1 }
+      this.pockets(S)
       for (let i = 0; i < w * h; i++) if (S.open[i]) { let k = 1; for (; k < 4; k++) { const x = i % w, z = Math.floor(i / w); if (![[k, 0], [-k, 0], [0, k], [0, -k], [k, k], [-k, k], [k, -k], [-k, -k]].every(([a, b]) => x + a >= 0 && z + b >= 0 && x + a < w && z + b < h && S.open[(z + b) * w + x + a])) break } S.room[i] = k }
       this.sheets.push(S)
     }
@@ -24,6 +25,10 @@ export class Nav {
   }
   sheet(y: number) { return this.sheets.reduce((a, b) => (Math.abs(a.y - y) < Math.abs(b.y - y) ? a : b)) }
   free(p: THREE.Vector3) { const S = this.sheet(p.y), i = S.i(p.x, p.z); return i >= 0 && !!S.open[i] }
+  /** a square of floor with furniture all round it isn't somewhere to be. Fill in anything too small to live in */
+  private pockets(S: Sheet, least = 30) {
+    const seen = new Uint8Array(S.open.length); for (let i = 0; i < seen.length; i++) { if (!S.open[i] || seen[i]) continue; const all = [i]; seen[i] = 1; for (let k = 0; k < all.length; k++) { const c = all[k], x = c % S.w; for (const [j, ok] of [[c + 1, x < S.w - 1], [c - 1, x > 0], [c + S.w, true], [c - S.w, true]] as [number, boolean][]) if (ok && S.open[j] && !seen[j]) { seen[j] = 1; all.push(j) } } if (all.length < least) for (const c of all) S.open[c] = 0 }
+  }
   /** the nearest place to stand */
   private near(S: Sheet, x: number, z: number, reach = 7) { const c = S.i(x, z); if (c < 0) return -1; if (S.open[c]) return c; const a = c % S.w, b = Math.floor(c / S.w); let best = -1, bd = 1e9; for (let k = 1; k <= reach && best < 0; k++) for (let i = -k; i <= k; i++) for (let j = -k; j <= k; j++) { if (Math.max(Math.abs(i), Math.abs(j)) !== k) continue; const u = a + i, v = b + j; if (u < 0 || v < 0 || u >= S.w || v >= S.h || !S.open[v * S.w + u]) continue; const d = i * i + j * j; if (d < bd) { bd = d; best = v * S.w + u } } return best }
   /** could you walk straight there? */

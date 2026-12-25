@@ -4,7 +4,7 @@ import type { Game } from '../game'
 import type { Town } from '../world/town'
 
 /** something you can walk up to and use */
-export interface Spot { id: string; who?: Npc; also?: Npc; kind: string; verb: string; r: number; at: () => THREE.Vector3; act: () => unknown; on?: () => boolean; tall?: boolean; /** before anything else you could be doing here */ first?: boolean }
+export interface Spot { id: string; who?: Npc; also?: Npc; kind: string; verb: string; r: number; at: () => THREE.Vector3; act: () => unknown; on?: () => boolean; tall?: boolean; /** before anything else you could be doing here */ first?: boolean; /** after everything else you could be doing here, and only if you stop and look at them */ shy?: () => boolean; /** can be done without getting up */ seated?: () => boolean }
 export type Mover = { p: THREE.Vector3; r: number }
 /** what the sound desk needs to know about a district */
 export interface Mix { music: THREE.Vector3 | null; inside: boolean; open: number; engine: { p: THREE.Vector3; v: number }; hum: THREE.Vector3 | null; awake: boolean; water: THREE.Vector3 | null }
@@ -34,6 +34,8 @@ export abstract class Place {
   wood() { return false }
   /** somebody is about to be talked to: whatever they were in the middle of, not that */
   interrupt(_n: Npc, _also?: Npc) {}
+  /** you've just started using something */
+  used(_s: Spot) {}
   /** something is going on, and it isn't about them: idle remarks can wait */
   hushed(_n: Npc) { return false }
   /** on the other side of a wall: they carry on, but it isn't for your ears */

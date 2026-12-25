@@ -7,6 +7,7 @@ import { Director, type Script } from '../acting/director'
 import type { Emotion } from '../acting/expressions'
 import type { Gesture } from '../acting/clips'
 import { dress, loadGLB, track } from '../core/assets'
+import { bag, flat, forward } from '../core/bits'
 import { choose, clamp, rnd, wrap } from '../core/math'
 import type { Ctx, Npc } from '../characters/npc'
 import { Early } from '../characters/early'
@@ -15,7 +16,7 @@ import { Bonds } from '../life/bonds'
 import { Incident, Incidents } from '../life/incidents'
 import { Nav } from '../life/nav'
 import { Happening, Notice } from '../life/notice'
-import type { House } from '../life/resident'
+import type { House, Seat } from '../life/resident'
 import { Steer } from '../life/steer'
 import type { Perigee } from '../places/perigee'
 import type { Mover, Spot } from '../places/place'
@@ -25,18 +26,16 @@ import { Presto } from '../world/presto'
 import { Melon } from '../world/melon'
 import { voice, Voice } from '../world/robots'
 import { Pie, Stack } from '../world/stack'
+import { EarlyDay } from './early-day'
 import { late } from './street-late'
 import { pizza } from './street-pizza'
 import { small } from './street-small'
 
-const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
-export const flat = (a: THREE.Vector3, b: THREE.Vector3) => Math.hypot(a.x - b.x, a.z - b.z)
-export const forward = (yaw: number, k = 1) => V(Math.sin(yaw) * k, 0, Math.cos(yaw) * k)
-/** shuffle bag, so nobody repeats themselves until they have run out of things to say */
-export const bag = <T>(a: T[]) => { let q: T[] = [], last: T; return () => { if (!q.length) { q = [...a].sort(() => Math.random() - 0.5); if (q[0] === last && q.length > 1) q.push(q.shift()!) } return (last = q.shift()!) } }
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), /** the lookout's floor */ DECK = 1.05
+export { bag, flat, forward }
 
 export class Street {
-  bonds = new Bonds(); notice!: Notice; inc!: Incidents; nav!: Nav; steer!: Steer; presto = new Presto(); early = new Early(); odds!: Map<string, THREE.Object3D>; house!: House
+  bonds = new Bonds(); notice!: Notice; inc!: Incidents; nav!: Nav; steer!: Steer; presto = new Presto(); early = new Early(); /** him, and what the two of you are doing */ pal!: EarlyDay; odds!: Map<string, THREE.Object3D>; house!: House
   melon = new Melon(); /** snoring, as punctuation */ zz = voice('zz', '', 80, () => V())
   /** boxes at large */ pies: Pie[] = []; private kinds: THREE.Object3D[] = []; /** a box just landed in your arms */ onCatch: ((p: Pie) => void) | null = null; /** what you're carrying */ mine: Pie | null = null
   /** people to introduce once the street has its other words */ talks: (() => void)[] = []
@@ -50,12 +49,19 @@ export class Street {
   async load() {
     const { g, L } = this, T = L.town, col = T.col; const [odds] = await Promise.all([track(loadGLB('odds.glb')), this.presto.load(), this.early.load(), this.melon.load()]); this.odds = dress(odds, 'world'); for (const o of this.odds.values()) if (o.parent && o.name !== 'hull' && o.name !== 'ink') o.position.set(0, 0, 0)
     this.kinds = ['pie0', 'pie1'].map(k => this.odds.get(k)!); L.g.add(this.melon.a.root); const S = (this.presto.stack = new Stack(this.kinds)); L.g.add(S.g); S.onClack = (p, hard) => this.sound(hard > 2 ? 'box' : 'tick', p)
-    this.nav = new Nav(col, [-24, -47, 57, 72], [0.1], t => !!t?.startsWith('gate')); this.steer = new Steer(this.nav, col, () => this.movers)
-    const P = g.player; this.house = { T, nav: this.nav, seats: new Map(), folk: [], you: () => P.pos, sound: (k, p) => this.sound(k, p), line: (r, s, e, k) => (r.a.root.visible && r.near < 18 && !this.quiet ? g.stage.line(r.perf!, s, e, k) : 0.4 + s.length * 0.03),
+    this.nav = new Nav(col, [-24, -47, 57, 72], [0.1, DECK], t => !!t?.startsWith('gate')); this.steer = new Steer(this.nav, col, () => this.movers)
+    const P = g.player; this.house = { T, nav: this.nav, seats: this.places(), stairs: this.ramp(), folk: [], you: () => P.pos, sound: (k, p) => this.sound(k, p), line: (r, s, e, k) => (r.a.root.visible && r.near < 18 && !this.quiet ? g.stage.line(r.perf!, s, e, k) : 0.4 + s.length * 0.03),
       beside: r => { const y = P.yaw, p = P.pos, s = Math.sign((r.pos.x - p.x) * Math.cos(y) - (r.pos.z - p.z) * Math.sin(y)) || 1; for (const k of [s, -s]) { const q = V(p.x + Math.cos(y) * k * 1.05 + Math.sin(y) * 0.35, 0.1, p.z - Math.sin(y) * k * 1.05 + Math.cos(y) * 0.35); if (this.nav.free(q) && this.nav.clear(p, q, 0)) return q } return null } }
     this.early.join(this.house); this.early.haste = 1.32; this.early.away = true; this.early.solid.off = true; this.early.perch(T.at('early'), T.at('earlyback'), T.yaw('early')); this.presto.place(T.at('shop'), T.yaw('shopdoor'))
     this.notice = new Notice({ col, bonds: this.bonds, folk: () => [...L.npcs, ...L.others()].filter(n => !n.away), bark: (n, s) => { if (g.mode === 'play') g.bark(n, s, 2.2) }, fx: (n, w) => { if (w === 'shock') g.fx.shock(n.a as never, 5); else g.fx.sweat(n.a as never) }, you: () => ({ p: P.a.bonePos('head'), yaw: P.yaw, perf: P.perf, free: g.mode === 'play' && !P.seated, npcs: [] }) })
-    const list: Incident[] = [...pizza(this), ...late(this), ...small(this)]; this.inc = new Incidents(list, () => { const f = g.rig.forward(); return { p: P.pos, yaw: Math.atan2(f.x, f.z), busy: g.mode !== 'play' || this.quiet || this.L.shutIn } }, this.bonds); return this
+    const L8 = late(this); const list: Incident[] = [...pizza(this), ...L8, ...small(this)]; this.inc = new Incidents(list, () => { const f = g.rig.forward(); return { p: P.pos, yaw: Math.atan2(f.x, f.z), busy: g.mode !== 'play' || this.quiet || this.L.shutIn } }, this.bonds); return this
+  }
+  /** up to the lookout: a slope, but it's the same idea as stairs */
+  private ramp() { const T = this.L.town, d = T.at('deckbench'), y = T.yaw('deckbench'), at = (f: number, u: number) => d.clone().add(forward(y, f)).setY(u); return { line: [at(-7.35, 0.11), at(-7.0, 0.11), at(-4.0, DECK), at(-3.6, DECK)], level: (h: number) => (h > 0.6 ? 1 : 0) } }
+  /** where there's room to sit down next to you */
+  private places() {
+    const T = this.L.town, M = new Map<string, Seat>(), put = (id: string, n: string, side: number, h: number, fl: number, fwd = 0.02, turn = 0) => { const y = T.yaw(n), f = forward(y), p = T.at(n).add(V(Math.cos(y) * side, 0, -Math.sin(y) * side)).addScaledVector(f, fwd).setY(fl), yaw = y + turn, g = forward(yaw); const front = [[0.62, 0], [0.8, 0], [0.55, 0.45], [0.55, -0.45], [0.9, 0.4], [0.9, -0.4], [-0.75, 0]].map(([a, b]) => p.clone().addScaledVector(g, a).add(V(Math.cos(yaw) * b, 0, -Math.sin(yaw) * b))).find(q => this.nav.free(q)) ?? p.clone().addScaledVector(g, 0.62); M.set(id, { id, p, yaw, h, front, by: null }) }
+    put('bench2', 'bench2', -0.38, 0.5, 0.13); put('deck', 'deckbench', -0.06, 0.5, DECK); put('couchfloor', 'couch', 0.30, 0.03, 0.10, 0.85); put('couch', 'couch', 0.40, 0.42, 0.10, 0.24); [-1.6, -0.5, 0.6, 1.7].forEach((x, i) => put('stool' + i, 'shop', x, 0.70, 0.12, -0.55, Math.PI)); return M
   }
   /** something to do, somewhere in the street */
   spot(s: Spot) { this.L.spots.push(s) }
@@ -65,7 +71,7 @@ export class Street {
 
   // ---------------------------------------------------------------- saying things
   /** say it, and hold until it's been said */
-  *say(n: Npc, text: string, e?: Emotion, k = 1, g?: Gesture): Script { const s = this.line(n, text, e, k); if (g && n.perf?.b.act.idle) n.perf.do(g); yield s; n.perf?.hush() }
+  *say(n: Npc, text: string, e?: Emotion, k = 1, g?: Gesture): Script { const s = this.line(n, text, e, k); if (g && n.perf?.b.act.idle) n.perf.brief(g); yield s; n.perf?.hush() }
   /** say it and carry on. Returns how long it will take */
   line(n: Npc, text: string, e?: Emotion, k = 1) { if (n.perf) return this.g.stage.line(n.perf, text, e, k); this.g.bark(n, text, 2.4); return 0.35 + text.length * 0.052 }
   /** heard through a wall */
@@ -91,6 +97,7 @@ export class Street {
 
   // ---------------------------------------------------------------- every frame
   update(x: Ctx, movers: Mover[]) {
+    { const D = this.L.cast.dough, S = this.house.seats, c = S.get('couch')!, d = S.get('deck')!; if (D[2].state !== 'gone') c.by = D[2]; else if (c.by === D[2]) c.by = null; const s = D[0].state === 'gone' || D[0].state === 'wait' && D[0].pos.y < 1 ? -0.34 : -0.06, y = d.yaw; if (!d.by) d.p.copy(this.L.town.at('deckbench')).add(V(Math.cos(y) * s, 0, -Math.sin(y) * s)).setY(DECK) }
     const dt = x.dt, P = this.you, g = this.g; this.clock += dt; this.movers = movers; this.presto.stack.g.visible = !this.presto.away && this.presto.a.root.visible
     if (g.mode !== 'title') { this.inc.update(dt); this.notice.update(dt) } this.bonds.update(dt); for (const f of this.each) f(x)
     // --- anything flat coming down within reach is, as far as your arms are concerned, yours
@@ -120,10 +127,10 @@ export class Street {
   /** somebody's about to have a conversation */
   interrupt(n: Npc, also?: Npc) { this.inc.stop(n); if (also) this.inc.stop(also) }
   /** you've gone somewhere else; so has everybody */
-  leave() { this.inc.stop(); this.notice.clear(); if (this.mine) this.bin(this.mine); for (const p of [...this.pies]) this.bin(p); this.early.day.cancel(); this.early.away = true; this.early.solid.off = true; this.presto.away = true; for (const n of this.L.npcs) if ((n as { loose?: boolean }).loose) this.steer.snap(n as never) }
+  leave() { this.inc.stop(); this.notice.clear(); if (this.mine) this.bin(this.mine); for (const p of [...this.pies]) this.bin(p); this.pal.leave(); this.early.day.cancel(); this.early.away = true; this.early.solid.off = true; this.presto.away = true; for (const n of this.L.npcs) if ((n as { loose?: boolean }).loose) this.steer.snap(n as never) }
 }
 const HAIL: Record<string, string[]> = {
   'dreel>plunk': ['Don\u2019t get up.'], 'plunk>dreel': ['Evening, Mr. Dreel! How\u2019s the bag?', 'Looking heavy, Mr. Dreel!'], 'dreel>vander': ['Vandersloop.'], 'vander>dreel': ['Mr. Dreel! You look dreadful!', 'Still carrying that, are we?'], 'vander>plunk': ['Posture, Plunk!'], 'plunk>vander': ['Hello Mrs. V! Hello GERALD!'], 'iris>dreel': ['He\u2019s been out since noon.'], 'dreel>iris': ['Mm. You.'],
-  'early>plunk': ['PLUNK! I\u2019m outside!'], 'plunk>early': ['Is it tomorrow already?', 'Early! What day did you mean to come?'], 'early>iris': ['Hi. Iris. Hi. Hello.'], 'iris>early': ['Your shoe.', 'You\u2019re late for something. I can tell.'], 'early>dreel': ['Evening Mr. Dreel sorry Mr. Dreel!'], 'early>vander': ['He licked me LAST time!'], 'vander>early': ['Jumper, Early!'], early: ['Hi! Bye! Hi!'], vander: ['Lovely evening!'], dreel: ['*nods, at a cost*'],
+  'early>plunk': ['PLUNK! I\u2019m outside!', 'PLUNK! It\u2019s ME! From before!'], 'plunk>early': ['Is it tomorrow already?', 'Early! What day did you mean to come?'], 'early>iris': ['Hi. Iris. Hi. Hello.', 'Iris! I was just. Walking. With legs.'], 'iris>early': ['Your shoe.', 'You\u2019re late for something. I can tell.'], 'early>dreel': ['Evening Mr. Dreel sorry Mr. Dreel!', 'I\u2019m not running Mr. Dreel I\u2019m LEANING!'], 'early>vander': ['He licked me LAST time!', 'Is that lead a STRONG lead?'], 'vander>early': ['Jumper, Early!'], early: ['Hi! Bye! Hi!'], vander: ['Lovely evening!'], dreel: ['*nods, at a cost*'],
 }
 export { clamp }

@@ -33,6 +33,8 @@ export class Performer {
   settle(speed = 0.7) { const [e, k] = this.p.rest; if (k > 0) { this.b.face.feel(e, k); } else this.b.face.calm(speed) }
   feel(e: Emotion, k = 1, secs?: number) { this.b.face.feel(e, k); if (secs) this.after(secs, () => { if (this.b.face.emotion === e) this.settle() }); return this }
   do(g: Gesture, o: Parameters<Biped['act']['play']>[1] = {}): Playing { return this.b.act.play(g, o) }
+  /** the same, in passing: something that would otherwise go on for ever stops after a bit */
+  brief(g: Gesture, o: Parameters<Biped['act']['play']>[1] = {}): Playing { const c = this.do(g, o); if (CLIPS[g].loop) this.after(rnd(1.1, 1.9), () => c.stop()); return c }
   stop(g?: Gesture) { this.b.act.stop(g); return this }
   after(t: number, f: () => void) { this.later.push({ t, f }) }
   /** look at something until told otherwise (or for a while). Eyes only, if they'd rather not be caught */
@@ -58,14 +60,14 @@ export class Performer {
     this.after(wait, () => { if (this.speech || !this.free) return; const r = Math.random(); if (e === 'delighted' || e === 'mischievous') this.feel(H.laughs, 0.7, 2.6); else if (e === 'curious' || e === 'confused') { if (r < H.tilt) this.do('tilt', { size: 0.7 }) } else if (e === 'sad' || e === 'disappointed') this.feel('concern', 0.7, 2.6); else if (e === 'shocked') this.feel('shocked', 0.5, 1.6); else if (r < H.nod) this.do('nod', { size: 0.7 }) })
   }
   /** that made no sense at all */
-  odd() { this.feel(this.p.hears.oddFeel, 1, 2.6); this.after(0.5, () => this.do(this.p.hears.odd)) }
+  odd() { this.feel(this.p.hears.oddFeel, 1, 2.6); this.after(0.5, () => this.brief(this.p.hears.odd)) }
 
   /** call before the rig updates. moving: on their feet and going somewhere */
   update(dt: number, moving = false) {
     const b = this.b; for (const l of this.later) l.t -= dt; const due = this.later.filter(l => l.t <= 0); if (due.length) { this.later = this.later.filter(l => l.t > 0); for (const l of due) l.f() }
     { const G = b.gait, U = this.usual, m = WALK[b.face.emotion], k = Math.min(1, b.face.amount), f = 1 - Math.exp(-3 * dt); for (const q in U) { const g = q as keyof Gait, to = U[g] + (m?.[g] ?? 0) * k; G[g] += (to - G[g]) * f } }
     // --- hands while talking
-    if (this.speech && b.talking <= 0) { this.beatT -= dt * 0.25 } else if (this.speech) { this.beatT -= dt; if (this.beatT < 0) { const s = this.speech, L = s.first && s.loud ? this.p.loud : s.first && s.ask ? this.p.ask : s.trail && !s.first ? this.p.trail : this.p.talk; let g = choose(L); if (b.act.busy.L && b.act.busy.R && !CLIPS[g].handsFree) g = 'nod'; if (b.act.idle) this.do(g, { size: s.loud ? 1.1 : 0.9 }); s.first = false; this.beatT = rnd(...this.p.beat) } }
+    if (this.speech && b.talking <= 0) { this.beatT -= dt * 0.25 } else if (this.speech) { this.beatT -= dt; if (this.beatT < 0) { const s = this.speech, L = s.first && s.loud ? this.p.loud : s.first && s.ask ? this.p.ask : s.trail && !s.first ? this.p.trail : this.p.talk; let g = choose(L); if (b.act.busy.L && b.act.busy.R && !CLIPS[g].handsFree) g = 'nod'; if (b.act.idle) this.brief(g, { size: s.loud ? 1.1 : 0.9 }); s.first = false; this.beatT = rnd(...this.p.beat) } }
     // --- small habits
     if (this.free && this.fidget && !this.speech && !moving && b.act.idle && b.sit < 0.5) { this.idleT -= dt; if (this.idleT < 0) { this.idleT = rnd(...this.p.idleEvery); const I = this.p.idle.filter(i => i[0] !== this.lastIdle), n = I.reduce((s, i) => s + i[2], 0); let r = rnd(n); for (const [g, e, w] of I) if ((r -= w) <= 0) { this.lastIdle = g; const c = this.do(g); if (CLIPS[g].loop) this.after(rnd(2.5, 5), () => c.stop()); if (e) this.feel(e, 0.8, c.clip.dur / c.tempo + 0.6); break } } }
     // --- where to look

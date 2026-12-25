@@ -15,7 +15,7 @@ import { Gear } from '../world/gear'
 import { Robots } from '../world/robots'
 import { Lane } from '../world/town'
 import { circuit, Scooter, Shuttle } from '../world/traffic'
-import { Mover, Place } from './place'
+import { Mover, Place, type Spot } from './place'
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
 
@@ -53,6 +53,8 @@ export class Perigee extends Place {
   titleShot() { const G = this.game, w = innerWidth / innerHeight, tall = w < 0.9; G.rig.shift = 0; G.rig.frame(tall ? V(1.6, 2.0, 11.5) : V(0.6, 2.3, 12.4), tall ? V(-10.2, 5.4, 4.8) : V(-9.2, 3.5, 8.6), { fov: tall ? 54 : 44, secs: 0, wide: 0.5 }) }
   story() { story(this.game, this); this.home.story(); booth(this.game, this); for (const f of this.street.talks) f() }
   interrupt(n: Npc, also?: Npc) { this.kin.interrupt(n); if (also) this.kin.interrupt(also); this.street.interrupt(n, also) }
+  used(s: Spot) { this.street.pal.used(s.id, s.who) }
+  arrive() { this.street.pal.arrive() }
   leave() { this.street.leave(); this.kin.leave(); super.leave() }
   hushed(n: Npc) { return this.street.hushed(n) }
   /** at home, with the wall between him and the lane. The window doesn't count */
@@ -66,13 +68,13 @@ export class Perigee extends Place {
   movers(): Mover[] { return [{ p: this.cast.scooter.pos, r: 0.5 }] }
   ignores(n: Npc, p: THREE.Vector3) { const c = this.cast; return n === c.gerald || (n === c.vander && p === c.gerald.pos) }
   asleep(n: Npc) { if (n instanceof Dough && n.state === 'gone') { n.solid.off = true; return true } return false }
-  visible(n: Npc, d: number) { if (n.away) return false; if (n === this.cast.mum || n === this.cast.dad || n === this.cast.nib) return d < (this.town.indoor(n.pos) ? this.town.reach.value : 62); return n instanceof Dough || d < 62 }
+  visible(n: Npc, d: number) { if (n.away) return false; if (n === this.cast.mum || n === this.cast.dad || n === this.cast.nib || (n === this.street.early && this.street.pal.inside)) return d < (this.town.indoor(n.pos) ? this.town.reach.value : 62); return n instanceof Dough || d < 62 }
   update(x: Ctx, movers: Mover[]) {
     const G = this.game, c = this.cast, P = G.player, dt = x.dt, bus = this.shuttle
     x.movers = movers.filter(m => m.p !== c.scooter.pos); if (bus.g.visible) { const s = Math.sin(bus.yaw), k = Math.cos(bus.yaw); for (const o of [-2, 0, 2]) x.movers.push({ p: bus.pos.clone().add(V(s * o, 0, k * o)), r: 1.1 }) } c.scooter.update(x); if (c.scooter.bell) { G.sound.ding(c.scooter.pos); this.street.tell({ what: 'bell', at: c.scooter.pos.clone(), tone: 'loud', size: 0.35, reach: 7, heard: true, by: [c.scooter.pip] }) }
     x.movers = movers; this.robots.update(x); bus.update(x); if (bus.blocked > 0.35 && bus.honk <= 0 && bus.g.visible) { bus.honk = 4; G.sound.honk(bus.pos); this.street.tell({ what: 'honk', at: bus.pos.clone(), tone: 'loud', size: 0.6, reach: 16, heard: true }) } bus.honk -= dt
     this.rope.mesh.visible = c.vander.a.root.visible; if (this.rope.mesh.visible) this.rope.set(c.vander.a.bonePos('handR').add(V(0, -0.05, 0)), c.gerald.a.bonePos('neck').add(V(0, 0.05, 0)), 1.9, c.gerald.pos.y)
-    this.shopHold -= dt; { const o = c.mum.what === 'door' ? [P.pos, c.dreel.pos, c.mum.pos] : [P.pos, c.dreel.pos]; if (this.shopHold > 0) o.push(this.town.at('shopdoor')); this.town.update(dt, o, G.rig.cam.position) } if (this.town.door.want !== this.lastDoor) { this.lastDoor = this.town.door.want; G.sound.door(this.town.at('shopdoor')) }
+    this.shopHold -= dt; { const o = c.mum.what === 'door' ? [P.pos, c.dreel.pos, c.mum.pos] : [P.pos, c.dreel.pos]; if (!this.street.early.away) o.push(this.street.early.pos); if (this.shopHold > 0) o.push(this.town.at('shopdoor')); this.town.update(dt, o, G.rig.cam.position) } if (this.town.door.want !== this.lastDoor) { this.lastDoor = this.town.door.want; G.sound.door(this.town.at('shopdoor')) }
     this.gear.update(dt, P.pos, G.rig.cam.position); this.street.update(x, movers); this.benchLife(dt); this.kin.update(x); this.home.update(dt)
   }
   /** what Plunk and Iris get up to when nobody has started a conversation */

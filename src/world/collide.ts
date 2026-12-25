@@ -40,7 +40,7 @@ export class Collide {
   /** fraction of a..b that is free for a ball of radius r (camera) */
   sweep(a: THREE.Vector3, b: THREE.Vector3, r: number): number {
     let f = 1; const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2, L = Math.hypot(dx, dz) / 2
-    for (const s of this.solids) { if (s.off || s.t === 'low' || s.t?.startsWith('gate')) continue; const R = s.r + r + L; if ((mx - s.x) ** 2 + (mz - s.z) ** 2 > R * R) continue; let t0 = 0, t1 = 1, ok = true; const clip = (n: number, d: number) => { if (Math.abs(d) < 1e-8) { if (n > 0) ok = false; return } const t = -n / d; if (d < 0) t0 = Math.max(t0, t); else t1 = Math.min(t1, t) }
+    for (const s of this.solids) { if (s.off || (s.t === 'low' && s.y1 < a.y + 0.12) || s.t?.startsWith('gate')) continue; const R = s.r + r + L; if ((mx - s.x) ** 2 + (mz - s.z) ** 2 > R * R) continue; let t0 = 0, t1 = 1, ok = true; const clip = (n: number, d: number) => { if (Math.abs(d) < 1e-8) { if (n > 0) ok = false; return } const t = -n / d; if (d < 0) t0 = Math.max(t0, t); else t1 = Math.min(t1, t) }
       clip(a.y - (s.y1 + r), dy); clip(s.y0 - r - a.y, -dy); if (!ok || t0 >= t1) continue
       if (s.p) for (let i = 0; i < s.p.length && ok; i++) { const p = s.p[i], q = s.p[(i + 1) % s.p.length], ex = q[0] - p[0], ez = q[1] - p[1], l = Math.hypot(ex, ez), nx = ez / l, nz = -ex / l; clip((a.x - p[0]) * nx + (a.z - p[1]) * nz - r, dx * nx + dz * nz) }
       else { const ox = a.x - s.x, oz = a.z - s.z, A = dx * dx + dz * dz, B = ox * dx + oz * dz, C = ox * ox + oz * oz - (s.r + r) ** 2, D = B * B - A * C; if (D < 0 || A < 1e-9) continue; t0 = Math.max(t0, (-B - Math.sqrt(D)) / A); t1 = Math.min(t1, (-B + Math.sqrt(D)) / A) }

@@ -93,4 +93,17 @@ Everybody's state is plain data: a profile, a temperament, memories, relationshi
 
 *Checked by letting the family live for about ten simulated minutes, with Ham wandering through every room and up and down the stairs: nobody stuck, nobody jumping, nobody lost.*
 
-**3 to 6: not started.** Early is next.
+**3. Early, properly: done.** Go near number one, or knock on it, and he comes out. Then he's with you for six or seven minutes, which is a long time when you're Early.
+
+- *Walking with you:* beside you mostly, then ahead to see what's there, then behind because of something. He looks where you look, waits at corners, sits down when you sit down, and goes through doors with you, stairs and all. On a phone held upright he walks a bit further forward, so he's still in the picture.
+- *His ideas:* a race, the floor being space, a go on the swing, hide and seek, the drinks machine that owes him, a stool at Nino's that goes round, the lookout, the old sofa in the alley, ringing a doorbell and *running*. They're invitations: go along with it, or wander off, and he'll have another one.
+- *At your house:* he takes his shoe off (the one he's wearing), says hello to everybody by the wrong name, opens the fridge, tests the bed, finds the baby photograph, meets Norm, and plays Bumper Moon with you. Best of a hundred.
+- *What he says:* because of what happened. If the pizza fell he saw it, or he missed it and is furious. Who won, what you're wearing, who you beat, how long you were gone.
+- *What he doesn't say:* there's one thing he's worried about. He'll tell you once, sitting down, if it's quiet.
+- *Going home:* his mum is the voice that tells the station the time, and when it's time, everybody hears about it. Some evenings he comes out without you, and is very proud if you find him.
+- *Not a pet, not a menu:* no friendship bar, no follow button. Save and come back in the middle and he's still there, slightly put out. He can't go in the tube, not since the shoe, so he waits for you.
+- *Where the code is:* `src/life/companion.ts` (how anybody walks with anybody, ready for the next friend), `src/gameplay/early-day.ts` and `early-words.ts` (Early), `src/home/early-in.ts` (Early in your house).
+
+*Checked by leaving the two of them out for whole evenings: two full outings and several visits to the house, nobody stuck, nobody lost on the stairs, no errors. Also calling for him, closing the game half way through and coming back, and going to the Towers without him.*
+
+**4 to 6: not started.** The doorbell is next.

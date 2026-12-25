@@ -24,8 +24,9 @@ export class Early extends Resident {
   perch(at: THREE.Vector3, back: THREE.Vector3, yaw: number) { this.sill.copy(at); this.back.copy(back); this.face0 = yaw }
   appear(out = 0) { this.upstairs = true; this.away = false; this.hold = true; this.solid.off = true; this.out = out; this.o.x = -0.6; this.o.v = 0; this.a.speed = 0; this.pos.copy(this.sill); this.yaw = this.face0 }
   vanish() { this.upstairs = false; this.out = 0 }
+  /** whatever else his body's up to today */ also: ((c: Ctx) => void) | null = null
   live(c: Ctx) {
-    super.live(c); const a = this.a; if (this.upstairs) {
+    super.live(c); if (!this.upstairs) this.also?.(c); const a = this.a; if (this.upstairs) {
       const k = this.o.step(this.out, c.dt), q = Math.max(0, k), f = V(Math.sin(this.face0), 0, Math.cos(this.face0)); this.pos.lerpVectors(this.back, this.sill, smooth(-1, 0.1, k)); this.pos.addScaledVector(f, 0.40 * q); this.pos.y = this.sill.y - 0.55 * Math.max(0, -k); this.yaw = this.face0; a.posture.lean = 46 * q; a.posture.chest = 20 * q; a.posture.neck = -6 * q; a.headPitch = -0.35 * q; a.speed = 0
       if (!this.perf!.b.act.busy.L && q > 0.3) { const sill = (g: number) => a.bones.chest.worldToLocal(this.sill.clone().addScaledVector(f, 0.42).add(V(Math.cos(this.face0) * g * 0.30, 0.52, -Math.sin(this.face0) * g * 0.30))); a.reach = { L: { p: sill(1), w: smooth(0.3, 0.8, q), pole: V(1, -0.2, -0.4) }, R: { p: sill(-1), w: smooth(0.3, 0.8, q), pole: V(-1, -0.2, -0.4) } } }
     }

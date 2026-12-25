@@ -59,6 +59,8 @@ export class Household {
     sofa('dad', 60, 1.50, 0.46, 0); sofa('nib', 121, 1.46, 0.62, 1); sofa('mum', 32, 1.52, 0.46, 0); seats.get('dad')!.past = [seats.get('mum')!]
     const seat = (id: string, p: THREE.Vector3, yaw: number, h: number, out: number, side = 0) => { p = p.clone(); const fl = p.y > 2.6 ? HIGH : LOW; p.y = fl; seats.set(id, { id, p, yaw, h, front: p.clone().add(V(Math.sin(yaw) * out + Math.cos(yaw) * side, 0, Math.cos(yaw) * out - Math.sin(yaw) * side)), by: null }) }
     const tv = T.at('tv6'), ts = T.at('tvspot'); seat('tv', ts, Math.atan2(tv.x - ts.x, tv.z - ts.z), 0.11, 0, -0.62); seat('den', T.at('den'), T.yaw('den'), 0.14, 1.05); [5.4, 6.2, 7.0].forEach((z, i) => seat('stool' + i, V(-14.1, LOW, z), -Math.PI / 2, 0.62, -0.55)); seat('bean', T.at('homebean'), T.yaw('homebean'), 0.40, 0.62, -0.5)
+    // --- and for whoever's come round
+    { const c = T.at('homecush'), t = T.at('playtv'), b = T.at('bed'), s = T.at('bedside'); seat('cush', c, Math.atan2(t.x - c.x, t.z - c.z), 0.10, 0.15, -0.75); seat('bedge', b.clone().lerp(s, 0.42).setY(s.y), T.yaw('bedside'), b.y - s.y, 0.62) }
     const line = [V(-12.72, LOW, -0.1), V(-13.0, LOW, -0.1), V(-17.0, HIGH, -0.1), V(-17.55, HIGH, -0.1)], quiet = () => g.mode === 'title' || g.place !== L
     this.house = { T, nav: this.nav, seats, folk: [], you: () => P.pos, stairs: { line, level: y => (y > 1.8 ? 1 : 0) }, sound: (k, p) => { if (!quiet() && p.distanceTo(P.pos) < 13) g.sound.act(k, p) }, beside: () => null,
       line: (r, s, e, k) => (this.hears(r) ? g.stage.line(r.perf!, s, e, k) : 0.4 + s.length * 0.035) }
@@ -79,12 +81,12 @@ export class Household {
   hears(r: Npc) { const p = this.g.player.pos; return this.g.mode !== 'title' && this.g.place === this.L && r.a.root.visible && Math.abs(r.pos.y - p.y) < 2 && r.near < (this.in ? 12 : 6.5) }
   /** say it where it can be heard: across the room, or up the stairs */
   *say(r: Resident, s: string, e?: Emotion, loud = false, g?: Gesture): Script {
-    r.greet();     if (g && r.a.act.idle) r.perf!.do(g); if (loud && this.in && !this.hears(r)) { this.g.ui.shout(r.card.name, s.toUpperCase(), r.card.colour); yield 0.6 + s.length * 0.05 } else yield this.house.line(r, s, e); r.perf!.hush(); yield 0.25
+    r.greet();     if (g && r.a.act.idle) r.perf!.brief(g); if (loud && this.in && !this.hears(r)) { this.g.ui.shout(r.card.name, s.toUpperCase(), r.card.colour); yield 0.6 + s.length * 0.05 } else yield this.house.line(r, s, e); r.perf!.hush(); yield 0.25
   }
   /** a few words between people who are already near each other */
   *swap(a: Resident, b: Resident, L: Said[]): Script {
     const A = a.perf!, B = b.perf!, q = [a, b]; if (!a.free || !b.free) return; a.greet(); b.greet(); const h = (n: Resident) => () => n.head().add(V(0, 0.1, 0)); try { for (const r of q) r.hold = true; A.free = B.free = false; A.look(h(b)); B.look(h(a)); yield 0.35
-      for (const [i, t, e, g] of L) { const s = q[i], o = q[1 - i]; const n = this.house.line(s, t, e); if (g && s.a.act.idle) s.perf!.do(g); yield n + 0.1; s.perf!.hush(); if (Math.random() < o.perf!.p.hears.nod && o.a.act.idle) o.perf!.do('nod', { size: 0.6 }); yield rnd(0.35, 0.85) }
+      for (const [i, t, e, g] of L) { const s = q[i], o = q[1 - i]; const n = this.house.line(s, t, e); if (g && s.a.act.idle) s.perf!.brief(g); yield n + 0.1; s.perf!.hush(); if (Math.random() < o.perf!.p.hears.nod && o.a.act.idle) o.perf!.do('nod', { size: 0.6 }); yield rnd(0.35, 0.85) }
     } finally { for (const r of q) { r.hold = false; const p = r.perf!; p.free = true; p.hush(); p.unlook(); p.settle() } }
   }
   /** Ham wants a word: whatever that was, it can wait */

@@ -7,6 +7,7 @@ import { choose, clamp, damp, rad, rnd, smooth } from '../core/math'
 import type { Game, Wear } from '../game'
 import type { Perigee } from '../places/perigee'
 import { Bumper, RIVALS } from './bumper'
+import type { EarlyIn } from './early-in'
 import { Elbow } from './elbow'
 import { essay, verdict } from './essay'
 import { Norm } from './norm'
@@ -53,7 +54,7 @@ export class Home {
     this.norm = new Norm(T.at('under'), T.yaw('under'), this.bit('underarm')); this.g.add(this.norm.g); this.node('duvetin').visible = false; this.cold.s0 = this.node('coldshut').rotation.y; this.cold.r0 = this.node('coldring').rotation.y; this.win = T.paneAt(this.at('homewin', 0, 1.5, 0.2)); T.held.add(this.win); T.setPane(this.win, 0, 0.45)
     this.comic = this.bit('comic'); this.comic.position.copy(this.at('homecush', 0.32, 0.012, -0.55)); this.comic.rotation.y = 0.5; this.g.add(this.comic); this.tin = this.bit('tin'); this.lid = this.bit('tinlid'); this.tin.visible = this.lid.visible = false; this.g.add(this.tin, this.lid); for (const n of ['wardL', 'wardR', 'earL', 'earR']) this.node(n).userData.y0 = this.node(n).rotation.y
     this.L.kin.begin(n => this.bit(n)); this.shelve(); const B = this.bumper; B.onSound = w => { const s = G.sound, p = T.at('playtv'); w === 'dash' ? s.act('fwip', p) : w === 'bump' ? s.act('box', p) : w === 'off' ? s.act('uhoh', p) : w === 'win' ? s.star() : w === 'lose' ? s.no() : s.beep(p) }
-    B.onOver = (who, r) => { const n = RIVALS[r].name; if (who === 0) { this.D.did('beat ' + n); this.D.put('bumper', Math.max(this.D.get('bumper', 0), r + 1)); this.shelve(); this.P.perf.feel('delighted', 1.3, 2.4); this.after(1.1, () => n === 'NIB' ? this.voice('nib', 'I LET YOU! I LET YOU WIN!') : n === 'DAD' ? this.voice('dad', 'Was I the green one?') : n === 'EARLY' ? G.ui.shout('Early?', '(from outside) I FELT THAT!', '#e9a13c') : this.voice('mum', '\u2026Well done, love. There\u2019s a cup on your shelf. We won\u2019t speak of it.')) } else { this.D.did('lost'); this.P.perf.feel('disappointed', 1.2, 2.4); if (n === 'MUM') this.after(1.1, () => this.voice('mum', 'Bad luck, love! Keep your elbows in!')) } }
+    B.onOver = (who, r) => { const n = RIVALS[r].name; if (this.pal) { this.D.did(who ? 'lost to early' : 'beat early at moons'); this.pal.over(who); return } if (who === 0) { this.D.did('beat ' + n); this.D.put('bumper', Math.max(this.D.get('bumper', 0), r + 1)); this.shelve(); this.P.perf.feel('delighted', 1.3, 2.4); this.after(1.1, () => n === 'NIB' ? this.voice('nib', 'I LET YOU! I LET YOU WIN!') : n === 'DAD' ? this.voice('dad', 'Was I the green one?') : n === 'EARLY' ? G.ui.shout('Early?', '(from outside) I FELT THAT!', '#e9a13c') : this.voice('mum', '\u2026Well done, love. There\u2019s a cup on your shelf. We won\u2019t speak of it.')) } else { this.D.did('lost'); this.P.perf.feel('disappointed', 1.2, 2.4); if (n === 'MUM') this.after(1.1, () => this.voice('mum', 'Bad luck, love! Keep your elbows in!')) } }
     G.ui.onShout = n => { const v = { Mum: 245, Dad: 98, Nib: 410 }[n] ?? 180; for (let i = 0; i < 5; i++) setTimeout(() => G.sound.blip(v, 'triangle'), i * 90) }; G.ui.onPage = () => G.sound.act('fwip')
     const w = this.D.get<Wear>('wear', 'day'); if (this.D.fresh) await track(this.P.dress('pj')); else if (w !== 'day') await track(this.P.dress(w))
   }
@@ -78,6 +79,7 @@ export class Home {
   /** is he in the house? */
   get in() { const p = this.P.pos; return p.x < -8.2 && p.x > -19.5 && p.z > -0.6 && p.z < 10.6 && this.T.indoor(p) }
 
+  /** what's on the shelf */ get kept() { return [...this.keeps.keys()] }
   /** for whoever else lives here */
   wardrobe(open: boolean) { this.wardWant = open ? 1 : 0; this.G.sound.act('creak', this.T.at('wardrobe')) }
   fridgeDoor(open: boolean) { if (this.fridging) return; this.cold.want = open ? 1 : 0; this.quietly('burst', this.T.at('cold')) } private fridging = false
@@ -113,8 +115,8 @@ export class Home {
     } })
     // --- Bumper Moon
     G.spot({ id: 'console', kind: 'use', verb: 'Play Bumper Moon', r: 1.45, on: () => !this.L.kin.house.seats.get('bean')!.by, at: () => up('playtv', 0.42), act: async () => {
-      const s = T.at('homebean'), B = this.bumper, pad = this.node('paddle0'); P.sit(s, T.yaw('homebean'), 0.30); rig.frame(this.at('homebean', -0.95, 1.30, -0.95), this.at('playtv', 0, 0.12, 0), { fov: 44, secs: 0.8 }); await wait(0.75); pad.visible = false; P.take(this.bit('paddle'), 'pad'); S.clunk(s); B.insert(D.get('bumper', 0)); await wait(0.55); rig.frame(this.at('playtv', 0, 0.03, 0.98), this.at('playtv'), { fov: 35, secs: 0.7, wide: 1.32, hide: true }); await wait(0.4); G.airy = true
-      await G.toy((dt, x, y, hit) => { for (let q = dt; q > 0; q -= 1 / 60) { B.step(Math.min(q, 1 / 60), x, y, hit); hit = false } B.draw(); P.fiddle = Math.hypot(x, y) }); P.fiddle = 0; P.drop(); pad.visible = true; B.insert(D.get('bumper', 0)); G.rise(); await wait(0.3)
+      const s = T.at('homebean'), B = this.bumper, pad = this.node('paddle0'); P.sit(s, T.yaw('homebean'), 0.30); rig.frame(this.at('homebean', -0.95, 1.30, -0.95), this.at('playtv', 0, 0.12, 0), { fov: 44, secs: 0.8 }); await wait(0.75); pad.visible = false; P.take(this.bit('paddle'), 'pad'); S.clunk(s); const pal = (this.pal = this.L.street.pal.in.join(() => B.phase === 'play')), screen = (secs = 0.7) => rig.frame(this.at('playtv', 0, 0.03, 0.98), this.at('playtv'), { fov: 35, secs, wide: 1.32, hide: true }), faces = () => { const S = this.L.street, a = S.yourHead(), b = S.early.head(), m = a.clone().lerp(b, 0.5), f = this.at('playtv').sub(m).setY(0).normalize(); m.y = Math.max(a.y, b.y) - 0.04; rig.frame(m.clone().addScaledVector(f, 1.62).add(new THREE.Vector3(0, 0.10, 0)), m, { fov: 54, secs: 0.28, wide: 1.5, hide: false }) }; B.insert(D.get('bumper', 0), pal ? 2 : -1); await wait(0.55); screen(); await wait(0.4); G.airy = true; let was = B.phase, cut = 0, back = 0
+      await G.toy((dt, x, y, hit) => { for (let q = dt; q > 0; q -= 1 / 60) { B.step(Math.min(q, 1 / 60), x, y, hit); hit = false } B.draw(); P.fiddle = Math.hypot(x, y); if (pal && B.phase !== was) { if (B.phase === 'point') { cut = 0.6; pal.point(B.last) } was = B.phase } if (cut > 0 && (cut -= dt) <= 0) { faces(); back = B.score[B.last] > 1 ? 3.1 : 1.75 } if (back > 0 && ((back -= dt) <= 0 || (B.phase === 'title' && back < 1))) { back = 0; screen(0.35) } }); P.fiddle = 0; P.drop(); pal?.done(); this.pal = null; pad.visible = true; B.insert(D.get('bumper', 0)); G.rise(); await wait(0.3)
     } })
     // --- the computer
     G.spot({ id: 'think', kind: 'use', verb: 'What I Did On Saturday', r: 1.35, at: () => up('think', 0.38), act: async () => {
@@ -168,7 +170,7 @@ export class Home {
   }
   /** a note that can turn up while he's walking about: waits its turn */
   private async note(s: string) { const G = this.G; if (G.mode !== 'play') { this.after(1, () => void this.note(s)); return } G.ui.shout('You', s, '#4fb3b0') }
-  private waveT = -1
+  private waveT = -1; /** whoever's got the other paddle */ private pal: ReturnType<EarlyIn['join']> = null
 
   // ------------------------------------------------------------------ the fridge
   private async fridge() { this.fridging = true; try { await this.raid() } finally { this.fridging = false } }
