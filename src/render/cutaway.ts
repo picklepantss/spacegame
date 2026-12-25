@@ -8,10 +8,10 @@ import type { Collide, Solid } from '../world/collide'
 import { CUTS, CUT_F, OUTS, U } from './shared'
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
-const all = new Set<THREE.Material>(), NEEDS = ['uCut', 'uCutK', 'uCutY', 'uCutX', 'uCutZ', 'uCutB', 'uCutD', 'uCutH', 'uCutO', 'uCutR', 'uCutW'] as const; let cutting = false
+const all = new Set<THREE.Material>(), NEEDS = ['uCut', 'uCutK', 'uCutY', 'uCutX', 'uCutZ', 'uCutB', 'uCutD', 'uCutN', 'uCutH', 'uCutO', 'uCutR', 'uCutW'] as const; let cutting = false
 const soft = new WeakSet<THREE.Material>()
 /* the real main() is still in there. It only gets asked about dots that are left */
-const wired = (f: string, line: boolean, smooth: boolean) => `#ifdef CUT\n${CUT_F}\n#define main cutMain\n#endif\n${f}\n#ifdef CUT\n#undef main\nvoid main() { float ink = cutaway(); cutMain(); ${line ? 'gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.055, 0.045, 0.080), ink);' : ''} ${smooth ? 'gl_FragColor.a = cutA;' : ''} }\n#endif\n`
+const wired = (f: string, line: boolean, smooth: boolean) => `#ifdef CUT\n${CUT_F}\n#define main cutMain\n#endif\n${f}\n#ifdef CUT\n#undef main\nvoid main() { float ink = cutaway(); if (ink < 0.0) discard; else { cutMain(); ${line ? 'gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.055, 0.045, 0.080), ink);' : ''} ${smooth ? 'gl_FragColor.a = cutA;' : ''} } }\n#endif\n`
 /** scenery that can be cut through. It costs a phone something to be able to, so only while it's wanted. line: draw the edge of the cut */
 export function cuttable<T extends THREE.ShaderMaterial>(m: T, line = true): T {
   for (const k of NEEDS) m.uniforms[k] = U[k]; if (!m.transparent) soft.add(m); m.fragmentShader = wired(m.fragmentShader, line, soft.has(m)); return enrol(m)
@@ -49,6 +49,8 @@ export class Cutaway {
     for (const r of this.rooms) { const next = this.rooms.filter(q => q.box === r.box && q.y0 > r.y0 + 1.5), fl = S.filter(q => q.t === 'floor' && over(r, q) && q.y1 > r.y0 + 2 && q.y1 < r.y1 + 0.6); if (next.length && fl.length) { r.y1 = Math.max(...fl.map(q => q.y1)); for (const q of next) q.y0 = r.y1 } }
     this.hung(scenery)
   }
+  /** a whole piece of set, that comes and goes in one: the stairs, with the rail and whatever's been put under them. x0, z0, x1, z1: where it stands */
+  piece(x0: number, z0: number, x1: number, z1: number, y0: number, y1: number) { this.tall.push({ t: 'set', p: [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], y0, y1, x: (x0 + x1) / 2, z: (z0 + z1) / 2, r: Math.hypot(x1 - x0, z1 - z0) / 2 }) }
   /** the walls as they're felt from inside: the room on the plan includes how thick they are */
   private measure(r: { p: number[][]; y0: number; y1: number }): Side[] {
     const P = r.p, cx = P.reduce((s, q) => s + q[0], 0) / P.length, cz = P.reduce((s, q) => s + q[1], 0) / P.length, y = r.y0 + 1.6
@@ -86,7 +88,7 @@ export class Cutaway {
         // he's gone out, and the camera hasn't yet: then it's the house that's in the way
         else if (its) for (const s of its.sides) if (s.n.x * him.x + s.n.z * him.z > s.s) { const n = s.n.clone().negate(); L.push(this.put(n, -s.o - 0.12)) }
         // and whatever's standing against that wall, on this side of it
-        if (this.hit) { let b: Cut | null = null, w = 0.55; for (const c of L) { const k = c.n.dot(dir); if (k > w) { w = k; b = c } } const n = b ? b.n : dir, d = n.x * this.hit.x + n.z * this.hit.z - 0.03; if (b) b.to = Math.min(b.to, d); else this.put(n.clone(), d, 'near') }
+        if (this.hit) { let b: Cut | null = null, w = 0.55; for (const c of L) { const k = c.n.dot(dir); if (k > w) { w = k; b = c } } const n = b ? b.n : dir, d = n.x * this.hit.x + n.z * this.hit.z - 0.03; /* well clear of it: steps have a rail, and a rail cut down the middle is two black balls and a stick */ if (b) b.to = Math.min(b.to, Math.min(d, Math.max(d - 0.18, n.x * him.x + n.z * him.z + 0.45))); else this.put(n.clone(), d, 'near') }
       }
       const r = mine ?? its; if (r && eye.y > r.lid - 0.1) this.put(V(0, 1, 0), r.lid, 'top'); if (look) this.furniture(him, eye)
     }
@@ -128,18 +130,19 @@ export class Cutaway {
   private furniture(him: THREE.Vector3, eye: THREE.Vector3) {
     const from = this.from(him, eye); for (const o of this.outs) o.on = false
     for (const s of this.tall) {
+      const set = s.t === 'set'; if (set && Math.abs(him.x - s.x) < this.reach(s, V(1))[1] - s.x + 0.05 && Math.abs(him.z - s.z) < this.reach(s, V(0, 0, 1))[1] - s.z + 0.05) continue
       if (s.off || s.y1 < him.y + 0.9 || s.y0 > him.y + 1.4 || Math.hypot(s.x - him.x, s.z - him.z) > 6) continue
-      const half = (s.p || Math.hypot(s.x - eye.x, s.z - eye.z) < s.r + (this.outs.some(o => o.s === s) ? 1.1 : 0.9)) && this.cuts.some(c => { if (!c.on || c.n.y) return false; const [lo, hi] = this.reach(s, c.n); return lo < c.to - 0.06 && hi > c.to + 0.02 }); const inWay = from.reduce((k, f) => k + (this.through(s, f.a, eye) ? f.w : 0), 0); if (half || inWay > 1) this.wheel(s, (inWay > 1 ? 10 : 0) - Math.hypot(s.x - eye.x, s.z - eye.z))
+      const half = !set && (s.p || Math.hypot(s.x - eye.x, s.z - eye.z) < s.r + (this.outs.some(o => o.s === s) ? 1.1 : 0.9)) && this.cuts.some(c => { if (!c.on || c.n.y) return false; const [lo, hi] = this.reach(s, c.n); return lo < c.to - 0.06 && hi > c.to + 0.02 }); const inWay = from.reduce((k, f) => k + (this.through(s, f.a, eye) ? f.w : 0), 0); if (half || inWay > (set ? 0 : 1)) this.wheel(s, (set ? 60 : inWay > 1 ? 10 : 0) - Math.hypot(s.x - eye.x, s.z - eye.z))
     }
   }
   /** tell the shaders. w, h: the picture, in its own dots */
   aim(cam: THREE.PerspectiveCamera, w: number, h: number, him: THREE.Vector3) {
-    const k = U.uCutK.value, on = this.cuts.length + this.outs.length > 0; this.rest(); if (!on) return
+    const k = U.uCutK.value, on = this.cuts.length + this.outs.length > 0; this.rest(); if (!on) return; U.uCutN.value = 1
     if (this.side) U.uCutH.value.set(this.side.low.y, this.side.low.d)
     const m = cam.matrixWorld.elements, c = cam.position, ty = Math.tan((cam.fov * Math.PI) / 360), tx = ty * cam.aspect, right = V(m[0], m[1], m[2]), up = V(m[4], m[5], m[6]), f = V(-m[8], -m[9], -m[10])
     /* a flat cut, as the picture sees it: how far a dot is past it, from where it is on the screen and how deep */ const flat = (n: THREE.Vector3, d: number, o: THREE.Vector4) => o.set(n.dot(c) - d, n.dot(f) - n.dot(right) * tx - n.dot(up) * ty, (2 * tx * n.dot(right)) / w, (2 * ty * n.dot(up)) / h)
-    const L = [...this.cuts].sort((a, b) => b.k - a.k).slice(0, CUTS); L.forEach((q, i) => { flat(q.n, q.d, U.uCut.value[i]); k[i] = q.k; U.uCutU.value[i] = q.deep }); [...this.outs].sort((a, b) => b.rank - a.rank).slice(0, OUTS).forEach((o, i) => { U.uCutO.value[i].set(o.s.x, o.s.z, o.w, o.d); U.uCutR.value[i].set(o.c, o.q, o.k); U.uCutW.value[i].copy(o.wall) }); flat(V(0, 1, 0), this.floor + 0.045, U.uCutY.value); flat(V(1, 0, 0), 0, U.uCutX.value); flat(V(0, 0, 1), 0, U.uCutZ.value); const b = this.box, e = V(him.x, him.y + 1.1, him.z).sub(c).dot(f); U.uCutB.value.set(b[0] - 0.8, b[1] - 0.8, b[2] + 0.8, b[3] + 0.8); U.uCutD.value = this.side ? 0 : Math.max(0.01, e); U.uCutP.value = this.side ? 0 : Math.max(0.01, e - 0.5)
+    const L = [...this.cuts].sort((a, b) => b.k - a.k).slice(0, CUTS); L.forEach((q, i) => { flat(q.n, q.d, U.uCut.value[i]); k[i] = q.k; U.uCutU.value[i] = q.deep }); [...this.outs].sort((a, b) => b.rank - a.rank).slice(0, OUTS).forEach((o, i) => { U.uCutO.value[i].set(o.s.x, o.s.z, o.w, o.d); U.uCutR.value[i].set(o.c, o.q, o.k); U.uCutW.value[i].set(o.wall.x, o.wall.y, o.wall.z, (this.at?.lid ?? 1e3) - this.floor) }); flat(V(0, 1, 0), this.floor + 0.045, U.uCutY.value); flat(V(1, 0, 0), 0, U.uCutX.value); flat(V(0, 0, 1), 0, U.uCutZ.value); const b = this.box, e = V(him.x, him.y + 1.1, him.z).sub(c).dot(f); U.uCutB.value.set(b[0] - 0.8, b[1] - 0.8, b[2] + 0.8, b[3] + 0.8); U.uCutD.value = this.side ? 0 : Math.max(0.01, e); U.uCutP.value = this.side ? 0 : Math.max(0.01, e - 0.5)
   }
   /** for pictures that aren't of the room */
-  rest() { U.uCutK.value.fill(0); U.uCutH.value.set(0, 0); U.uCutP.value = 0; for (const r of U.uCutR.value) r.z = 0 }
+  rest() { U.uCutN.value = 0; U.uCutK.value.fill(0); U.uCutH.value.set(0, 0); U.uCutP.value = 0; for (const r of U.uCutR.value) r.z = 0 }
 }

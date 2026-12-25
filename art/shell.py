@@ -137,7 +137,7 @@ class Way:
     """a doorway between rooms. yaw 0: you walk through it along y"""
     def __init__(s, x, y, w=1.25, h=2.3, z=0., yaw=0, d=.5, rim='gasketdk'): s.x, s.y, s.w, s.h, s.z, s.yaw, s.d, s.rim = x, y, w, h, z, yaw, d, rim
     def cutter(s): return front(octway(s.w, s.h), -s.d, s.d, 'trimin').rot('z', s.yaw).move(s.x, s.y, s.z)
-    def line(s, W, F, th): W.add(F.sub(s.x, s.y, s.yaw, s.z), frame2(octway(s.w+.2, s.h+.1), octway(s.w-.05, s.h-.025), -th/2, th/2, s.rim, back=True, ink=34))
+    def line(s, W, F, th): i = octway(s.w-.05, s.h-.025); i[:2, 1] = .022; W.add(F.sub(s.x, s.y, s.yaw, s.z), frame2(octway(s.w+.2, s.h+.1), i, -th/2, th/2, s.rim, back=True, ink=34))   # with a sill you can see, a finger proud of the boards
     def through(s, *shells):
         """leave a gap in the solid walls of these shells"""
         for q in shells:

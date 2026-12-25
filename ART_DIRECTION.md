@@ -106,10 +106,10 @@ A full pizza round, all thirteen street incidents, the guests' visit and five mi
 
 - A phone that's saving its battery was sent straight to the blurriest picture. The game now looks at how long a picture really takes, and only then decides.
 - You had to hit the speech box to move a conversation on. Now a tap anywhere does it.
-- Ham got lost. Behind a friend who stood in front of him, behind a hedge, and for a good part of the walk through his own house. People in front of him go dotted, the camera steps round when it's squeezed, and indoors the wall the audience sits behind is left out, like a sitcom set. Every free place in the house, eight ways round: on average 95 % of him can be seen, and in 3 of 488 views less than 60 %.
+- Ham got lost. Behind a friend who stood in front of him, behind a hedge, and for a good part of the walk through his own house. People in front of him go dotted, the camera steps round when it's squeezed, and indoors the wall the audience sits behind is left out, like a sitcom set. Every free place in the house, eight ways round: on average 95 % of him can be seen, and in 1 of 488 views less than 60 %. The staircase counts as furniture: when it stands between you and him it's wheeled out of shot, rail, den and all.
 - Getting out of the restaurant's lift, the camera was squashed against its back wall. Now you watch it come down from across the street, and he steps out rubbing his stomach if he's eaten.
 
-Leaving walls out costs something: a picture takes about a tenth longer to draw everywhere in the house, and up to a third longer in the kitchen, where you look out through the missing wall at the whole lane. Measured without a graphics card, so a phone's own number will differ.
+Leaving walls out costs something: nothing while no wall is missing, and up to a third longer to draw a picture in the kitchen, where you look out through the gap at the whole lane. Measured without a graphics card, so a phone's own number will differ.
 
 **And the first screen** is now that same set: number six stands there whole, the garden side comes off it, room by room, and the family gets on with Saturday while the title is up. "Wake up" is one unbroken move from the whole house, past breakfast, to Ham's pillow, with eight beats of theme tune under it. Watched at four screen shapes, for a new game and for a saved one, and left alone for five minutes.
 

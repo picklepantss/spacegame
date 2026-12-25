@@ -15,7 +15,7 @@ import { fonts, INK, PAPER, Sheet } from './pen'
 import { bath, family, snap } from './photos'
 import { comicPages, DEN, POSTERS, thumb, view } from './prints'
 import { Telly } from './telly'
-import { un } from './six'
+import { six, un } from './six'
 import { natter } from './overture'
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
@@ -49,7 +49,7 @@ export class Home {
   // ------------------------------------------------------------------ putting it all where it goes
   /** what has to be there before anybody looks */
   async ready() {
-    const G = this.G, T = this.T; const [b] = await Promise.all([track(loadGLB('homebits.glb')), fonts()]); this.bits = dress(b, 'world'); const slice = G.bits.get('slice'); if (slice) this.bits.set('slice', slice); this.L.g.add(this.g)
+    const G = this.G, T = this.T; const [b] = await Promise.all([track(loadGLB('homebits.glb')), fonts()]); this.bits = dress(b, 'world'); const slice = G.bits.get('slice'); if (slice) this.bits.set('slice', slice); this.L.g.add(this.g); /* the stairs, the rail and the den are one piece of set */ { const a = six(-17.75, 0.1, -0.85), b = six(-12.98, 3.3, 0.80); G.open.piece(a.x, a.z, b.x, b.z, a.y, b.y) }
     POSTERS.forEach((f, i) => { const a = T.data.anchors['print' + i], s = new Sheet(i === 0 ? 496 : i === 4 ? 460 : 440, Math.round((i === 0 ? 496 : i === 4 ? 460 : 440) * a.h / a.w), 5); f(s.pen); s.done(); this.night.push(this.hang(s, 'print' + i, 0.006)) }); { const s = new Sheet(592, 432, 5); view(s.pen); s.done(); this.view0 = this.hang(s, 'photo0') } { const s = new Sheet(366, 280, 5); DEN(s.pen); s.done(); this.hang(s, 'densign') } { const s = new Sheet(440, 440, 5); thumb(s.pen); s.done(); this.hang(s, 'photo2') }
     this.hang(this.telly.sheet, 'tv6', 0.27, 0xffffff, 0.05); this.hang(this.bumper.sheet, 'playtv', 0.12, 0xffffff, 0.02); this.hang(this.think, 'think', 0.10, 0xffffff, 0.012); this.bumper.insert(this.D.get('bumper', 0)); this.bumper.draw(); this.telly.update(0.1, true); this.screen()
     this.elbow = new Elbow(T); this.elbow.mum = () => { const m = this.L.cast.mum; return m.what === 'cook' ? m.head() : null }; this.elbow.onSound = (w, p) => { if (G.mode !== 'title' && p.distanceTo(this.P.pos) < 8) w === 'tap' ? G.sound.act('tick', p) : G.sound.act('drip', p) }; this.elbow.stolen = Math.min(6, this.D.times('biscuit'))
