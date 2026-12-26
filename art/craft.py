@@ -83,6 +83,15 @@ class Craft(Soft):
     def strip(s, z, w, c, q0=None, q1=None, off=.007, slope=0., **k):
         """a painted line, or a joint, running round the hull"""
         a, b = (0, s.Lt) if q0 is None else (q0, q1); t = srt(np.r_[np.linspace(a, b, max(2, int((b-a)/.5)+1)), s.kinks(a, b)]); u = (t-a)/(b-a)*slope; P = [s.m(np.column_stack([t, z+u+d, np.full(len(t), off)])) for d in (-w/2, w/2)]; s.W.add(s.F, Soup(_q(np.array(P), close=False), c, smooth=60, ink=180, hull=0, **k).set(line=0)); return s
+    def strip_but(s, z, w, c, *others, **k):
+        """the same, but only where this hull's skin is the outside. A joint that runs through somebody's bedroom isn't holding anything together"""
+        O = unary_union([Polygon(q.ringat(0., max(z+s.z-q.z, q.foot+.02))[:, :2]) for q in others]); t = np.arange(0, s.Lt, .04); P = s.m(np.column_stack([t, np.full(len(t), z), np.full(len(t), .01)])); inn = shapely.contains_xy(O.buffer(-.10), P[:, 0], P[:, 1]); k0 = np.where(~inn & np.roll(inn, 1))[0]
+        if not len(k0): return s if inn.all() else s.strip(z, w, c, **k)
+        for i in k0:
+            j = i
+            while not inn[(j+1) % len(t)]: j += 1
+            s.strip(z, w, c, t[i], t[i]+(j-i)*.04, **k)
+        return s
     def joint(s, *at_, z=(None, None), w=.022, c='seam', off=.006):
         """where two plates meet"""
         for q in at_:

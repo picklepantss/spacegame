@@ -4,6 +4,7 @@
  * lampshade, the same people as you'd see on the blind, gone when the light goes off and nearly gone when the shutters are down. */
 import * as THREE from 'three'
 import { U } from '../render/shared'
+import { look, relit, type Look } from '../render/look'
 import { SHADOWS } from './shadows'
 import { uRoom } from './rooms'
 
@@ -28,7 +29,7 @@ export function spill(m: THREE.Mesh, state: THREE.Texture) {
         }
         gl_FragColor = vec4(c * a * uSpill * mix(0.4, 1.0, uPower), 1.0);
       }`,
-  }); return m.material as THREE.ShaderMaterial
+  }); const mat = m.material as THREE.ShaderMaterial, lay = (l: Look) => { mat.blendSrc = l.way?.matter ? THREE.DstColorFactor : THREE.OneMinusDstColorFactor }; relit.add(lay); lay(look); /* light on grass is bright grass, not milk */ return mat
 }
 
 /** Small lamps doing small jobs. The strip over the kitchen counter, the line of light the ceiling hides, the glow under the sofa: each one lights the thing right next to it and

@@ -76,7 +76,7 @@ export class Perigee extends Place {
   titleShot() {
     const G = this.game, a = innerWidth / innerHeight, k = smooth(0.7, 1.6, a), fov = lerp(60, 41, k), t = Math.tan(rad(fov / 2)), span = lerp(0.97, 0.56, k), D = 6.3 / (t * a * span), off = t * a * D * (1 - span) * 0.94 * k, up = lerp(2.0, 0.1, k) * t * D * 0.1, c = six(-12.55, 0, 6.5)
     G.open.side = { n: V(0, 0, 1), d: c.z, in: six(-11, 0.4, 5.5), low: { y: 2.72, d: 1.6 } }; G.rig.shift = 0
-    G.rig.frame(V(c.x + lerp(-1.9, 0.6, k), lerp(6.4, 5.0, k), c.z + D), V(c.x - off, 3.5 + up, c.z), { fov, secs: 0, wide: 0.1 })
+    G.rig.frame(V(c.x + lerp(this.town.data.quiet ? 1.3 : -1.9, 0.6, k) /* on a phone it stands outside the dome: not behind a rib of it */, lerp(6.4, 5.0, k), c.z + D), V(c.x - off, 3.5 + up, c.z), { fov, secs: 0, wide: 0.1 })
     G.ui.least = 0.92
   }
   /** curtain up */

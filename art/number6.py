@@ -143,10 +143,10 @@ def berth(W, F, D):
     """a bed that belongs to the ship: a padded side, a shelf for what matters, and a lid over your head with your own stars in it"""
     X = .70; W.add(F, slab(rr(2.34, .92, .22, 0, .92, 7), -.06, .05, 'enamb', .03).rot('z', -90).move(X-.02, .06, 0)); n = 5; s = 2.1/n
     for i in range(n): W.add(F, pillow(s-.014, .12, .50, 'plushn', .055).rot('z', -90).move(X-.10, .06+(i-(n-1)/2)*s, .56))
-    # the lid
-    a = np.linspace(0, math.pi, 21); R = lambda r, k, y: np.column_stack([r*np.cos(a)*.98, np.full(len(a), y), .98+r*k*np.sin(a)]); y1, y0 = 1.16, .30; q = [(.80, 1.02, y1), (.84, 1.02, y1-.10), (.84, 1.0, y0+.10), (.82, .99, y0+.02), (.78, .97, y0), (.74, .95, y0+.03)]; W.add(F, dome_ := out_(Soup(_q(np.array([R(*k) for k in q]), close=False), 'enamb', smooth=60, ink=180), (0, .7, 1.0))); W.add(F, out_(Soup(_q(np.array([R(.74, .95, y0+.03), R(.745, .95, y1-.06), R(.60, .80, y1-.03), R(.30, .42, y1-.01), R(.01, .01, y1)]), close=False), 'cabinn', smooth=60, ink=180), (0, .7, 1.0), -1)); rg = random.Random(3)
-    W.add(F, Soup(_q(np.array([R(.752, .955, y0+.012), R(.772, .966, y0-.002)]), close=False), 'glowteal', glow=1, ink=180, hull=0).set(line=0)); W.lamp(F, (0, y0-.1, 1.5), 1.7, .22, )
-    for i in range(16): t, y = rg.uniform(.5, 2.6), rg.uniform(y0+.12, y1-.12); p = V(.728*.98*math.cos(t), y, .98+.728*.95*math.sin(t)); W.add(F, gball(rg.uniform(.010, .020), 'bulbon', 6, 5, glow=1, hull=0).move(*p).set(line=0))
+    # the lid, cut back at the bottom like the hood of a pram
+    a = math.pi*(.5-.5*np.cos(np.linspace(0, math.pi, 27))); y1, y0 = 1.16, .30; hood = lambda t: (y1-y0)*.62*(1-np.sin(t)**.6); R = lambda r, k, y, f=0: np.column_stack([r*np.cos(a)*.98, y+f*hood(a), .98+r*k*np.sin(a)]); q = [(.80, 1.02, y1), (.84, 1.02, y1-.10), (.84, 1.0, y0+.10, 1), (.82, .99, y0+.02, 1), (.78, .97, y0, 1), (.74, .95, y0+.03, 1)]; W.add(F, dome_ := out_(Soup(_q(np.array([R(*k) for k in q]), close=False), 'enamb', smooth=60, ink=180), (0, .7, 1.0))); W.add(F, out_(Soup(_q(np.array([R(.74, .95, y0+.03, 1), R(.745, .95, y1-.06), R(.60, .80, y1-.03), R(.30, .42, y1-.01), R(.01, .01, y1)]), close=False), 'cabinn', smooth=60, ink=180), (0, .7, 1.0), -1)); rg = random.Random(3)
+    W.add(F, Soup(_q(np.array([R(.752, .955, y0+.012, 1), R(.772, .966, y0-.002, 1)]), close=False), 'glowteal', glow=1, ink=180, hull=0).set(line=0)); W.lamp(F, (0, y0-.1, 1.5), 1.7, .22, )
+    for i in range(16): t, y = rg.uniform(.5, 2.6), rg.uniform(y0+.12, y1-.12); y = max(y, y0+hood(t)+.09); p = V(.728*.98*math.cos(t), y, .98+.728*.95*math.sin(t)); W.add(F, gball(rg.uniform(.010, .020), 'bulbon', 6, 5, glow=1, hull=0).move(*p).set(line=0))
 def out_(q, m, sg=1):
     n, c = q.fn(), q.cen(); d = ((c-np.asarray(m, float))*n).sum(1)*sg; q.P[d < 0] = q.P[d < 0][:, ::-1]; return q
 def stickers(sx, a, b):
@@ -192,7 +192,7 @@ def console(W, H, num):
 
 def skin(W, F, A, B, C, D, P, E):
     """what ninety years leaves on the outside of a ship: hardly anything, and all of it for a reason"""
-    fe = UP-ZE; B.joint(B.on(3, .32), B.on(3, 2.5), B.on(5, 3.4)); C.joint(C.on(7, .55), C.on(5, 2.2)); E.joint(E.on(3, 1.35), E.on(3, 4.2), E.on(5, 3.2), E.on(5, 6.2)); A.joint(A.on(7, .9)); P.joint(P.on(3, .65), z=(.66, None)); D.joint(D.on(1, .2), z=(.5, .92)); E.strip(fe+.34, .022, 'seam')
+    fe = UP-ZE; B.joint(B.on(3, .32), B.on(3, 2.5), B.on(5, 3.4)); C.joint(C.on(7, .55), C.on(5, 2.2)); E.joint(E.on(3, 1.35), E.on(3, 4.2), E.on(5, 3.2), E.on(5, 6.2)); A.joint(A.on(7, .9)); P.joint(P.on(3, .65), z=(.66, None)); D.joint(D.on(1, .2), z=(.5, .92)); E.strip_but(fe+.34, .022, 'seam', D, P)
     registry(E, '06', E.on(7, 1.75), fe+.72, 1.15); registry(B, '06', B.on(3, 5.55), 1.32, .95)
     runlight(A, A.on(0, .9), 2.56, 'glowred'); runlight(P, P.on(2, 1.5), .40, 'glowteal'); runlight(E, E.on(4, 1.0), 1.2, 'glowwarm')
     C.hatchway(C.on(7, .55), .36, .62, .42, .12); B.hatchway(B.on(3, 5.3), .42, .82, .34, .10); grille(E, E.on(5, 1.7), fe+.55, .95); grille(B, B.on(5, 3.9), .52, 1.1, .26); grille(P, P.on(3, .72), f_(P)+1.2, .62, .34)
