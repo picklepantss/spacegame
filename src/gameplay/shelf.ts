@@ -94,7 +94,7 @@ export class Shelf {
   }
   frame(dt: number) { this.step(dt); this.render() }
   render() {
-    const G = this.G, r = G.r, c = this.cam, S = this.now; if (!S) return; r.info.reset(); U.uThin.value = 0; this.crowd.draw(c); const near = this.eye.d < 24; U.uCast.value.copy(U.uKey.value); if (near) G.shadow.render(r, this.scene, this.eye.at); U.uShadowOn.value = near ? 1 : 0; S.town.plants?.update(c, 200, G.input.touch ? 22 : 34)
+    const G = this.G, r = G.r, c = this.cam, S = this.now; if (!S) return; r.info.reset(); this.crowd.draw(c); const near = this.eye.d < 24; U.uCast.value.copy(U.uKey.value); if (near) G.shadow.render(r, this.scene, this.eye.at); U.uShadowOn.value = near ? 1 : 0; S.town.plants?.update(c, 200, G.input.touch ? 22 : 34)
     U.uInk.value.set(3.4, 1.0, ((2 * Math.tan(rad(c.fov / 2))) / 1080) * (this.h > this.w ? 0.8 : 1), 0.62); const px = r.getPixelRatio(); U.uRes.value.set(this.w * px, this.h * px); r.setViewport(0, 0, this.w, this.h); r.setScissorTest(false); r.setClearColor(SPACE); r.clear(); r.render(this.scene, c); this.calls = [r.info.render.triangles, r.info.render.calls]
   } calls = [0, 0]
   /** for taking pictures: stand exactly there */

@@ -25,7 +25,7 @@ export class Escape {
   private get D() { return this.G.diary }
   /** where he's off to: along it, and then a bit further, because of the speed */
   private get out() { const L = this.line, n = L.length - 1, d = L[n].clone().sub(L[n - 2]).setY(0).normalize(), p = L[n].clone().addScaledVector(d, 1.35); p.y = this.L.town.col.ground(p.x, p.z); return p }
-  /** up on the balcony */ private get aloft() { const p = this.G.player.pos; return p.y > 2.9 && flat(p, this.top) < 5 && !this.L.town.indoor(p) }
+  /** up on the balcony */ private get aloft() { return this.L.town.aloft(this.G.player.pos) }
 
   private shouts = bag<() => string | null>([
     () => `Emergency number ${this.D.times('slid')}. Nobody hurt. Again.`, () => 'ABANDON SHIP! \u2026Only Ham.', () => `That\u2019s ${this.D.times('slid')} emergencies. We\u2019re the most dangerous house on the lane.`, () => 'Evacuated in two seconds. That\u2019s a record. So was the last one.',
@@ -47,7 +47,7 @@ export class Escape {
     try {
       const s0 = L[0].clone().addScaledVector(d.clone().setY(0).normalize(), -0.30); await G.mark(s0, yaw, 0.3)
       if (!this.asked && !this.D.times('slid')) { this.asked = true; const at = this.L.town.at('auto_hatch').add(V(0, 2.1, 0)), k = await this.mind.ask('That is the emergency slide, Ham. \u2026Is it an emergency?', ['Yes.', 'No.', 'It could be.'], at); await this.mind.ask(['Oh, GOOD. \u2026I mean: stay calm.', 'I\u2019ve only got the one form, Ham. I\u2019ll put \u201Cyes\u201D.', 'That\u2019s the spirit. That\u2019s what it\u2019s for.'][k], undefined, at); G.ui.endTalk() }
-      const n = this.D.did('slid'), line = L.map(p => p.clone().add(V(0, 0.27, 0))); line.unshift(s0.clone().setY(L[0].y + 0.27)); G.sound.act('swanee', s0); P.perf.feel('excited', 1.3, 3); const out = this.out; G.rig.watch(P.pos, this.L.town.at('slidefoot').add(V(2.35, 1.35, 2.25)), 0.75, 1.0, 2.1)
+      const n = this.D.did('slid'), line = L.map(p => p.clone().add(V(0, 0.27, 0))); line.unshift(s0.clone().setY(L[0].y + 0.27)); G.sound.act('swanee', s0); P.perf.feel('excited', 1.3, 3); const out = this.out; G.rig.watch(P.pos, this.L.town.at('slidefoot').add(V(2.35, 1.35, 2.25)), 0.75, /* the camera may still be in his bedroom, and it can't come the way he's going */ this.L.town.indoor(G.rig.cam.position) ? 0 : 1.0, 2.1)
       await new Promise<void>(ok => P.slide(line, out, () => ok(), true)); G.fx.dust(P.pos.clone(), 7, 0.12); G.sound.act('hooray', out); P.perf.feel('delighted', 1.3, 2.6); P.perf.do(n % 3 === 1 ? 'tada' : 'pump'); P.vel.copy(L[L.length - 1].clone().sub(L[L.length - 3]).setY(0).normalize().multiplyScalar(1.8)); void this.after(n); await G.wait(0.55)
     } finally { this.busy = false; G.rig.letGo(0.9) }
   }

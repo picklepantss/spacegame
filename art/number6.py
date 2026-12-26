@@ -31,7 +31,7 @@ def home(W, F, num=6, dx=2.75, rooms=True):
     C = Craft(W, F, -5.2, .9, 1.1, 6.9, 0, 3.17, r=(.6, .55, .55, 1.6), inside=('deckink', 'cabinkl', 'trim', 'cabink', 'cabinc'), **TIN)                # the galley
     D = Craft(W, F, -3.3, -4.0, 1.35, 1.5, ZU, 3.3, r=(1.5, 1.25, .55, .9), c=SLATE, up=True, tuck=.26, fl=f, inside=('deckinb', 'cabinbl', 'trim', 'cabinb', 'cabinc'))
     P = Craft(W, F, .85, -4.5, 5.9, 1.5, ZU, 3.65, r=(1.35, 1.75, 1.3, .55), c=HONEY, up=True, fl=f, inside=('deckinp', 'cabinpl', 'trim', 'cabinp', 'cabinc'))
-    E = Craft(W, F, -2.9, 1.0, 5.45, 6.95, ZE, ZU+3.3-ZE, r=(1.0, .55, 1.55, 1.6), prof=hullprof(ZU+3.3-ZE, 0, .05, .10, 1.05, sw=.03), fl=fe, dado=fe+.96, inside=('deckin', 'cabinhl', 'trim', 'cabinh', 'cabinc')); E.up = True; E.foot = 0
+    E = Craft(W, F, -2.9, 1.0, 5.45, 6.95, ZE, ZU+3.3-ZE, c=SLATE, r=(1.0, .55, 1.55, 1.6), prof=hullprof(ZU+3.3-ZE, 0, .05, .10, 1.05, sw=.03), fl=fe, dado=fe+.96, inside=('deckin', 'cabinhl', 'trim', 'cabinh', 'cabinc')); E.up = True; E.foot = 0
     # ---------------------------------------------------------------- windows and doors
     nose = (A.on(7, -1.75)-A.Lt, A.on(3, .30)); A.bay(*nose, .58, 2.30, .50, 0, deep=.26)
     G = lockdoor(B, B.on(1, dx-.6-.55), num=num, name='front%d' % num); W.anchor('door%d' % num, G, (0, -.55, 0))
@@ -58,7 +58,7 @@ def home(W, F, num=6, dx=2.75, rooms=True):
     for x in (1.95, 3.55): W.add(F, cyl(.19, .05, 'trim', 24, bev=.012).move(x, -3.45, ZU-.03), cyl(.135, .02, 'glowwarm', 20, glow=1, hull=0).move(x, -3.45, ZU-.042).set(line=0)); W.lamp(F, (x, -3.45, ZU-.35), 3.9, .27); W.glowat(F, (x, -3.45, ZU-.1), .26); W.disc(F, x, -3.45, .032, 1.25, .46, 'pave')
     blister(W, F.sub(3.25, -.75), 6.45)
     H = B.frm(B.on(1, 4.45-.6-.55), 1.3); H = Frame(H.o[0], H.o[1], H.yaw, 0, H.p); console(W, H, num); skin(W, F, A, B, C, D, P, E); roofdeck(W, F, A, D)
-    W.goalwall = C.frm(C.on(5, 1.0), 0); chalkgoal(C, C.on(5, 1.0))
+    W.goalwall = C.frm(C.on(5, 1.0), 0); chalkgoal(C, C.on(5, 1.0)); goallight(W, C.frm(C.on(5, 1.0)+.05, 2.30))
     if rooms: fitout(W, F, num, dx, dict(A=A, B=B, C=C, D=D, P=P, E=E), dict(lb=lb, lk=lk, kb=kb, hd=hd, pd=pd, bd=bd))
     W.static.grp = 0; return dict(A=A, B=B, C=C, D=D, P=P, E=E, G=G)
 def chalkgoal(C, u):
@@ -68,6 +68,9 @@ def chalkgoal(C, u):
     grille(C, u, .62, 1.0, .30, 3, 'craft'); backs.goal(T(), None); backs.tube, backs.front, backs.at = keep
     for s in (-1, 1): L.append(Point(u+s*.19+.03, 1.0).buffer(.05))
     C.decal(unary_union(L), 'chalk', .010, .22, glow=1)
+def goallight(W, H):
+    """so that it doesn't have to stop when it gets dark. It's always dark"""
+    W.add(H, cyl(.095, .03, 'trim', 20, bev=.008).rot('x', 90).move(0, .005, 0), tube([(0, 0, 0), (0, -.14, .10), (0, -.32, .19), (0, -.48, .15), (0, -.54, .02)], .021, 'trim', 10, smooth=80, ink=180), lathe([(.045, .05), (.075, .03), (.10, -.02), (.215, -.13), (.235, -.165), (.225, -.170), (.205, -.135), (.09, -.03)], ['enam', 'enam', 'enam', 'trim', 'trim', 'enamc', 'enamc'], 26, smooth=60, ink=180, caps=(False, False)).move(0, -.54, 0), gball(.070, 'glowwarm', 14, 10, glow=1, hull=.3).move(0, -.54, -.115).set(line=0)); W.lamp(H, (0, -.78, -.52), 3.6, .38); W.glowat(H, (0, -.56, -.14), .32)
 def near_s(q, x, y, z=1.2):
     """how far round a room's wall you are, when you're standing at this bit of it"""
     t = np.arange(0, q.Lt, .02); P = q.inn(np.column_stack([t, np.full(len(t), z), 0*t])); return float(t[np.argmin(np.hypot(P[:, 0]-x, P[:, 1]-y))])
@@ -102,7 +105,7 @@ def fitout(W, F, num, dx, S, N):
     for y in (-1.15, 2.1, 4.6): pill(W, G, 2.35, y, 2.84, 1.25, .22, 90, .62)
     seatbox(W, G.sub(2.75, 6.22)); den(W, G.sub(4.25, 3.42, -90)); slider(W, F, kb, 'galley', ('enamc', 'enamc'), 'single', port=.24, pz=1.46, stripe=(.84, .16, 'enamy'), sticks=1)
     # ---------------------------------------------------------------- the kitchen
-    K = G.sub(-2.0, 6.20); galley(W, K); cold(W, G.sub(.26, 5.55, -78)); elbow(W, K); I_ = G.sub(-2.0, 3.35); island(W, I_); [(W.add(I_.sub(x, -.85), *stool()), W.ccyl(I_, x, -.85, .2, 0, .62, 'low')) for x in (-.8, 0, .8)]
+    K = G.sub(-2.0, 6.20); galley(W, K); n0 = len(W.static.parts); cold(W, G.sub(.26, 5.55, -78)); W.lamps[-1][4] *= .3; [setattr(q_, 'glow', 0) for q_ in W.static.parts[n0:] if q_.glow and NAMES[q_.c[0]] == 'neonteal']; elbow(W, K, z=2.80); I_ = G.sub(-2.0, 3.35); island(W, I_); [(W.add(I_.sub(x, -.85), *stool()), W.ccyl(I_, x, -.85, .2, 0, .62, 'low')) for x in (-.8, 0, .8)]
     W.add(I_, *[q.move(-.6, .05, .94) for q in bowl('enamt', .22)], *[gball(.07, c, 10, 7).move(-.6+x, .05+y, 1.02).set(line=0) for x, y, c in ((-.07, 0, 'lime'), (.07, .04, 'pep'), (0, -.07, 'mustard'))], puck(rr(.55, .36, .08), .94, .965, 'shelfin', .008).move(.5, 0, 0), cyl(.09, .10, 'crust', 14, .075).move(.42, 0, .965)); washball(W, G.sub(-4.50, 2.55, 90)); W.add(G.sub(-1.02, 6.02, 8, .955), *jar()); W.node('jarlid', G.sub(-1.02, 6.02, 8, 1.155), *jarlid()); W.anchor('jar', G, (-1.02, 6.02, .955)); W.anchor('boxes', G, (-1.05, 3.40, .94)); W.add(I_.sub(.92, .12, -14, .94), *boxofbits()); W.add(I_.sub(1.02, -.16, 22, .94), *boxofbits('coral', 'aqua'))
     pill(W, G, -2.0, 3.35, 2.81, 1.7, .24, 0, .74, 5.6); pill(W, G, -4.05, 4.5, 2.81, .55, .24, 90, .38)
     # ---------------------------------------------------------------- Ham's room

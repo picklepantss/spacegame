@@ -43,10 +43,8 @@ export const U = {
   uFace: { value: new THREE.Vector4(0.5, 1.2, 0.5, 0.5) },
   /** lines on scenery: how far from black (0) towards the colour of the light they sit in */
   /** how much of a window's light gets out on to the pavement */ uSpill: { value: 0.5 }, /** and how much the small lamps do to whatever's beside them */ uPools: { value: 1 }, uInkLit: { value: 0 }, uHalo: { value: 1 }, /** what's outside. x how big the stars are, y how softly day turns to night on a planet, z a thin glow round its edge */ uSky: { value: new THREE.Vector3(1, 0, 0) },
-  /** somebody nearer the lens than this many metres goes thin, so you can see past them */
-  uThin: { value: 0 },
-  /** and somebody standing right in front of Ham goes thin just there: where he is on the picture (x, y), how big he is (z), and how near is in front (w) */
-  uHole: { value: new THREE.Vector4(0, 0, 1, 0) },
+  /** how far out of the picture somebody's stepped (see aside.ts). Everybody has their own; this one's for whoever hasn't */
+  uGone: { value: 0 },
   /** indoors: flat cuts through the scenery, how far gone each one is, and the floor (which stays). They only go as far as the walls of this house (uCutB, measured along uCutX and uCutZ), or as far as Ham (uCutD). Nobody behind uCutP is cut, unless they're in the house */
   uCut: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) }, uCutK: { value: new Array<number>(6).fill(0) }, /** and how much of that was only for the coats on the wall. People don't go with the coats */ uCutU: { value: new Array<number>(6).fill(0) }, uCutY: { value: new THREE.Vector4() }, uCutX: { value: new THREE.Vector4() }, uCutZ: { value: new THREE.Vector4() }, uCutB: { value: new THREE.Vector4() }, uCutD: { value: 0 }, uCutP: { value: 0 }, /** is anything cut at all? */ uCutN: { value: 0 }, /** a house with one side off: downstairs (under x) stays this much further forward (y) */ uCutH: { value: new THREE.Vector2() },
   /** and tall furniture that's been wheeled out of shot: middle and half its size (a negative one: it's round), which way it's turned and how far gone, and the wall behind it and the ceiling over it, which stay */
@@ -80,9 +78,12 @@ export const CUT_F = /* glsl */`${CUT_U} uniform float uCutD, uCutN; uniform vec
     if (gone && y > 0.0) return -1.0; p = min(p, cutDots(y, uCutY.yzw)); cutA = clamp(0.5 - p, 0.0, 1.0); return cutA <= 0.0 ? -1.0 : smoothstep(-2.3, -1.3, p);
   }`
 /** first thing in every fragment shader that draws a person */
-export const THIN_F = /* glsl */`${CUT_U} uniform float uThin, uCutP, uCutU[6]; uniform vec4 uHole; float weave(vec2 a) { a = floor(a); return fract(a.x * 0.5 + a.y * a.y * 0.75); }
-  void thin() { float q = 1.0 / gl_FragCoord.w; if (uCutP > 0.0) { vec3 s = vec3(1.0, gl_FragCoord.xy) * q; if (cutHere(s, cutPlan(s), uCutP)) for (int i = 0; i < 6; i++) if (uCutK[i] > 0.5 && uCut[i].x + dot(uCut[i].yzw, s) > uCutU[i]) discard; } if (q >= max(uThin, uHole.w)) return; float n = weave(gl_FragCoord.xy * 0.5) * 0.25 + weave(gl_FragCoord.xy); if (q < uThin * mix(0.60, 1.0, n)) discard;
-    if (q < uHole.w) { vec2 d = (gl_FragCoord.xy - uHole.xy) / uHole.z; if (n < 0.86 * smoothstep(1.0, 0.45, dot(d, d * vec2(1.5, 0.85)))) discard; } }`
+export const THIN_F = /* glsl */`${CUT_U} uniform float uCutP, uCutU[6]; uniform float uGone; float weave(vec2 a) { a = floor(a); return fract(a.x * 0.5 + a.y * a.y * 0.75); }
+  #ifndef GONE
+    #define GONE uGone
+  #endif
+  void thin() { float q = 1.0 / gl_FragCoord.w; if (uCutP > 0.0) { vec3 s = vec3(1.0, gl_FragCoord.xy) * q; if (cutHere(s, cutPlan(s), uCutP)) for (int i = 0; i < 6; i++) if (uCutK[i] > 0.5 && uCut[i].x + dot(uCut[i].yzw, s) > uCutU[i]) discard; }
+    float g = GONE; if (g > 0.0 && (g >= 1.0 || weave(gl_FragCoord.xy * 0.5) * 0.25 + weave(gl_FragCoord.xy) < g)) discard; }`
 export const PARS_V = /* glsl */`
   uniform float uTime; uniform vec4 uInk; uniform vec4 uShy[2];
   vec3 swayed(vec3 p, float s) {

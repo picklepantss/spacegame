@@ -8,6 +8,7 @@ import { dress, loadGLB, progress, track } from './core/assets'
 import { Sound } from './core/audio'
 import { Input } from './core/input'
 import { clamp, damp, rad, rnd, sat, smooth, wrap } from './core/math'
+import type { Actor } from './characters/actor'
 import { CARDS } from './characters/cast'
 import type { Ctx, Npc } from './characters/npc'
 import { Rig } from './gameplay/camera'
@@ -18,6 +19,7 @@ import { reach, thoomp } from './gameplay/travel'
 import { Yoo } from './gameplay/yoo'
 import { Perigee } from './places/perigee'
 import type { Mover, Place, PlaceId, Spot } from './places/place'
+import { inside, through, type Bulk } from './render/aside'
 import { Cutaway, setCut, whole } from './render/cutaway'
 import { Pace } from './render/pace'
 import { Thrift } from './render/thrift'
@@ -81,7 +83,7 @@ export class Game {
   /** make a district the one we are in */
   enter(to: Place) {
     setLook(this.settings.look, to.town.air); this.space.quiet(!!to.town.data.quiet); this.dir.cancel(); this.fx.clear(); for (const n of to.npcs) if (n.perf) this.acts(n.perf)
-    if (this.place) { this.place.g.removeFromParent(); this.ui.clearBarks(); if (this.place !== to) this.unload(this.place) } this.place?.crowd.go(); this.place = to; to.g.add(to.crowd.g); to.crowd.arrive(); this.scene.add(to.g); to.town.activate(); this.player.col = this.rig.col = to.town.col; this.rig.shut = (a, b) => to.town.shut(a, b); this.rig.doorway = (p, h, v) => to.town.doorway(p, h, v); this.rig.glass = (a, b) => to.town.pressed(a, b); this.near = null; for (const l of this.loose) l.o.removeFromParent(); this.loose = []; if (!to.told) { to.told = true; to.story() }
+    if (this.place) { this.place.g.removeFromParent(); this.ui.clearBarks(); if (this.place !== to) this.unload(this.place) } this.place?.crowd.go(); this.place = to; to.g.add(to.crowd.g); to.crowd.arrive(); this.scene.add(to.g); to.town.activate(); this.player.col = this.rig.col = to.town.col; this.rig.shut = (a, b) => to.town.shut(a, b); this.rig.doorway = (p, h, v) => to.town.doorway(p, h, v); this.rig.within = p => to.town.indoor(p); this.rig.glass = (a, b) => to.town.pressed(a, b); this.near = null; for (const l of this.loose) l.o.removeFromParent(); this.loose = []; if (!to.told) { to.told = true; to.story() }
   }
   /** go somewhere else, by tube or (quick) by magic */
   /** a place nobody's in needn't stay on the graphics card; it goes back up by itself on the way in */
@@ -184,22 +186,31 @@ export class Game {
     // the view
     I.peek = this.mode === 'talk' && this.airy; const look = this.mode === 'play' || this.mode === 'scope' || I.peek ? I.takeLook() : (I.takeLook(), { x: 0, y: 0 }); if (this.mode === 'title') { look.x = Math.cos(this.time * 0.22) * 0.0006; look.y = 0 }
     { if ((this.lookT -= dt) < 0 || this.mode !== 'play') this.heard = null; if (this.mode === 'play' && !P.seat && Math.hypot(P.vel.x, P.vel.z) < 0.9) { if (!this.heard) { let b = 7.5; for (const n of [...L.npcs, ...L.others()]) if (((n.a as { talking?: number }).talking ?? 0) > 0 && n.a.root.visible && !n.away && n.near < b && Math.abs(n.pos.y - P.pos.y) < 1.6) { b = n.near; this.heard = n; this.lookT = 2.2 } } this.rig.lean(this.heard && this.heard.pos, P.pos, this.heard && this.heard.headH < 1.1 ? 0.30 : 0.52) } else if (this.mode === 'play') this.rig.lean(null, P.pos) }
-    this.rig.tight = this.town.indoor(P.pos); this.rig.cabin = !!this.town.data.cabin; this.rig.stage = this.open.on; this.rig.update(dt, P.pos, look, P.heading, P.seat || this.mode !== 'play' ? 0 : Math.hypot(P.vel.x, P.vel.z), P.seat ? 1.12 : 1.30); this.open.update(dt, P.pos, this.rig.cam.position, (!this.rig.shot && !this.rig.orbit || this.rig.hop) && this.mode !== 'scope' && this.mode !== 'title', (a, b) => Math.min(col.sweep(a, b, 0.05, 0.22), this.rig.shut(a, b), this.town.pressed(a, b)), !this.rig.cabin || this.rig.out); U.uThin.value = this.rig.orbit || this.mode === 'scope' ? 0 : this.rig.shot ? 0.55 : 0.95; if (this.mode !== 'scope') P.a.root.visible = this.rig.gap > 0.86; this.clearShot(); this.place.crowd.step(dt, this.rig.cam)
+    this.rig.tight = this.town.indoor(P.pos); this.rig.perch = !this.rig.tight && this.town.aloft(P.pos) ? -1.4 : null; this.rig.cabin = !!this.town.data.cabin; this.rig.stage = this.open.on; this.rig.update(dt, P.pos, look, P.heading, P.seat || this.mode !== 'play' ? 0 : Math.hypot(P.vel.x, P.vel.z), P.seat ? 1.12 : 1.30); this.open.update(dt, P.pos, this.rig.cam.position, (!this.rig.shot && !this.rig.orbit || this.rig.hop) && this.mode !== 'scope' && this.mode !== 'title', (a, b) => Math.min(col.sweep(a, b, 0.05, 0.22), this.rig.shut(a, b), this.town.pressed(a, b)), !this.rig.cabin || this.rig.out); if (this.mode !== 'scope') { const a = P.a.aside; P.a.gone = a.step(dt, this.rig.gap < (a.off ? 0.98 : 0.84), false); P.a.root.visible = a.k < 1 } this.clearShot(dt); this.place.crowd.step(dt, this.rig.cam)
     if (this.mode === 'scope') { const s = this.rig.scope!; const d = this.rig.cam.getWorldDirection(V()); void s; this.ui.scope(true, this.space.sight(d, this.rig.cam.position) || (this.time % 9 < 4 && !this.dragHint ? '' : '')) }
     this.space.update(dt, this.rig.cam.position); this.ui.update(dt, this.rig.cam, this.w, this.h, (this.mode === 'talk' && !this.airy) || this.mode === 'scope'); this.promptAt(); this.yoo?.update(dt)
     const right = V(Math.cos(this.rig.yaw), 0, -Math.sin(this.rig.yaw)); this.sound.update(this.rig.cam.position, right, this.place.mix(), dt)
   }
-  /** nobody who isn't in the conversation gets to stand in front of it */
-  private clearShot() {
-    const c = this.rig.cam.position, talk = this.party.length > 0, to = talk ? this.party[0].head() : null, L = to ? to.clone().sub(c) : null, l2 = L ? L.lengthSq() : 1; for (const n of [...this.place.npcs, ...this.place.others()]) {
-      if (this.party.includes(n) || !n.a?.root.visible) continue; const R = n.radius + (talk ? 0.45 : 0.12), h = n.solid.y1 - n.solid.y0, k = L ? clamp(V().subVectors(n.pos, c).dot(L) / l2, 0, 0.8) : 0, p = L ? c.clone().addScaledVector(L, k) : c; if (p.y < n.pos.y + h + 0.5 && p.y > n.pos.y - 0.2 && Math.hypot(p.x - n.pos.x, p.z - n.pos.z) < R) n.a.root.visible = false }
+  /** nobody who isn't in the conversation gets to stand in front of it. And nobody gets to stand in front of him, or in the camera. Going past is all right */
+  private clearShot(dt: number) {
+    const R = this.rig, P = this.player, c = R.cam.position, talk = this.party.length > 0, to = talk ? this.party[0].head() : null, free = this.mode === 'scope' || !!R.orbit, play = this.mode === 'play' && !R.shot && P.a.root.visible, chest = V(P.pos.x, P.pos.y + 0.74, P.pos.z), head = V(P.pos.x, P.pos.y + 1.16, P.pos.z), b: Bulk = { p: V(), h: 1, r: 0.3, w: 0.26 }
+    const one = (a: Actor) => { const s = a.aside, far = b.p.distanceTo(c) > 7; if (far && !s.k) return; let now = false, soon = false
+      if (!free && !far) { now = inside(b, c, b.r * (s.off ? 1.3 : 1)) || !!to && through(b, c, to, b.r + (s.off ? 0.36 : 0.25), 0.6); soon = !now && play && through(b, c, chest, b.w * (s.off ? 1.4 : 1)) && through(b, c, head, b.w * (s.off ? 1.4 : 1)) } a.gone = s.step(dt, now, soon) }
+    for (const n of [...this.place.npcs, ...this.place.others()]) { const a = n.a as Actor; if (!a?.aside || !a.root.visible && !a.gone) continue; if (this.party.includes(n)) { if (a.gone) a.gone = a.aside.step(dt, false, false); continue } const k = a.root.scale.y; b.p.copy(n.pos); b.h = n.solid.y1 - n.solid.y0; b.r = Math.max(n.radius, n.card.face?.[1] * k * 0.9 || 0) + 0.2; b.w = Math.max(0.2, n.radius * 0.85); one(a) }
+    for (const e of this.place.crowd.all) { if (!e.shown) continue; e.root.getWorldPosition(b.p); b.h = (1.42 - 0.45 * sat(e.sit)) * e.size; b.r = 0.32 * e.size + 0.2; b.w = 0.25 * e.size; one(e) }
   }
   private scan() {
     /* somebody else is doing the walking */ if (this.player.held && !this.player.seat) { this.near = null; return }
     const P = this.player, f = this.rig.forward(), hd = V(Math.sin(P.yaw), 0, Math.cos(P.yaw)); let best = 1e9, b: Spot | null = null; const still = Math.hypot(P.vel.x, P.vel.z) < 0.7; if (P.grounded || P.seat) for (const s of this.place.spots) { if (P.seat && (this.rig.shot || !s.seated?.()) || s.on && !s.on()) continue; const shy = !P.seat && !!s.shy?.(); if (shy && !still && s !== this.near) continue; const a = s.at(), dx = a.x - P.pos.x, dz = a.z - P.pos.z, d = Math.hypot(dx, dz), dy = a.y - P.pos.y; if (d > s.r + (s === this.near ? 0.25 : 0) || dy < -0.5 || dy > (s.tall ? 9 : 3.6)) continue; const n = Math.max(d, 0.01), v = Math.max((dx * hd.x + dz * hd.z) / n, ((dx * f.x + dz * f.z) / n) * 0.9); if (P.seat ? false : shy ? v < 0.55 : v < -0.1 && d > 0.8) continue; const sc = d / s.r + (1 - v) * 0.7 - (s === this.near ? 0.12 : 0) - (s.kind === 'talk' ? 0.22 : 0) + (shy ? 1.5 : 0) - (s.first ? 3 : 0); if (sc < best) { best = sc; b = s } }
     if (b !== this.near) { this.near = b; if (b) this.sound.tick() }
   }
-  private promptAt() { if (this.mode === 'toy') return; const s = this.near; if (this.mode === 'play' && this.player.seat && this.rig.shot) { this.ui.setPrompt({ x: this.w / 2, y: this.h - 34, verb: this.player.seat.how === 'lie' ? 'Get up' : 'That\u2019ll do', kind: 'jump' }); return } if (!s || this.mode !== 'play') { this.ui.setPrompt(null); return } const p = s.at().clone().project(this.rig.cam); let x = (p.x * 0.5 + 0.5) * this.w, y = (0.5 - p.y * 0.5) * this.h; if (p.z > 1) { x = this.w / 2; y = this.h * 0.4 } this.ui.setPrompt({ x: clamp(x, 110, this.w - 110), y: clamp(y, 74, this.h * 0.80), verb: s.verb, kind: s.kind, quiet: [s.who, s.also].some(n => n && this.ui.saying(n)) }) }
+  /** the label's about the thing, not about his face. If they're in the same place the label goes over the top of his head, or beside it when there's no room up there */
+  private offFace(s: Spot, x: number, y: number) {
+    const P = this.player, at = (h: number) => { const v = P.pos.clone(); v.y += h; v.project(this.rig.cam); return { x: (v.x * 0.5 + 0.5) * this.w, y: (0.5 - v.y * 0.5) * this.h, z: v.z } }, a = at(1.78), b = at(0.98), r = (b.y - a.y) * 0.68 + this.ui.promptW / 2; let dx = 0, dy = 0
+    if (P.a.gone < 0.5 && !P.seat && a.z < 1 && b.y - a.y > 30 && Math.abs(x - a.x) < r && y > a.y && y - 44 < b.y) { if (a.y > 74) dy = a.y - y; else dx = a.x + (x < a.x ? -r : r) - x }
+    const o = this.aside; if (o.s !== s) { o.s = s; o.x = dx; o.y = dy } else { o.x += (dx - o.x) * 0.2; o.y += (dy - o.y) * 0.2 } return [x + o.x, y + o.y]
+  } private aside: { s: Spot | null; x: number; y: number } = { s: null, x: 0, y: 0 }
+  private promptAt() { if (this.mode === 'toy') return; const s = this.near; if (this.mode === 'play' && this.player.seat && this.rig.shot) { this.ui.setPrompt({ x: this.w / 2, y: this.h - 34, verb: this.player.seat.how === 'lie' ? 'Get up' : 'That\u2019ll do', kind: 'jump' }); return } if (!s || this.mode !== 'play') { this.ui.setPrompt(null); return } const p = s.at().clone().project(this.rig.cam); let x = (p.x * 0.5 + 0.5) * this.w, y = (0.5 - p.y * 0.5) * this.h; if (p.z > 1) { x = this.w / 2; y = this.h * 0.4 } [x, y] = this.offFace(s, x, y); this.ui.setPrompt({ x: clamp(x, 110, this.w - 110), y: clamp(y, 74, this.h * 0.80), verb: s.verb, kind: s.kind, quiet: [s.who, s.also].some(n => n && this.ui.saying(n)) }) }
   /** the wall that isn't there: one lot of rooms for each place */ get open() { let s = this.opens.get(this.town); if (!s) this.opens.set(this.town, (s = new Cutaway(this.town.data.indoors, this.town.col, this.town.nodes))); return s } private opens = new WeakMap<object, Cutaway>()
   private thrift = new Thrift(); private view = new THREE.Frustum(); private viewM = new THREE.Matrix4(); private ball = new THREE.Sphere()
   private castAt = V(); private castT = -1
@@ -212,14 +223,9 @@ export class Game {
   private cull(cam: THREE.PerspectiveCamera) { const near = (this.input.touch ? 24 : 40) * (48 / cam.fov); cam.updateMatrixWorld(); this.view.setFromProjectionMatrix(this.viewM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); for (const n of [...this.place.npcs, ...this.place.others()]) { const m = n.a?.model; if (!m || !n.a.root.visible) continue; if (n === this.speaker) { m.visible = true; n.a.distant = false; continue } this.ball.center.copy(n.pos); this.ball.center.y += 1; this.ball.radius = 3.2; if ((m.visible = this.view.intersectsSphere(this.ball))) n.a.distant = n.pos.distanceTo(cam.position) > near + (n.a.far ? -1 : 1) } }
   render() {
     const r = this.r, cam = this.rig.cam, P = this.open.side?.in ?? this.player.pos; r.info.reset(); this.cull(cam); this.place.crowd.draw(cam); const f = this.rig.forward(); this.lean(P); this.shadow.render(r, this.scene, P.clone().addScaledVector(f, 5)); const low = this.settings.quality === 'Low' || (this.settings.quality === 'Auto' && (this.size.lean || this.size.scale < 0.95)); const t = this.input.touch, high = this.place.lofty; this.town.reach.value = high ? (low || t ? 18 : 28) : low ? 25 : t ? 32 : 41; this.town.plants?.update(cam, high ? 24 : low ? 26 : t ? 32 : 40, high ? 9 : low ? 11 : t ? 15 : 21); this.thrift.update(this.place.g, cam, this.h, high ? 13 : low ? 20 : t ? 28 : 56, high ? (t || low ? 14 : 24) : low ? 28 : t ? 38 : 84, high ? this.player.pos.y - 6 : -1e9)
-    const ink = this.rig.portrait ? 0.80 : 1; U.uInk.value.set(3.4, 1.0, (2 * Math.tan(rad(cam.fov / 2)) / 1080) * ink, 0.62); const px = r.getPixelRatio(); U.uRes.value.set(this.w * px, this.h * px * 1); r.setViewport(0, 0, this.w, this.h); r.setScissorTest(false); r.setClearColor(SPACE); r.clear(); this.window(cam, px); this.open.aim(cam, this.w * px, this.h * px, this.player.pos); r.render(this.scene, cam); this.open.rest(); U.uHole.value.w = 0; this.calls = [r.info.render.triangles, r.info.render.calls]
+    const ink = this.rig.portrait ? 0.80 : 1; U.uInk.value.set(3.4, 1.0, (2 * Math.tan(rad(cam.fov / 2)) / 1080) * ink, 0.62); const px = r.getPixelRatio(); U.uRes.value.set(this.w * px, this.h * px * 1); r.setViewport(0, 0, this.w, this.h); r.setScissorTest(false); r.setClearColor(SPACE); r.clear(); this.open.aim(cam, this.w * px, this.h * px, this.player.pos); r.render(this.scene, cam); this.open.rest(); this.calls = [r.info.render.triangles, r.info.render.calls]
     if (this.speaker && this.ui.talking) this.portrait(this.speaker)
   } calls = [0, 0]
-  /** wherever he is, he can be seen: people in between go thin, just there */
-  private window(cam: THREE.PerspectiveCamera, px: number) {
-    const o = U.uHole.value, P = this.player; o.w = 0; if (this.mode !== 'play' || this.rig.shot || this.rig.orbit || P.seat || !P.a.root.visible) return
-    const v = V(P.pos.x, P.pos.y + 0.74, P.pos.z).applyMatrix4(cam.matrixWorldInverse), d = -v.z, k = (this.h * px) / 2 / Math.tan(rad(cam.fov / 2)); if (d > 1.4) o.set((this.w * px) / 2 + (v.x / d) * k, (this.h * px) / 2 + (v.y / d) * k, (0.95 * k) / d, d - 0.62)
-  }
   /** the speaker's face, live, in the corner of the dialogue box */
   private portrait(n: Npc) {
     const b = this.ui.frame.getBoundingClientRect(), bw = parseFloat(getComputedStyle(this.ui.frame).borderLeftWidth) || 4, s = b.width - bw * 2 + 2; if (s < 20) return; const x = b.left + bw - 1, y = this.h - (b.bottom - bw + 1), [up, half] = n.card.face, k = n.a.root.scale.y, c = this.face3, h = n.head(), a = n.a as any, yaw = n.yaw + clamp((a.headYaw ?? 0) * 0.75, -0.9, 0.9) - 0.20, D = (half * k) / Math.tan(rad(11)); h.y += up * k; c.position.set(h.x + Math.sin(yaw) * D, h.y + 0.05, h.z + Math.cos(yaw) * D); c.lookAt(h); c.layers.set(FACE); c.updateMatrixWorld()

@@ -69,7 +69,10 @@ class Craft(Soft):
         W, F = s.W, s.F; z = s.H-s.cl-s.cove; sec = [(z-.085, 0), (z-.075, .035), (z-.045, .060), (z-.012, .066), (z-.004, .050), (z-.004, 0)]
         for a, b in minus([(0, s.Lt)], skip, s.Lt):
             t = srt(np.r_[a, b, [q for q in s.kinks(a, b)]]); f = lambda q: s.inn(np.column_stack([t, np.full(len(t), q[0]), np.full(len(t), q[1])])); W.add(F, Soup(_q(np.array([f(q) for q in sec]), close=False)[:, ::-1], c, smooth=60, ink=180), Soup(_q(np.array([f((z-.002, .052)), f((z+.016, .030)), f((z+.022, -.004))]), close=False)[:, ::-1], glow, glow=1, ink=180, hull=0).set(line=0)); n = max(1, int(round((b-a)/step)))
-            for i in range(n): p = s.inn([(a+(i+.5)*(b-a)/n, z-.05, .34)])[0]; W.lamp(F, tuple(p), far, k)
+            hung = []                            # a tight corner on the inside is shorter than it is on the outside: don't hang two in it
+            for i in range(n):
+                u = a+(i+.5)*(b-a)/n; p = s.inn([(u, z-.05, .34)])[0]; e = int(np.searchsorted(s.S, u % s.Lt+1e-6, 'right'))-1; tight = e % 2 == 0 and s.L[e] < 1.4      # and one that lights two walls at once needn't try so hard
+                if all(np.hypot(*(p-q)[:2]) > .8 for q in hung): hung.append(p); W.lamp(F, tuple(p), far, k*(.4 if tight else 1))
             R = s.cove; th = np.linspace(0, math.pi/2, 7); rows = [(z+R*math.sin(q)-.012*math.sin(q), R*(1-math.cos(q))+.012*math.cos(q)) for q in th]+[(s.H-s.cl-.012, R+d) for d in (.16, .36, .62)]; g = f if skip else lambda q: (lambda P: np.vstack([P, P[:1]]))(s.ringat(-s.t-q[1], q[0])); W.pool(F, np.array([g(q) for q in rows]), np.array([.40, .38, .33, .27, .21, .16, .12, .08, .03, 0])*min(1.3, k/.38), s.five[4], light='#ffe3bd')      # with the ceiling's own corners, or the two of them cross
     def hoop(s, y=None, x=None, parts=((0, 1),), w=.17, d=.055, c='cabinr', light=False):
         """one of the hoops the hull is stretched over, where it shows indoors. parts: which bits of the way round, 0 at the foot of the right-hand wall, 1 at the foot of the left"""

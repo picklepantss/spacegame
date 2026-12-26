@@ -45,6 +45,7 @@ const BODY_F = /* glsl */`
   float lid(vec3 l, vec3 p) { float c = cos(l.y), s = sin(l.y); vec3 q = vec3(c * p.x + s * p.y, c * p.y - s * p.x, p.z); float th = l.x + l.z * (0.45 - abs(q.x)); return cos(th) * q.y + sin(th) * q.z; }
   float seg(vec2 p, vec2 a, vec2 b) { vec2 e = b - a, w = p - a; return length(w - e * clamp(dot(w, e) / max(dot(e, e), 1e-7), 0.0, 1.0)); }
   bool over(vec2 p, vec2 a, vec2 b) { return (a.y > p.y) != (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / ((b.y - a.y) == 0.0 ? 1e-6 : b.y - a.y) + a.x; }
+  #define GONE row(127).x
   ${THIN_F}
   void main() { thin();
     vec3 N = normalize(vN), c; if (!gl_FrontFacing) N = -N; int part = vT.x;
@@ -68,9 +69,11 @@ const BODY_F = /* glsl */`
       c = mix(c, INK, ink); } }
     gl_FragColor = vec4(c, 1.0);
   }`
-const INK_V = `varying float vR; varying vec3 vInk; ${LOOK_V}
-  void main() { vec3 W, N; vR = 1.0; if (tag.w < 0.5 || !stand(_sn.xyz, W, N)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; } vec4 mv = viewMatrix * vec4(W, 1.0); float d = max(-mv.z, 0.1), k = tag.w / 127.5; if (int(tag.x + 0.5) == 2) { vR = uw.z; k *= smoothstep(0.009, 0.016, uw.z); } vec3 n = normalize(mat3(viewMatrix) * N); float t = inkPx(d) * d * uInk.z * k * pen(uPenP, n, d); int sl = int(tag.x + 0.5) == 2 ? 1 : int(tag.y + 0.5); vec4 of = sl > 0 ? row(${PAINT} + sl - 1) : vec4(color.rgb, 0.0); if (of.w > 0.5) of.rgb = min(of.rgb, row(${PAINT + 3}).rgb); vInk = inked(uPenP, of.rgb); if (t < 1e-6) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; } mv.xyz += n * t; mv.z -= t * 0.4; gl_Position = projectionMatrix * mv; }`
-const INK_F = `varying float vR; varying vec3 vInk; ${THIN_F} void main() { thin(); if (vR < 0.010) discard; gl_FragColor = vec4(vInk, 1.0); }`
+const INK_V = `varying float vR; varying float vGone; varying vec3 vInk; ${LOOK_V}
+  void main() { vec3 W, N; vR = 1.0; vGone = row(127).x; if (tag.w < 0.5 || !stand(_sn.xyz, W, N)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; } vec4 mv = viewMatrix * vec4(W, 1.0); float d = max(-mv.z, 0.1), k = tag.w / 127.5; if (int(tag.x + 0.5) == 2) { vR = uw.z; k *= smoothstep(0.009, 0.016, uw.z); } vec3 n = normalize(mat3(viewMatrix) * N); float t = inkPx(d) * d * uInk.z * k * pen(uPenP, n, d); int sl = int(tag.x + 0.5) == 2 ? 1 : int(tag.y + 0.5); vec4 of = sl > 0 ? row(${PAINT} + sl - 1) : vec4(color.rgb, 0.0); if (of.w > 0.5) of.rgb = min(of.rgb, row(${PAINT + 3}).rgb); vInk = inked(uPenP, of.rgb); if (t < 1e-6) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; } mv.xyz += n * t; mv.z -= t * 0.4; gl_Position = projectionMatrix * mv; }`
+const INK_F = `varying float vR; varying float vGone; varying vec3 vInk;
+  #define GONE vGone
+  ${THIN_F} void main() { thin(); if (vR < 0.010) discard; gl_FragColor = vec4(vInk, 1.0); }`
 const CAST_V = `${LOOK_V} void main() { vec3 W, N; if (tag.x > 1.5 && tag.x < 3.5 || row(${FACE + 21}).w > 0.5 || !stand(normal, W, N)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; } gl_Position = projectionMatrix * viewMatrix * vec4(W, 1.0); }`
 
 /** the colours they came in, and what they put on this morning */
@@ -171,7 +174,7 @@ export class Extra extends Biped {
     this.root.updateWorldMatrix(true, false); const W = this.root.matrixWorld.elements, L = this.local, R = this.rest, N = this.kind.names, o = r * WIDE * 4
     for (let i = 0; i < N.length; i++) { const k = i * 12, t = R[N[i]], q = o + k; const x = L[k + 3] - (L[k] * t.x + L[k + 1] * t.y + L[k + 2] * t.z), y = L[k + 7] - (L[k + 4] * t.x + L[k + 5] * t.y + L[k + 6] * t.z), z = L[k + 11] - (L[k + 8] * t.x + L[k + 9] * t.y + L[k + 10] * t.z)
       for (let j = 0; j < 3; j++) { const a = W[j], b = W[4 + j], c = W[8 + j], n = q + j * 4; out[n] = a * L[k] + b * L[k + 4] + c * L[k + 8]; out[n + 1] = a * L[k + 1] + b * L[k + 5] + c * L[k + 9]; out[n + 2] = a * L[k + 2] + b * L[k + 6] + c * L[k + 10]; out[n + 3] = a * x + b * y + c * z + W[12 + j] } }
-    this.now[21 * 4 + 3] = this.shade ? 0 : 1; out.set(this.now, o + FACE * 4)
+    this.now[21 * 4 + 3] = this.shade ? 0 : 1; this.now[(127 - FACE) * 4] = this.gone; out.set(this.now, o + FACE * 4)
   }
   /** where something they're holding has got to. Call it once they've been written down */
   grip(h: Held, M: THREE.Matrix4) {
@@ -183,7 +186,6 @@ export class Extra extends Biped {
 const ball = new THREE.Sphere(), see = new THREE.Frustum()
 
 /** everybody in one place who isn't somebody */
-const NEAR = new THREE.Vector3()
 export class Crowd {
   g = new THREE.Group(); things = new Things(); all: Extra[] = []; private in = new Set<Kind>(); private c = new THREE.Vector3(); busy = 0; /** and anything that's been put down */ laid = new Set<(t: Things) => void>()
   constructor() { this.g.name = 'crowd'; this.g.add(this.things.g) }
@@ -199,7 +201,7 @@ export class Crowd {
   /** write down whoever can be seen, and hand the list over */
   draw(cam: THREE.PerspectiveCamera, shade = true) {
     this.look(cam); for (const k of this.in) k.n = 0; const list: Extra[] = []; for (const e of this.all) if (e.shown && this.seen(e, e.root.getWorldPosition(this.c).distanceTo(cam.position))) { list.push(e); e.kind.n++ }
-    for (const k of this.in) { k.fit(k.n); k.n = 0 } this.things.begin(); for (const e of list) { e.write(e.kind.data, e.kind.n++); for (const h of e.held) { const m = e.grip(h, M2); if (m && (U.uThin.value <= 0 || NEAR.setFromMatrixPosition(m).distanceToSquared(cam.position) > 0.6)) this.things.put(h.what, m) } } for (const f of this.laid) f(this.things); this.things.end()
+    for (const k of this.in) { k.fit(k.n); k.n = 0 } this.things.begin(); for (const e of list) { e.write(e.kind.data, e.kind.n++); if (e.gone < 0.5) for (const h of e.held) { const m = e.grip(h, M2); if (m) this.things.put(h.what, m) } } for (const f of this.laid) f(this.things); this.things.end()
     for (const k of this.in) { k.geo.instanceCount = k.line.instanceCount = k.n; k.mesh.visible = k.ink.visible = k.n > 0; if (k.n) k.row.needsUpdate = true; if (shade && k.n) casters.add(k.cast); else k.cast.removeFromParent() }
   }
 }

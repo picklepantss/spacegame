@@ -34,9 +34,10 @@ export class UI {
   star(i: number) { const s = this.stars[i]; if (s) s.classList.add('awake'); this.hop() }
   hop() { this.stars.forEach((s, i) => { s.classList.remove('hop'); void s.offsetWidth; s.style.animationDelay = i * 90 + 'ms'; s.classList.add('hop') }) }
   // --- prompts
+  /** how wide the label is, in pixels */ promptW = 150
   setPrompt(p: { x: number; y: number; verb: string; kind: string; quiet?: boolean } | null) {
     const act = this.touchEls.act; if (!p) { this.prompt.classList.remove('on'); act.classList.remove('on'); this.actKind = ''; return }
-    const key = p.kind + p.verb; if (this.actKind !== key) { this.actKind = key; this.prompt.innerHTML = `<kbd>E</kbd><span class="ic">${svg(p.kind)}</span><span>${p.verb}</span>`; act.innerHTML = svg(p.kind) }
+    const key = p.kind + p.verb; if (this.actKind !== key) { this.actKind = key; this.prompt.innerHTML = `<kbd>E</kbd><span class="ic">${svg(p.kind)}</span><span>${p.verb}</span>`; act.innerHTML = svg(p.kind); this.promptW = this.prompt.offsetWidth }
     this.prompt.style.transform = `translate(${Math.round(p.x)}px,${Math.round(p.y)}px) translate(-50%,-100%)`; this.prompt.classList.toggle('on', !p.quiet); act.classList.add('on')
   }
   placeCard(a: string, b: string) { this.place.innerHTML = `<b>${a}</b><span>${b}</span>`; this.place.classList.add('on'); clearTimeout(this.pending); this.pending = window.setTimeout(() => this.place.classList.remove('on'), 4200) }

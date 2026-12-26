@@ -1,6 +1,6 @@
 # Art direction: where we are
 
-A short progress note for [THE NEXT GREAT PHASE](THE_NEXT_GREAT_PHASE.md). The direction is the why. This is what was looked at, what was decided, and what comes next.
+A short progress note for [OUR SPACE CIVILIZATION](OUR_SPACE_CIVILIZATION.md), which followed [THE ARTISTIC BREAKTHROUGH](THE_ARTISTIC_BREAKTHROUGH.md) and [THE NEXT GREAT PHASE](THE_NEXT_GREAT_PHASE.md). The direction is the why. This is what was looked at, what was decided, and what comes next.
 
 Nothing here is in the live game yet. The live game is `main`, and it is also kept whole on the branch `safe/saturday-baseline`. All of this is on `art-direction`.
 
@@ -9,6 +9,43 @@ Nothing here is in the live game yet. The live game is `main`, and it is also ke
 1. **The first new look was wrong.** It was tidier and greyer, and it lost the fun. The older one felt more alive.
 2. **Then four pictures settled it:** a packed round restaurant, a winding lane, a living room, a tower atrium. Not to copy. For their warmth, their lamps, and the number of people in them having an evening.
 3. **The wide street and the winding lane can both exist.** The wide one becomes the main street. The lanes are where people live.
+4. **A place painted with light, and people drawn on top of it.** The same street was drawn six ways and switched while standing in it. Soft lamplit places with inked people won, on far fewer, rounder shapes: half the things to bump into, a seventh of the plants, half the lamps.
+5. **Nobody here built a house. They parked.** Every home is the ship that family arrived in, repainted ever since. Living room, old bridge. Hall, companionway. Kitchen, galley. Front door, "the lock".
+6. **Then: too clinical, too cold.** It was. Silver metal, cool lamps, white rooms. See below.
+
+## Aboard: Ham's home, and the lane it's on
+
+The one place that has been taken all the way, before anything else is. Pause, then **The lane**: *New* is this, *Painted* is the milestone before it (also `safe/painted-world`), *Before* is the look the live game has.
+
+**The idea.** Somebody who grew up here finds none of it remarkable. The hull is ninety years old and has a line of paint round it because great-grandma chose one. The house computer used to do navigation. Now it's mostly milk.
+
+**Warm comes from what people chose, not from the light.**
+
+- Each hull is painted in its family's two colours, with a dark foot, a cream window surround and one line. Bare metal is for roofs, trim and the older bits round the back.
+- Indoors: boards, wallpaper (planets in the hall, sprigs in the parents' cabin, moons at Ham's), a painted dado, curtains on brass, rugs, brass hoops where the ship's ribs show.
+- Lamps are small and warm, and there are gaps between them. No orange over everything. Shadows stay cool, and the sky is black.
+- Light on a thing is the thing, brighter. On grass it's bright grass.
+
+**The path through it:** the bend in the lane, the big window with somebody in it, the door that knows him, the hall with everybody's locker, the ring of a television, the galley and its arm, up the companionway, his own door with the stickers, his bunk, the balcony, the slide.
+
+**Doors** weigh something. They think about it, go, and settle. A round lamp says who they're for: white for anybody, teal for you, amber for ringing, red for no. Two halves at the front, one leaf at the galley (it sticks, always has, and wants a shove), one that goes up for the parents, two halves and every sticker he owns for Ham. The neighbours' doors stay locked until somebody lets you in.
+
+**Things that happen there**
+
+- The house looks at you with two eyes on a small green screen, and follows you with them. It says hello by name. It keeps count.
+- Number ten tries to leave. Nine of them, ten coats, one shoe, a pea called Brian who has to come too, a mother holding the door until it's no longer funny, and Trivet the little robot shut out and tapping. Three ways it can go.
+- The slide off Ham's balcony is the emergency exit. There has been one emergency, and it was that nobody had used the slide. He can climb up it, with practice. Nib runs a drill.
+- Every home has a doormat, and every doormat has an opinion.
+
+**The camera** goes through doors with him instead of taking walls away. Walked through every room and the whole lane on foot, wide and upright: it never got stuck, and it never came closer than 1.9 m outdoors. Upstairs is narrow: on sharp turns it's too close to see him for about one second in thirty-six.
+
+- Out on the balcony it cuts, once, the way a film would, and the stick goes on meaning what it meant.
+- Nobody is ever half there. Somebody who's only passing stays solid. Somebody who stands in the way, or whom the camera would have to go through, is gone, quickly and completely, and back the moment there's room.
+- The label that says what you can do never sits on his face.
+
+**The sound** of it: air, a low hum that belongs to each room, doors that breathe out, a family muffled by a wall, feet on boards, tiles and metal. No beeping. Measured, not listened to.
+
+How it's made: `art/aboard.py` is the lane, `craft.py` a hull, `number6.py` Ham's, `number10.py` the kettles', `cabin.py` and `homely.py` what's indoors, `gardens.py`, `nursery.py` and `doorstep.py` what's outside. `src/home/ship.ts` is the house's own mind, `aboard.ts` its rooms and their air, `slide.ts` the emergency, `src/gameplay/street-off.ts` the leaving.
 
 ## The whole city, looked at honestly
 
@@ -38,7 +75,9 @@ What was already right, and stays: the black sky, houses that are clearly from a
 
 Up is the **wheel**: the rest of the station curves over the roofs, and you can see the other districts lit up on it. That gives every future neighbourhood a real place in the sky, and the Number 3 tram a reason to exist.
 
-## The look, in rules
+## The look before this one, in rules
+
+What *Before* on the pause menu still follows.
 
 - The sky is black. Light belongs to lamps, and comes in pools.
 - Warm stone, dark teal frames, tomato doors, lamp yellow. Then every area gets **one colour of its own**.
@@ -47,7 +86,7 @@ Up is the **wheel**: the rest of the station curves over the roofs, and you can 
 - No global tint, no bloom over everything, no shiny metal.
 - If a window is lit, somebody is in there doing something.
 
-The older look is still there: pause, then **Colours**.
+With *Before* chosen, there are older colours too: pause, then **Colours**.
 
 ## Who's there
 

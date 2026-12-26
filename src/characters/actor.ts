@@ -1,7 +1,9 @@
 import * as THREE from 'three'
 import { dress, loadGLB, track } from '../core/assets'
 import { clamp, damp, lerp, rad, rnd, sat, smooth, Spring } from '../core/math'
+import { Aside } from '../render/aside'
 import { CAST } from '../render/shadow'
+import { U } from '../render/shared'
 import { FaceRig } from '../acting/facerig'
 import { mouthMaterial, Mouth, Moulds } from '../acting/mouth'
 import { Act } from '../acting/body'
@@ -13,6 +15,9 @@ export interface ArmPose { swing: number; out: number; bend: number; inw: number
 export const ARM = (swing = 0, out = 12, bend = 14, inw = 0.15): ArmPose => ({ swing, out, bend, inw })
 
 export type Reach = Partial<Record<Side, { p: THREE.Vector3; w: number; pole?: THREE.Vector3 }>>
+
+/** is this what people are drawn with, rather than what they're holding? */
+const made = new WeakMap<THREE.Material, boolean>(), flesh = (m: THREE.ShaderMaterial) => { let k = made.get(m); if (k === undefined) made.set(m, (k = !!m.isShaderMaterial && (!!m.defines?.ACTOR || /void thin\(\)/.test(m.fragmentShader) && !/ifdef ACTOR/.test(m.fragmentShader)))); return k }
 
 /** A skinned character with a face. Rest bones all have identity axes: +z forward, +x the character's left. */
 export class Actor {
@@ -36,6 +41,18 @@ export class Actor {
     for (const d of this.meta.eyes as EyeDef[]) { const e = new Eye(d, this.meta.eyes.length === 1); this.bones[d.bone].add(e.g); this.eyes.push(e) }
     const mo = this.bodyMat.uniforms as unknown as Moulds; if (mouth) { const [w, h] = this.face.fit(mouth, body, mo); this.mouthMat = mouthMaterial(h / w, this.meta.mouthScale ?? 1, { uMouldC: mo.uMouldC, uMouldV: mo.uMouldV }); (mouth as THREE.SkinnedMesh).material = this.mouthMat; (mouth as THREE.SkinnedMesh).renderOrder = 2 }
     return this
+  }
+  /** whether they've had to step out of the picture */ readonly aside = new Aside(); private away = { value: 0 }; private bare: THREE.Object3D[] = []
+  /** 0 is here, 1 is not. What they're holding goes when they do */
+  get gone() { return this.away.value }
+  set gone(v: number) {
+    const was = this.away.value; if (v === was) return; if (!was) this.claim(); this.away.value = v
+    if (v > 0.5 && was <= 0.5) this.root.traverse(o => { const m = (o as THREE.Mesh).material as THREE.ShaderMaterial | undefined; if (m && !flesh(m) && o.layers.isEnabled(0)) { o.layers.disable(0); this.bare.push(o) } }); else if (v <= 0.5 && this.bare.length) { for (const o of this.bare) o.layers.enable(0); this.bare = [] }
+  }
+  /** whatever they're made of, and wearing, listens to them and to nobody else */
+  private claim() {
+    this.root.traverse(o => { const q = o as THREE.Mesh, m = q.material as THREE.ShaderMaterial | undefined; if (!m || !flesh(m) || m.uniforms.uGone === this.away) return
+      if (m.uniforms === (U as any) || m.uniforms.uGone !== U.uGone) { const k = new THREE.ShaderMaterial({ name: m.name, side: m.side, transparent: m.transparent, depthWrite: m.depthWrite, polygonOffset: m.polygonOffset, polygonOffsetFactor: m.polygonOffsetFactor, polygonOffsetUnits: m.polygonOffsetUnits, defines: { ...m.defines }, uniforms: { ...m.uniforms, uGone: this.away }, vertexShader: m.vertexShader, fragmentShader: m.fragmentShader }); q.material = k } else m.uniforms.uGone = this.away })
   }
   set warm(v: number) { this.bodyMat.uniforms.uWarm.value = v; for (const e of this.eyes) e.warm = v }
   setMouth(m: Mouth) { this.mood.mouth = m }

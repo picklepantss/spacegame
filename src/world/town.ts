@@ -128,6 +128,8 @@ export class Town {
   /** fog a pane over, or work its shutter */
   /** in somebody's rooms, on this floor? */
   indoor(p: THREE.Vector3) { return (this.data.indoors as { p: number[][]; y0: number; y1: number }[] | undefined)?.some(r => { if (p.y < r.y0 || p.y > r.y1) return false; let c = false; for (let i = 0, j = r.p.length - 1; i < r.p.length; j = i++) { const [xi, zi] = r.p[i], [xj, zj] = r.p[j]; if (zi > p.z !== zj > p.z && p.x < ((xj - xi) * (p.z - zi)) / (zj - zi) + xi) c = !c } return c }) ?? false }
+  /** out on the balcony, the one with the slide? */
+  aloft(p: THREE.Vector3) { const c = (this.data.chute as number[][] | undefined)?.[0]; return !!c && p.y > c[1] - 0.6 && p.y < c[1] + 1.2 && Math.hypot(p.x - c[0], p.z - c[2]) < 5 && !this.indoor(p) }
   /** windows that are being used, thank you */ held = new Set<number>()
   /** which pane is this one? */
   paneAt(p: THREE.Vector3) { const m = this.nodes.get('panes') as THREE.Mesh | undefined; if (!m) return -1; const c = m.geometry.getAttribute('color'), q = m.geometry.getAttribute('position'); let b = 1e9, k = -1; const v = new THREE.Vector3(); for (let i = 0; i < q.count; i++) { const d = v.fromBufferAttribute(q, i).applyMatrix4(m.matrixWorld).distanceToSquared(p); if (d < b) { b = d; k = Math.round(c.getX(i) * 255) } } return k }
