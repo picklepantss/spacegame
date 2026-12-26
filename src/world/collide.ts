@@ -53,7 +53,7 @@ export class Collide {
   ceiling(p: THREE.Vector3, h: number): number { if (this.above?.holds(p)) return this.above.ceiling(p, h); let y = Infinity; for (const s of this.near(p.x, p.z, 0)) { if (s.off || s.y0 < p.y + h * 0.6 || s.y0 >= y) continue; const dx = p.x - s.x, dz = p.z - s.z; if (dx * dx + dz * dz > s.r * s.r) continue; if (this.side(s, p.x, p.z, this.n) < 0) y = s.y0 } return y }
   /** round a lamp post instead of through it */
   dodge(p: THREE.Vector3, r: number) { if (this.above?.holds(p)) return this.above.dodge(p, r); for (const s of this.near(p.x, p.z, r + 0.7)) { if (s.off || !s.c || s.r >= 0.7 || s.t === 'who' || p.y > s.y1 + 0.1 || p.y < s.y0 - 0.1) continue; const dx = p.x - s.x, dz = p.z - s.z, d = Math.hypot(dx, dz), R = s.r + r; if (d < R && d > 1e-3) { p.x = s.x + (dx / d) * R; p.z = s.z + (dz / d) * R } } }
-  /** fraction of a..b that is free for a ball of radius r (camera). It sees over a railing, and between the stairs */
+  /** fraction of a..b that is free for a ball of radius r (camera). It sees over a railing. Stairs are stairs, though: there's nothing to see through them but the underneath of the next one */
   sweep(a: THREE.Vector3, b: THREE.Vector3, r: number, /** false: never mind lamp posts. Or anything round that's thinner than this */ thin: boolean | number = true): number {
     if (this.above?.holds(a)) return this.above.sweep(a, b, r, !!thin); const least = thin === true ? 0 : thin || 0.7
     const lo = Math.min(a.y, b.y); let f = 1; const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2, L = Math.hypot(dx, dz) / 2

@@ -129,7 +129,7 @@ def satchel(): return [pillow(.34, .16, .26, 'enamt', .05), slab(rr(.30, .15, .0
 def stair(W, F, n=12, rise=.265, run=.33, w=1.26, c='enamc'):
     """treads out of the wall, each with a light under its nose. F at the foot, going up towards +y"""
     for i in range(n):
-        z = (i+1)*rise; W.add(F, puck(rr(w, run+.11, .10, 0, run*(i+.5)), z-.115, z, c, .035), plate(Polygon(rr(w-.18, run-.05, .06, 0, run*(i+.5)+.01)), z, z+.008, 'plusht', ink=180, hull=0, line=0)); glowbar(W, F, (-w/2+.16, run*i-.015, z-.105), (w/2-.16, run*i-.015, z-.105), .022); W.cbox(F, 0, run*(i+.5), w, run+.02, max(0, z-.40), z, 'rail')
+        z = (i+1)*rise; W.add(F, puck(rr(w, run+.11, .10, 0, run*(i+.5)), z-.115, z, c, .035), plate(Polygon(rr(w-.18, run-.05, .06, 0, run*(i+.5)+.01)), z, z+.008, 'plusht', ink=180, hull=0, line=0)); glowbar(W, F, (-w/2+.16, run*i-.015, z-.105), (w/2-.16, run*i-.015, z-.105), .022); W.cbox(F, 0, run*(i+.5), w, run+.02, max(0, z-.40), z, 'stair')
         if i % 3 == 1: W.lamp(F, (0, run*i-.10, z-.22), 1.5, .24)
         if i: W.pool(F, [[(q, run*(i-1)+y, z-rise+.012) for q in np.linspace(-w/2+.10, w/2-.10, 4)] for y in (.02, .14, .26, .36)], [.05, .16, .34, .42], 'plusht')
     P = crom([(-w/2+.05, -.16, .86), (-w/2+.05, run*.3, rise+.88), (-w/2+.05, run*(n-1.2), (n-.7)*rise+.88), (-w/2+.05, run*(n-.3), n*rise+.90), (-w/2+.05, run*(n+.2), n*rise+.90)], 7); W.add(F, tube(P, .040, 'shelfin', 10, smooth=80, ink=180), tube([(-w/2+.05, -.16, 0), (-w/2+.05, -.16, .87)], .032, 'trim', 10, smooth=80, ink=180), lathe([(.085, 0), (.07, .035), (.03, .05)], 'trimdk', 14, smooth=60, ink=180).move(-w/2+.05, -.16, 0), *[cyl(.018, .90, 'trim', 8).move(-w/2+.05, run*(i+.5), (i+1)*rise-.01) for i in range(1, n, 2)])
