@@ -201,7 +201,7 @@ def roofdeck(W, F, A, D):
     """Ham's balcony, which is the living-room roof. Somebody gave in and put a rail round it"""
     z = 3.20; p = [(-2.05, -4.16), (-3.75, -4.16), (-4.62, -3.85), (-4.98, -3.05), (-4.98, -1.30)]; q = [(-4.98, -.18), (-4.98, .55), (-4.75, 1.05), (-4.2, 1.28), (-2.98, 1.28)]
     for r in (p, q): rail_(W, F, r, z)
-    W.add(F, plate(Polygon(rcrect(-4.82, -3.42, -3.55, 1.05, .3)), z, z+.035, 'deckindk', ink=180, hull=0, line=0)); slide(W, F, [(-4.60, -.74, z+.05), (-5.25, -.74, z+.03), (-6.05, -.86, 2.62), (-6.85, -1.35, 1.80), (-7.32, -2.30, 1.06), (-7.42, -3.45, .54), (-7.30, -4.45, .36), (-7.18, -5.10, .36)])
+    W.add(F, plate(Polygon(rcrect(-4.82, -3.42, -3.55, 1.05, .3)), z, z+.035, 'deckindk', ink=180, hull=0, line=0)); slide(W, F, [(-4.62, -.74, z+.125), (-5.25, -.74, z+.07), (-6.05, -.86, 2.62), (-6.85, -1.35, 1.80), (-7.32, -2.30, 1.06), (-7.42, -3.45, .54), (-7.30, -4.45, .36), (-7.18, -5.10, .36)])
 def rail_(W, F, pts, z, h=.88):
     """a wooden handrail on thin posts, because you hold on to it"""
     P = crom([(*p, z+h) for p in pts], 6); m = crom([(*p, z+h*.5) for p in pts], 6); L = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; W.add(F, tube(P, .044, 'shelfin', 10, smooth=80, ink=180), tube(m, .018, 'trim', 7, smooth=80, ink=180)); n = max(2, int(round(L[-1]/.95)))

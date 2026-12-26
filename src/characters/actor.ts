@@ -54,7 +54,7 @@ export const wardrobe = (name: string) => { let p = hung.get(name); if (!p) { p 
 /** Two-legged rig driven by procedural gait: planted feet through IK, everything else layered on springs. */
 export class Biped extends Actor {
   // inputs
-  speed = 0; turn = 0; grounded = true; vy = 0; sit = 0; /** flat on his back, this high up */ lie = 0; bed = { h: 0.66, z: 0.62 }; runAt = 3.1; walkStride = 1.02; runStride = 1.95
+  speed = 0; turn = 0; grounded = true; vy = 0; sit = 0; /** flat on his back, this high up */ lie = 0; bed = { h: 0.66, z: 0.62 }; /** or on his front: how much, on how much of a slope */ prone = { k: 0, tilt: 0, h: 0.13, z: 0 }; runAt = 3.1; walkStride = 1.02; runStride = 1.95
   headYaw = 0; headPitch = 0; headRoll = 0; armL = ARM(); armR = ARM(); armBlend = 0; posture = { lean: 0, chest: 0, neck: 0, hip: 0, side: 0 }
   reach: Reach = {} // chest-space hand targets
   seat = { h: 0.5, z: 0, knee: 0.0, spread: 0.1, feet: 0.0, swing: 0 }
@@ -95,7 +95,7 @@ export class Biped extends Actor {
     const acc = dt > 0 ? (this.vy - this.pv) / dt : 0; this.pv = this.vy; const sq = clamp(this.squash.step(X.sq, dt), -0.34, 0.30) + clamp(this.vy * 0.018, -0.06, 0.09) * air
     const hy = this.rest.hips.y * (1 + sq * 0.55) + (lerp(bobW, bobR, run) * move + breathe * 0.0035 * idle - 0.012 * idle * (1 - sitw)) * this.scaleBody + this.posture.hip + X.hip + F.hip
     const hipsY = lerp(hy, this.seat.h, sitw), hipsZ = lerp(0, this.seat.z, sitw)
-    this.model.position.set(0, Math.max(0, X.up), 0); if (this.lie > 0 || this.model.rotation.x) { const k = this.lie; this.model.rotation.x = -k * Math.PI / 2; this.model.position.y += k * this.bed.h; this.model.position.z = k * this.bed.z } B.hips.position.set(this.idleShift + X.shift + jit * 0.5 + this.rest.hips.x + lerp(0.014, 0.004, run) * s2 * move * G.sway, hipsY, this.rest.hips.z + hipsZ); const tw = s2 * lerp(0.13, 0.20, run) * move
+    this.model.position.set(0, Math.max(0, X.up), 0); const flop = this.prone; if (this.lie > 0 || flop.k > 0 || this.model.rotation.x) { const k = this.lie; this.model.rotation.x = -k * Math.PI / 2 + flop.k * (Math.PI / 2 - flop.tilt); this.model.position.y += k * this.bed.h + flop.k * flop.h; this.model.position.z = k * this.bed.z + flop.k * flop.z } B.hips.position.set(this.idleShift + X.shift + jit * 0.5 + this.rest.hips.x + lerp(0.014, 0.004, run) * s2 * move * G.sway, hipsY, this.rest.hips.z + hipsZ); const tw = s2 * lerp(0.13, 0.20, run) * move
     const qH = qE(this.lean.x * 0.45 - air * 0.10, tw, this.roll.x + c2 * 0.035 * move * G.sway - (this.idleShift + X.shift) * 1.6, 'YXZ'); B.hips.quaternion.copy(qH)
     const sd = rad(this.posture.side + X.side + F.side), cp = rad(this.posture.chest + X.chest + F.chest + G.stoop), nk = rad(this.posture.neck + X.neck + F.neck), wv = rad(X.twist); B.spine.quaternion.copy(qE(this.lean.x * 0.40 + breathe * 0.008, -tw * 0.9 + wv * 0.4, -c2 * 0.02 * move * G.sway + (this.idleShift + X.shift) * 1.2 + sd * 0.5)); B.chest.quaternion.copy(qE(this.lean.x * 0.15 + cp + breathe * 0.012, -tw * 0.9 + wv * 0.6 + jit, (this.idleShift + X.shift) * 0.9 + sd * 0.5 - c2 * 0.03 * move * (G.sway - 1)))
     const k = 1 + breathe * 0.011 + sq * -0.35; B.chest.scale.set(k, 1 + sq * 0.3, k + breathe * 0.008)
@@ -111,7 +111,7 @@ export class Biped extends Actor {
       const T = V(l.F.x + sg * 0.006 * idle, l.F.y, l.F.z + 0.012 * sg * idle), g = V(l.F.x * lerp(0.92, 0.72, run), l.F.y + y * this.scaleBody, l.F.z + z); g.x += sg * G.wide; g.y += y * (G.lift - 1) * this.scaleBody; T.lerp(g, move); let fp = pitch * move, fy = sg * (lerp(0.20, 0.06, move) + G.toe)
       if (air > 0.01) { const up = this.vy > 0 ? 1 : 0.35; T.lerp(V(l.F.x, l.F.y + (i ? 0.17 : 0.07) * up + 0.03, l.F.z + (i ? 0.12 : -0.13)), air); fp = lerp(fp, i ? 0.15 : 0.65, air) }
       if (sitw > 0) { const kick = this.seat.swing * Math.sin(t * 2.6 + i * 2.2); T.lerp(V(sg * (this.seat.spread + Math.abs(l.F.x) * 0.5), l.F.y + this.seat.feet + Math.abs(kick) * 0.03, hipsZ + l.a * 0.98 + this.seat.knee + kick * 0.09), sitw); fp = lerp(fp, -kick * 0.35, sitw); fy = sg * 0.12 }
-      const fw = i ? X.fRw : X.fLw; if (fw > 0.01) { T.x += sg * (i ? X.fRx : X.fLx); T.y += i ? X.fRy : X.fLy; T.z += i ? X.fRz : X.fLz; fp += i ? X.fRp : X.fLp }
+      if (flop.k > 0) { fp = lerp(fp, 1.15, flop.k); T.x += sg * 0.05 * flop.k } const fw = i ? X.fRw : X.fLw; if (fw > 0.01) { T.x += sg * (i ? X.fRx : X.fLx); T.y += i ? X.fRy : X.fLy; T.z += i ? X.fRz : X.fLz; fp += i ? X.fRp : X.fLp }
       this.leg(i, s, T, fp, fy, qH)
     }
     // --- arms: swing, or a posed arm, or a hand target

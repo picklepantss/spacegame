@@ -15,7 +15,9 @@ export class Rig {
   orbit: { p: THREE.Vector3; yaw: number; r: number; h: number; sway: number; /** or stand here and just watch */ from?: THREE.Vector3 } | null = null; private oy = 0; private op = 0
   /** cut to it */
   /** stay put, and turn to follow something */
-  watch(p: THREE.Vector3, from: THREE.Vector3, h = 1.1) { this.orbit = { p, yaw: Math.atan2(from.x - p.x, from.z - p.z), r: Math.hypot(from.x - p.x, from.z - p.z), h, sway: 0.3, from }; this.oy = this.op = 0 }
+  watch(p: THREE.Vector3, from: THREE.Vector3, h = 1.1, secs = 0, /** over the top of whatever's in between */ over = 0) { if (secs) this.keep(secs, over); this.orbit = { p, yaw: Math.atan2(from.x - p.x, from.z - p.z), r: Math.hypot(from.x - p.x, from.z - p.z), h, sway: 0.3, from }; this.oy = this.op = 0 }
+  /** still on its way out of the house, over the top */ get hop() { return this.over > 0 && this.bt < 0.8 }
+  /** and that's enough of that */ letGo(secs = 0.6) { if (this.orbit) { this.keep(secs); this.orbit = null; this.first = true } }
   attach(p: THREE.Vector3, yaw: number, r: number, h = 1.2, sway = 0.6) { this.orbit = { p, yaw, r, h, sway }; this.oy = this.op = 0 }
   col!: Collide
   /** in a small room: come closer, see wider, and find somewhere to stand */
@@ -41,9 +43,9 @@ export class Rig {
   release(secs = 0.6) { this.tip = this.tp = 0; if (this.shot) { this.keep(secs); this.shot = null; this.first = true; const d = this.cam.getWorldDirection(new THREE.Vector3()); if (Math.abs(d.y) < 0.8) this.yaw = Math.atan2(-d.x, -d.z); this.pitch = rad(9); this.idle = 0 } }
   /** the doorway he's just about to go through: somewhere the other side of it, and which way he'll be facing */ doorway: (p: THREE.Vector3, heading: number, speed: number) => { p: THREE.Vector3; yaw: number } | null = () => null
   /** doors that are closed: how far along here you'd get before walking into one */ shut: (a: THREE.Vector3, b: THREE.Vector3) => number = () => 1; /** and somebody else's front window, from the street side */ glass: (a: THREE.Vector3, b: THREE.Vector3) => number = () => 1
-  private keep(secs: number) { this.was.p.copy(this.cam.position); this.was.q.copy(this.cam.quaternion); this.was.f = this.cam.fov; this.bt = secs > 0 ? 0 : 1; this.bs = secs }
+  private over = 0; private keep(secs: number, over = 0) { this.over = over; this.was.p.copy(this.cam.position); this.was.q.copy(this.cam.quaternion); this.was.f = this.cam.fov; this.bt = secs > 0 ? 0 : 1; this.bs = secs }
   update(dt: number, target: THREE.Vector3, look: { x: number; y: number }, heading: number, speed: number, eyeH = 1.30) {
-    this.aim(dt, target, look, heading, speed, eyeH); if (this.bt >= 1) return; this.bt = Math.min(1, this.bt + dt / this.bs); const k = smooth(0, 1, this.bt), c = this.cam; c.position.lerpVectors(this.was.p, c.position, k); c.quaternion.copy(this.was.q.clone().slerp(c.quaternion, k)); c.fov = lerp(this.was.f, c.fov, k); c.updateProjectionMatrix(); c.updateMatrixWorld()
+    this.aim(dt, target, look, heading, speed, eyeH); if (this.bt >= 1) return; this.bt = Math.min(1, this.bt + dt / this.bs); const k = smooth(0, 1, this.bt), c = this.cam; c.position.lerpVectors(this.was.p, c.position, k); c.position.y += Math.sin(Math.PI * k) * this.over; c.quaternion.copy(this.was.q.clone().slerp(c.quaternion, k)); c.fov = lerp(this.was.f, c.fov, k); c.updateProjectionMatrix(); c.updateMatrixWorld()
   }
   private aim(dt: number, target: THREE.Vector3, look: { x: number; y: number }, heading: number, speed: number, eyeH = 1.30) {
     if (this.shot) {

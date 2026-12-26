@@ -12,6 +12,7 @@ import type { Npc } from '../characters/npc'
 import { voice } from '../world/robots'
 import { Sheet } from './pen'
 import { un } from './six'
+import { Escape } from './slide'
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), GLOW = '#8ff2df', NIGHT = '#15293c'
 type Mood = 'asleep' | 'awake' | 'happy' | 'who'
@@ -34,9 +35,14 @@ export class HouseMind {
   private welcome() {
     const D = this.D; D.lamp?.say('hello', 2.6); this.feel('happy', 4.5); if (this.out < 12) return; this.G.sound.hatchway('hello', D.p); const n = this.G.diary.did('came home'), long = this.out > 45; if (n === 1) this.say_('Hello, Ham. You\u2019re home. I thought it was you.'); else if (long && this.G.idle && !this.G.ui.voices && Math.random() < 0.7) { const s = this.hello()(); if (s) this.say_(s) }
   }
+  /** out of the nearest wall. Has it got a question? */
+  async ask(s: string, choices?: string[], from: THREE.Vector3 = this.L.town.at('houseface')) { const G = this.G; let k = 0; this.words = 9; this.feel('awake', 20); const r = await G.ui.say({ id: 'house', name: 'The house', colour: '#4fb3a6', voice: 118, wave: 'triangle' } as never, s, { choices, onChar: h => { if (/[\w\u2019]/.test(h) && k++ % 2 === 0) G.sound.blip(118, 'triangle', from) } }); this.words = 0; return r }
+  /** loud enough for the garden */
+  call(s: string) { this.words = 0.4 + s.length * 0.055; this.feel('happy', 4); this.G.sound.hatchway('hello', this.D.p, 0.6); this.G.ui.shout('The house', s, '#4fb3a6') }
+  /** the quick way out */ slide: Escape | null = null
   /** what there is to say to a house */
   story() {
-    const { G, L } = this, T = L.town, D = G.diary, house = { id: 'house', name: 'The house', colour: '#4fb3a6', voice: 118, wave: 'triangle' as const }, tell = async (s: string, choices?: string[]) => { let k = 0; this.words = 9; this.feel('awake', 20); const r = await G.ui.say(house as never, s, { choices, onChar: h => { if (/[\w\u2019]/.test(h) && k++ % 2 === 0) G.sound.blip(118, 'triangle', T.at('houseface')) } }); this.words = 0; return r }
+    const { G, L } = this, T = L.town, D = G.diary, tell = (s: string, choices?: string[]) => this.ask(s, choices); if (T.data.chute) { this.slide = new Escape(L, G, this); this.slide.story() }
     G.spot({ id: 'house', kind: 'talk', verb: 'Ask the house', r: 1.25, at: () => T.at('houseface').add(V(0, 0.36, 0)), act: async () => {
       G.face(T.at('houseface')); const f = T.facing('houseface'), y = T.yaw('houseface'), r = V(Math.cos(y), 0, -Math.sin(y)), p = T.at('houseface'); G.rig.frame(p.clone().addScaledVector(f, 1.75).addScaledVector(r, 0.75).add(V(0, 0.12, 0)), p.clone().addScaledVector(f, 0.12).add(V(0, -0.16, 0)), { fov: 46, secs: 0.8, wide: 1.1, sway: 0.1 })
       const first = D.did('asked the house') === 1; let k = await tell(first ? 'Yes, Ham? I used to do navigation, you know. Now it\u2019s mostly milk.' : bagged(['Yes, Ham?', 'I\u2019m listening. I\u2019m always listening. In a nice way.', 'Speaking.']), ASK)
@@ -62,7 +68,7 @@ export class HouseMind {
     const [k, s] = bagged<['dad' | 'mum' | 'nib', string]>([['dad', 'I WAS NEARLY ASLEEP!'], ['mum', 'HAM! STOP WINDING UP THE HOUSE!'], ['nib', 'DO IT AGAIN! DO THE LANDING ONE!']]); this.L.home.voice(k, s)
   }
   update(dt: number) {
-    const { G, L } = this, P = G.player.pos, T = L.town, D = this.D, bell = this.ringing, inn = L.home.in; this.T += dt; for (const q of this.due) if ((q.t -= dt) <= 0) q.f(); this.due = this.due.filter(q => q.t > 0); this.words = Math.max(0, this.words - dt)
+    const { G, L } = this, P = G.player.pos, T = L.town, D = this.D, bell = this.ringing, inn = L.home.in; this.T += dt; for (const q of this.due) if ((q.t -= dt) <= 0) q.f(); this.due = this.due.filter(q => q.t > 0); this.words = Math.max(0, this.words - dt); this.slide?.update(dt)
     if (!inn) this.out += dt; const f = T.facing('auto_front6'), side = (P.x - D.p.x) * f.x + (P.z - D.p.z) * f.z; if (side > 0.35) this.outside = true
     if (D.want && !this.want && this.outside && side > 0.2 && flat(P, D.p) < 4.5 && !bell?.who && G.mode !== 'title') this.welcome(); this.want = D.want; if (inn && side < -0.6) { this.outside = false; this.out = 0 }
     if (bell?.who && bell.state === 'ringing') { D.lamp?.say('ring', 0.5); this.feel('who', 0.4) }
