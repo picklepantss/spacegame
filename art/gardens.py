@@ -13,11 +13,11 @@ SOFT = dict(smooth=80, ink=180)
 def sm(q, **k): return q.set(line=0, **k)
 
 # ------------------------------------------------------------------ parts of a plant
-def pad(R, H, c='leafy', dk='leafydk', seed=0, n=5, seg=32, dip=.17, deep=.115):
-    """one cushion of leaves: a lobed edge, a soft top, and a hollow underneath where the shade lives"""
-    r = random.Random(seed*13+n); a = np.arange(seg)/seg*TAU; p1, p2 = r.uniform(0, TAU), r.uniform(0, TAU); lob = deep*np.cos(n*a+p1)+deep*.42*np.cos((2*n+1)*a+p2)
-    P = [(.06, .02, 0), (.42, -dip*.5, .35), (.76, -dip, .8), (.95, -dip*.30, 1.), (1.02, .17, 1.), (.975, .43, .95), (.85, .68, .82), (.62, .885, .6), (.32, .985, .3), (.02, 1., 0)]
-    return sm(fix_out(loft([np.column_stack([R*f*(1+lob*k)*np.cos(a), R*f*(1+lob*k)*np.sin(a), H*(z+.55*lob*k*(z > .1))]) for f, z, k in P], [dk, dk, dk]+[c]*6, **SOFT)))
+def pad(R, H, c='leafy', dk=None, seed=0, n=5, seg=0, dip=.17, deep=.105):
+    """one cushion of leaves: a lobed edge, a soft top, and a hollow underneath where the shade lives. Round enough that nobody can count the corners"""
+    r = random.Random(seed*13+n); seg = seg or int(np.clip(26+R*17, 30, 60)); a = np.arange(seg)/seg*TAU; p1, p2 = r.uniform(0, TAU), r.uniform(0, TAU); lob = deep*np.cos(n*a+p1)+deep*.45*np.cos((n+2)*a+p2)
+    P = [(.06, .03, 0), (.40, -dip*.42, .3), (.70, -dip*.92, .72), (.87, -dip*.86, .93), (.975, -dip*.16, 1.), (1.022, .15, 1.), (1.01, .325, .985), (.955, .505, .92), (.85, .68, .80), (.69, .83, .62), (.48, .935, .42), (.25, .987, .2), (.02, 1., 0)]; dk = dk or c
+    return sm(fix_out(loft([np.column_stack([R*f*(1+lob*k)*np.cos(a), R*f*(1+lob*k)*np.sin(a), H*(z+.55*lob*k*max(0., min(1., (z+dip)*3)))]) for f, z, k in P], [dk]*3+[c]*(len(P)-4), **SOFT)))
 def paddle(p, out, up, l, w, c, th=.10, droop=.16, n=11, m=6):
     """one round leaf, held out by its end"""
     o = V(*out)/np.linalg.norm(out); u = V(*up)-o*(V(*up)@o); u /= np.linalg.norm(u); s = np.cross(u, o); q = gball(1, c, n, m); P = q.P.copy(); x = P[..., 0]*.5+.5; z = P[..., 2]*th*w-droop*l*x*x
@@ -30,7 +30,7 @@ def blade(l, b, c, w=.09, n=7, th=.32):
 def limb(path, r0, r1, c, n=10, flare=1.): m = len(path); t = np.linspace(0, 1, m); return sm(tube(path, r0, c, n, rs=(r0+(r1-r0)*t**.8)*np.interp(t, [0, .10, .24], [flare, 1+(flare-1)*.28, 1]), **SOFT))
 def toes(r, c, seed=0, n=4, l=2.6):
     """a tree standing on carpet has to hold on with something"""
-    q = random.Random(seed); return [limb(bez([(0, 0, r*2.5), (r*1.1, 0, r*1.35), (r*l, 0, -.05)], 6), r*.62, r*.22, c, 8).rot('z', 360/n*i+q.uniform(-16, 16)) for i in range(n)]
+    q = random.Random(seed); P = bez([(r*.10, 0, r*4.6), (r*.60, 0, r*2.3), (r*1.30, 0, r*.66), (r*l, 0, -.06)], 10); rs = np.interp(np.linspace(0, 1, len(P)), [0, .34, .62, 1], [.16, .52, .44, .15])*r; return [sm(tube(P, r, c, 10, rs=rs, **SOFT)).rot('z', 360/n*i+q.uniform(-16, 16)) for i in range(n)]
 def put(W, F, qs, z0=.6, h=4., k=.10):
     """all of it goes in at once, and the higher parts of it are never quite still"""
     b = F.pt(0, 0, 0)[2]; W.add(F, *[grow(q, b+z0, h, k) for q in flat(qs)])
@@ -39,16 +39,16 @@ def put(W, F, qs, z0=.6, h=4., k=.10):
 def cushiontree(W, F, h=5., seed=1, c=('leafy', 'leafylt', 'leafydk'), arms=3, bark='barka', k=1., lean=.22, wide=1.):
     """the ordinary one. Every branch goes off to be by itself, and takes its own bit of shade along"""
     r = random.Random(seed); a0 = r.uniform(0, 360); d = lambda a: V(math.cos(math.radians(a)), math.sin(math.radians(a)), 0); L = d(a0)*lean*h*.30; r0 = .046*h*k
-    S = crom([V(0, 0, -.15), L*.55+V(0, 0, h*.17), -L*.30+V(0, 0, h*.38), L*.45+V(0, 0, h*.60), L+V(0, 0, h*.80)], 7); q = [limb(S, r0, r0*.46, bark, 12, 1.7), *toes(r0*1.15, bark, seed)]
-    q += [pad(h*.285*wide, h*.185, c[0], c[2], seed, 6).move(*(L+V(0, 0, h*.775))), pad(h*.150*wide, h*.115, c[1], c[0], seed+1, 4, 24).move(*(L+d(a0+200)*h*.07+V(0, 0, h*.90)))]
+    S = crom([V(0, 0, -.15), L*.55+V(0, 0, h*.17), -L*.30+V(0, 0, h*.38), L*.45+V(0, 0, h*.60), L+V(0, 0, h*.80)], 7); q = [limb(S, r0, r0*.46, bark, 16, 1.5), *toes(r0*1.25, bark, seed)]
+    q += [pad(h*.285*wide, h*.185, c[0], c[0], seed, 6).move(*(L+V(0, 0, h*.775))), pad(h*.150*wide, h*.115, c[1], c[1], seed+1, 4).move(*(L+d(a0+200)*h*.07+V(0, 0, h*.90)))]
     for i in range(arms):
         a = a0+150+i*137+r.uniform(-14, 14); f = (.40, .54, .47, .62)[i % 4]; p = S[int(f/.80*(len(S)-1))]; l = h*(.30, .235, .27, .19)[i % 4]*wide*r.uniform(.94, 1.06); e = p+d(a)*l+V(0, 0, l*.52); R = h*(.185, .150, .165, .125)[i % 4]*wide
-        q += [limb(bez([p, p+d(a)*l*.55-V(0, 0, l*.03), p+d(a)*l*.95+V(0, 0, l*.12), e+V(0, 0, R*.12)], 8), r0*.52, r0*.24, bark, 8), pad(R, R*.66, c[i % 2], c[2], seed+i+3, 5, 28).move(*e)]
-        if i == 0: q.append(pad(R*.55, R*.40, c[1], c[0], seed+9, 4, 22).move(*(e+d(a+70)*R*.28+V(0, 0, R*.42))))
+        q += [limb(bez([p, p+d(a)*l*.55-V(0, 0, l*.03), p+d(a)*l*.95+V(0, 0, l*.12), e+V(0, 0, R*.12)], 8), r0*.52, r0*.24, bark, 10), pad(R, R*.66, c[i % 2], c[i % 2], seed+i+3, 5).move(*e)]
+        if i == 0: q.append(pad(R*.55, R*.40, c[1], c[1], seed+9, 4).move(*(e+d(a+70)*R*.28+V(0, 0, R*.42))))
     put(W, F, q, h*.25, h*.8, .11); return h
 def lanterntree(W, F, h=5.4, seed=2, c=('alienb', 'alienblt', 'alienbdk'), bark='barka', lean=.5, lit='glowbud', ends=2.35, face_=0.):
     """it leans over to see who's there. They were going to be told to stop putting bulbs in it, until somebody noticed nobody had"""
-    r = random.Random(seed); d = V(math.cos(math.radians(face_)), math.sin(math.radians(face_)), 0); L = d*lean*h*.42; r0 = .034*h; S = crom([V(0, 0, -.15), -L*.16+V(0, 0, h*.22), L*.05+V(0, 0, h*.50), L*.55+V(0, 0, h*.72), L+V(0, 0, h*.84)], 7); q = [limb(S, r0, r0*.50, bark, 12, 2.), *toes(r0*1.2, bark, seed, 5)]
+    r = random.Random(seed); d = V(math.cos(math.radians(face_)), math.sin(math.radians(face_)), 0); L = d*lean*h*.42; r0 = .034*h; S = crom([V(0, 0, -.15), -L*.16+V(0, 0, h*.22), L*.05+V(0, 0, h*.50), L*.55+V(0, 0, h*.72), L+V(0, 0, h*.84)], 7); q = [limb(S, r0, r0*.50, bark, 14, 1.8), *toes(r0*1.3, bark, seed, 5)]
     R = h*.30; T = L+V(0, 0, h*.83); n = 9; seg = 90; a = np.arange(seg)/seg*TAU; s = np.cos(n*a); P = [(.05, .06, 0), (.52, -.02, .1), (.86, -.17, .7), (1.0, -.27, 1), (1.045, -.22, 1), (1.0, -.06, .6), (.86, .14, .25), (.62, .30, .08), (.34, .39, 0), (.02, .42, 0)]
     q.append(sm(fix_out(loft([np.column_stack([R*f*(1+.045*s*k)*np.cos(a), R*f*(1+.045*s*k)*np.sin(a), R*(z-.055*s*k)]) for f, z, k in P], [c[1], c[1], c[1], c[1]]+[c[0]]*5, **SOFT)).move(*T)))
     q.append(sm(lathe([(R*.10, R*.40), (R*.42, R*.50), (R*.44, R*.55), (R*.30, R*.70), (R*.02, R*.76)], c[1], 28, **SOFT)).move(*T)); G = []
@@ -59,7 +59,7 @@ def lanterntree(W, F, h=5.4, seed=2, c=('alienb', 'alienblt', 'alienbdk'), bark=
 def curltree(W, F, h=5., seed=3, c=('leafylt', 'leafy', 'leafydk'), bark='barka', turns=1.30, tip='glowseed'):
     """it started to go up and then thought of something"""
     r0 = .042*h; C = V(h*.17, 0, h*.70); th = np.linspace(math.pi*1.02, math.pi*1.02-turns*TAU, 40); R = np.interp(np.linspace(0, 1, 40)**.85, [0, 1], [h*.245, h*.045]); sp = np.stack([C[0]+R*np.cos(th), 0*th, C[2]+R*np.sin(th)], 1); lo = bez([V(h*.02, 0, -.15), V(h*.05, 0, h*.22), V(sp[0][0]-h*.012, 0, h*.44), sp[0]], 12); S = np.concatenate([lo[:-1], sp]); m = len(S); t = np.linspace(0, 1, m)
-    q = [sm(tube(S, r0, bark, 11, rs=np.interp(t, [0, .05, .16, .5, 1], [1.9, 1.25, 1., .62, .24])*r0, **SOFT)), *[x.move(h*.02, 0, 0) for x in toes(r0*1.15, bark, seed)]]
+    q = [sm(tube(S, r0, bark, 14, rs=np.interp(t, [0, .05, .16, .5, 1], [1.9, 1.25, 1., .62, .24])*r0, **SOFT)), *[x.move(h*.02, 0, 0) for x in toes(r0*1.15, bark, seed)]]
     i0 = int(m*.30); idx = np.linspace(i0, int(m*.93), 13).astype(int)
     for j, i in enumerate(idx):
         T = S[min(i+1, m-1)]-S[i-1]; T /= np.linalg.norm(T); o = V(-T[2], 0, T[0]); u = j/12; l = h*(.170-.112*u); rr = np.interp(t[i], [0, .05, .16, .5, 1], [1.9, 1.25, 1., .62, .24])*r0
@@ -129,7 +129,7 @@ def hood(W, F, L, h=.36, top=1.02, c='trim'):
     P = crom([(-L/2, 0, h-.03), (-L/2+.02, 0, top*.72), (-L/2+.22, 0, top), (0, 0, top+.05), (L/2-.22, 0, top), (L/2-.02, 0, top*.72), (L/2, 0, h-.03)], 5); W.add(F, sm(tube(P, .030, c, 9, **SOFT))); m = [p for p in P if abs(p[0]) < L/2-.24]; W.add(F, sm(sweep(np.array(m)-V(0, 0, .045), np.array(rrect(.085, .035, .015, 2)), 'trimdk', smooth=40, ink=60)), sm(sweep(np.array(m)-V(0, 0, .067), np.array(rrect(.055, .014, .006, 1)), 'glowcool', glow=1, hull=0)))
 def beans(W, F, seed=0, h=1.5):
     """three canes, one string, and a great deal of optimism"""
-    r = random.Random(seed); T = V(0, 0, h); q = [sm(tube([(x, y, -.05), (x*.06, y*.06, h+.05)], .013, 'trimdk', 6, **SOFT)) for x, y in ((.26, 0), (-.13, .22), (-.13, -.22))]; W.add(F, *q); t = np.linspace(0, 1, 26); P = np.stack([(.27*(1-t)+.03)*np.cos(t*3.2*TAU), (.27*(1-t)+.03)*np.sin(t*3.2*TAU), t*h*.98], 1); g = [limb(P, .014, .008, 'stalk', 6)]
-    for i in range(3, 25, 2): o = P[i]*V(1, 1, 0); g.append(paddle(P[i], o/np.linalg.norm(o)+V(0, 0, .3), (0, 0, 1), .15*(1.2-t[i]*.5), .11, ('leafylt', 'leafy')[i % 4 == 1], .1, .25, 8, 4))
-    for i in (6, 12, 17): g.append(limb(bez([P[i], P[i]*V(1.2, 1.2, 1)-V(0, 0, .08), P[i]*V(1.25, 1.25, 1)-V(0, 0, .2)], 5), .020, .012, 'alienelt', 7))
+    r = random.Random(seed); T = V(0, 0, h); q = [sm(tube([(x, y, -.05), (x*.06, y*.06, h+.05)], .013, 'trimdk', 6, **SOFT)) for x, y in ((.26, 0), (-.13, .22), (-.13, -.22))]; W.add(F, *q); t = np.linspace(0, 1, 73); P = np.stack([(.27*(1-t)+.03)*np.cos(t*3.2*TAU), (.27*(1-t)+.03)*np.sin(t*3.2*TAU), t*h*.98], 1); g = [limb(P, .014, .008, 'stalk', 5)]
+    for i in range(8, 71, 6): o = P[i]*V(1, 1, 0); g.append(paddle(P[i], o/np.linalg.norm(o)+V(0, 0, .3), (0, 0, 1), .15*(1.2-t[i]*.5), .11, ('leafylt', 'leafy')[i % 4 == 0], .1, .25, 8, 5))
+    for i in (17, 35, 50): g.append(limb(bez([P[i], P[i]*V(1.2, 1.2, 1)-V(0, 0, .08), P[i]*V(1.25, 1.25, 1)-V(0, 0, .2)], 5), .020, .012, 'alienelt', 7))
     put(W, F, g, .1, h, .08)

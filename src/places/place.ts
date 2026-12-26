@@ -3,12 +3,13 @@ import type { Ctx, Npc } from '../characters/npc'
 import type { Game } from '../game'
 import type { Town } from '../world/town'
 import { Crowd } from '../render/crowd'
+import type { Aboard, Underfoot } from '../core/audio'
 
 /** something you can walk up to and use */
 export interface Spot { id: string; who?: Npc; also?: Npc; kind: string; verb: string; r: number; at: () => THREE.Vector3; act: () => unknown; on?: () => boolean; tall?: boolean; /** before anything else you could be doing here */ first?: boolean; /** after everything else you could be doing here, and only if you stop and look at them */ shy?: () => boolean; /** can be done without getting up */ seated?: () => boolean }
 export type Mover = { p: THREE.Vector3; r: number }
 /** what the sound desk needs to know about a district */
-export interface Mix { music: THREE.Vector3 | null; inside: boolean; open: number; engine: { p: THREE.Vector3; v: number }; hum: THREE.Vector3 | null; awake: boolean; water: THREE.Vector3 | null; /** a lot of people in one room: how loud, how muffled, and which band they've got in */ room?: { v: number; lp: number; band?: 'full' | 'late'; /** the band's stopped to listen */ duck?: number } }
+export interface Mix { music: THREE.Vector3 | null; inside: boolean; open: number; engine: { p: THREE.Vector3; v: number }; hum: THREE.Vector3 | null; awake: boolean; water: THREE.Vector3 | null; /** what it sounds like where you are when nobody's doing anything */ air?: Aboard; /** a lot of people in one room: how loud, how muffled, and which band they've got in */ room?: { v: number; lp: number; band?: 'full' | 'late'; /** the band's stopped to listen */ duck?: number } }
 export type PlaceId = 'perigee' | 'meridian' | 'aurora'
 
 /** One district: its scenery, the people in it, and what there is to do. Built the first time you visit, kept after that. */
@@ -31,7 +32,7 @@ export abstract class Place {
   asleep(_n: Npc) { return false }
   visible(_n: Npc, d: number) { return d < 62 }
   inside() { return false }
-  wood() { return false }
+  wood() { return false } /** what he's walking on */ under(): Underfoot { return this.wood() ? 'wood' : 'path' } /** how shut the door is between him and there */ shut(_p: THREE.Vector3) { return 0 }
   /** somebody is about to be talked to: whatever they were in the middle of, not that */
   interrupt(_n: Npc, _also?: Npc) {}
   /** you've just started using something */

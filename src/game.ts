@@ -61,7 +61,7 @@ export class Game {
   private async shelved() { this.shelving = false; this.resize(); if (this.place instanceof Perigee) this.place.titleShot(); this.front() }
   private wire() {
     const I = this.input, pl = this.player; I.onPause = () => this.pause(); I.onTap = () => { /* anywhere on the picture will do */ if (this.mode === 'talk') this.ui.hurry() }; I.onLockLost = () => { if (this.mode === 'play') this.pause() }; this.ui.onPause(() => this.pause()); this.ui.onQuit(() => this.pause()); document.addEventListener('visibilitychange', () => { this.sound.suspend(document.hidden); if (document.hidden && this.mode === 'play') this.pause() })
-    pl.a.onStep = h => this.sound.step(h, this.place.wood()); pl.onLand = v => this.sound.land(v); pl.onJump = () => this.sound.jump(); pl.onLost = () => this.home()
+    pl.a.onStep = h => { const u = this.place.under(); if (u === 'stair') this.sound.tread(h, u, undefined, 1, (pl.pos.y - 0.18) / 3.18); else this.sound.step(h, u) }; this.sound.shut = p => this.place.shut(p); pl.onLand = v => this.sound.land(v); pl.onJump = () => this.sound.jump(); pl.onLost = () => this.home()
     addEventListener('keydown', e => { if (this.mode === 'talk' && !e.repeat && ['KeyE', 'Space', 'Enter'].includes(e.code)) { this.ui.press(); this.input.clear() } })
   }
   get town() { return this.place.town }

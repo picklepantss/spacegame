@@ -21,7 +21,9 @@ from loaf import _q
 from lane import Lane, GATE, EARLY, HAM, TRAM, D2, in2, polys, spot_, up, rise, drape, ft, L_, S_, MID, MR, cr, wallf, kerbed, plots
 from street import charge_bay
 from shell import offs
-from kit import ball as gball
+from kit import ball as gball, tess
+from craft import slab
+from cabin import rr
 from scene import pools
 
 nop = lambda *a, **k: None
@@ -158,19 +160,44 @@ for F, k, n in HOUSES: f, col, dx, _ = LF.HOMES[k]; lived(n, f, W, F, n, col, dx
 PR.kiosk(W, Frame(28.3, 37.75, 0, .12)); PR.arrivals(W, Frame(25.0, 38.15, 0, .12))
 built = unary_union([Polygon([(x, -y) for x, y in c['p']]).buffer(0) if 'p' in c else Point(c['c'][0], -c['c'][1]).buffer(c['c'][2]) for c in W.cols if c['y0'] < 2.2]); say('houses')
 
+def gateway(W, F, n9, l9, A):
+    """the way in. It was an airlock once. They took the doors off the year everybody stopped shutting them, and it's still the only place on the lane where people drop their voices"""
+    low = lambda q, *cs: any((q.c == IDX[c]).all() for c in cs) and q.P[..., 2].mean() < 3.35 and np.ptp(q.P[..., 2]) < 4.2
+    W.static.parts[n9:] = [q for q in W.static.parts[n9:] if (not low(q, 'tunnel', 'lampglow', 'frm') or q.P[..., 2].min() > 3.25) and not ((q.c == IDX['bump']).all() and np.ptp(q.P[..., 1]) > 6)]; f, b = LF.fs(A, 0), LF.bs(A, 0); A.gaps += [(f-2.36, f+2.36, 3.2), (b-2.36, b+2.36, 3.2)]; A.bumper()   # it used to run straight across the lane, and everybody stepped over it
+    W.lamps[l9[0]:] = [l for l in W.lamps[l9[0]:] if l[2] > 2.6]; W.glow[l9[1]:] = [g for g in W.glow[l9[1]:] if g['p'][1] > 3.2]
+    def sec(d, n=16):
+        a = np.linspace(0, math.pi/2, n+1); R = [(1.84+d, -.3), (1.84+d, .96), (1.84+d, 1.01)]+[(.42+(1.42+d)*math.cos(t), 1.62+(1.42+d)*math.sin(t)) for t in a]; return np.array(R+[(-x, z) for x, z in R[::-1]])
+    rib = lambda y: [(y-.24, .03, 'cabing'), (y-.19, -.030, 'craftlt'), (y-.15, -.045, 'craftlt'), (y-.045, -.045, 'craftlt'), (y-.040, -.010, 'seal'), (y+.040, -.010, 'seal'), (y+.045, -.045, 'craftlt'), (y+.15, -.045, 'craftlt'), (y+.19, -.030, 'craftlt'), (y+.24, .03, 'craftlt')]
+    lip = [(-4.60, .46, 'frm'), (-4.86, .45, 'frm'), (-4.98, .39, 'frm'), (-5.04, .28, 'frm'), (-5.05, .17, 'frm'), (-5.01, .07, 'frm'), (-4.92, .012, 'frm'), (-4.80, 0, 'frm'), (-4.72, 0, 'seal'), (-4.715, .05, 'seal'), (-4.65, .05, 'seal'), (-4.645, .03, 'cabing')]
+    prof = lip+rib(-3.0)+rib(0.)+rib(3.0)+[(-y, d, c) for (y, d, _), c in zip(lip[::-1], ['cabing']+[q[2] for q in lip[::-1]][:-1])]; q = loft([np.column_stack([sec(d)[:, 0], np.full(40, y), sec(d)[:, 1]]) for y, d, _ in prof], [c for _, _, c in prof[1:]], caps=(False, False), smooth=50, ink=180)
+    k, c = q.cen(), q.fn(); s = -(k[:, 0]*c[:, 0]+(k[:, 2]-1.6)*c[:, 2])
+    if s.sum() < 0: q.P = q.P[:, ::-1].copy()
+    m = (np.abs(k[:, 1]) < 4.64) & (q.c == IDX['cabing']); q.c[m & (k[:, 2] < .96)] = IDX['cabinhl']; q.c[m & (k[:, 2] > .96) & (k[:, 2] < 1.01)] = IDX['trim']; q.line = 0; W.add(F, q)
+    for y in (-3., 0., 3.):                                     # the light's in the ribs
+        S = sec(-.018)[3:-3]; g = loft([np.column_stack([S[:, 0]*f, np.full(len(S), y+dy), 1.62+(S[:, 1]-1.62)*f]) for f, dy in ((1.0, -.042), (.984, -.026), (.984, .026), (1.0, .042))], 'glowwarm', caps=(False, False), smooth=60, ink=180, glow=1).set(line=0, hull=0); cn = g.cen(); keep = cn[:, 2] > 1.62-1e-3; g.P, g.c = g.P[keep], g.c[keep]; n = g.fn(); b = g.cen()
+        if -(b[:, 0]*n[:, 0]+(b[:, 2]-1.6)*n[:, 2]).sum() < 0: g.P = g.P[:, ::-1].copy()
+        W.add(F, g); W.lamp(F, (0, y, 2.45), 4.2, .40)
+    W.add(F, box(3.80, 9.72, .10, 'deckinl').move(0, 0, .036).set(line=0), *[bevel(box(3.72, .20, .03, 'trim'), .008).move(0, y, .118).set(line=0) for y in (-4.86, 4.86)], *[box(.035, 9.4, .004, 'deckin').move(x, 0, .136).set(line=0, hull=0) for x in (-.62, .62)])
+    P = F.sub(1.868, -1.5, -90, 0); W.add(P, slab(rr(.86, .34, .07, 0, 1.62), -.030, .0, 'enamc', .010), *[q.move(0, 0, 1.590) for q in garden.word('MIND YOUR HEAD', .060, 'ink', .0062, .42, -.034)]); W.anchor('gateplate', P, (0, -.05, 1.62))
+def laid(s, cut_=1.1):
+    """laid over the hill, and lit the way the hill is. (Cut a big shape into triangles and you get splinters, and a splinter has no idea which way is up.)"""
+    t = np.abs(s.fn()[:, 2]) > .9; P, (c, t) = tess(s.P, [np.repeat(s.c[:, None, None], 3, 1).astype(float), np.repeat(t[:, None, None], 3, 1).astype(float)], cut_); x, y = P[..., 0], P[..., 1]; e = .30; s.P = P.copy(); s.c = c[:, 0, 0].round().astype(int); s.P[..., 2] += rise(x, y)
+    N = np.stack([-(rise(x+e, y)-rise(x-e, y))/(2*e), -(rise(x, y+e)-rise(x, y-e))/(2*e), np.ones(x.shape)], 2); N /= np.linalg.norm(N, axis=2, keepdims=True); side = t[:, 0, 0] < .5; N[side] = s.fn()[side][:, None]; s.N = N; return s
 class Lane3(Lane):
     def houses(s):
         W, h = s.W, s.h; s.doors = []
         lived(6, lambda: setattr(s, 'ship', number6.home(W, HAM, 6))); say('Ham\u2019s')
         f, col, dx, n = LF.HOMES['early']; lived(n, f, W, EARLY, n, col, dx)
         for k, nm, w, yf in (('supper', 'supper', 1.7, 3.4), ('pip', 'pip', 1.7, 3.2), ('iris', 'iris', 1.7, 2.9), ('plunk', 'plunk', 2.5, 3.5), ('nw', 'dance', 1.7, 3.2)): f, col, dx, n = LF.HOMES[nm]; lived(n, f, W, h[k], n, col, dx); W.anchor('room%d' % n, h[k], (0, -1, 3.6)); s.doors.append((h[k], dx, w, yf))
-        lived(9, gate2, W, GATE, 9); W.anchor('room9', GATE, (0, 0, 4)); W.anchor('room6', HAM, (0, 0, 2)); W.anchor('room1', EARLY, (0, 0, 2)); s.doors += [(HAM, 2.75, 1.9, 2.3), (EARLY, -2.15, 1.8, 2.5)]; say('the lane')
+        n9, l9 = len(W.static.parts), (len(W.lamps), len(W.glow)); A9 = lived(9, gate2, W, GATE, 9)[0]
+        gateway(W, GATE, n9, l9, A9)
+        W.anchor('room9', GATE, (0, 0, 4)); W.anchor('room6', HAM, (0, 0, 2)); W.anchor('room1', EARLY, (0, 0, 2)); s.doors += [(HAM, 2.75, 1.9, 2.3), (EARLY, -2.15, 1.8, 2.5)]; say('the lane')
         s.built = unary_union([Polygon([(x, -y) for x, y in c['p']]).buffer(0) if 'p' in c else Point(c['c'][0], -c['c'][1]).buffer(c['c'][2]) for c in W.cols[s.n0:] if c['y0'] < 2.4+.12 and c.get('t') != 'low' or c['y0'] < .6]); s.low = s.built; W.dome = s.D0
     def ground(s, G, parade):
         gate = ft(GATE, -1.93, -5.2, 1.93, 5.2); s.lane = unary_union([L_.buffer(1.62), disc(-43.1, 8.6, 2.2), disc(-46.4, 19.8, 2.7), disc(-38.0, -4.0, 2.4), disc(-62.6, 14.6, 2.3)]).buffer(1.6).buffer(-1.6).difference(ft(GATE, -6, -4.7, 6, 4.7).difference(gate)).difference(parade)
         ap = [ft(F, dx-w/2-.18, -yf-3.4, dx+w/2+.18, -yf+.3) for F, dx, w, yf in s.doors]+[ft(s.h['pip'], -3.0, -6.4, .62, -3.0)]; s.aprons = unary_union(ap).buffer(.5).buffer(-1.).buffer(.5).difference(s.lane); s.snick = S_.buffer(.72).difference(s.lane).difference(s.built); s.beds = []
-        s.lawn = in2.difference(unary_union([s.lane, s.aprons, s.snick, s.built.buffer(-.95)])).buffer(-.02).buffer(.02); mouth = L_.intersection(sbox(-22.4, -9, -6.2, 3)).buffer(4.6, cap_style='flat').difference(s.lane).difference(parade); s.mouthlawn = mouth; s.all = unary_union([s.lane, s.aprons, s.snick, in2, mouth, ft(GATE, -4.6, -4.7, 4.6, 4.7)])
-        k = s.lane.difference(s.lane.buffer(-.26)); G.add(drape(plate(s.lane.buffer(-.26), 0, .125, 'pave', ink=180, line=0)), drape(plate(k, -.02, .160, 'kerb', smooth=40, ink=180, line=0)), drape(plate(s.aprons, 0, .128, 'pave', ink=180, line=0)), drape(plate(s.lawn, 0, .14, 'felt', side='feltdk', ink=180, line=0), 1.0), drape(plate(mouth, 0, .14, 'felt', side='feltdk', ink=180, line=0)), drape(plate(s.snick, 0, .135, 'tan', ink=180, line=0)))
+        inn = ft(GATE, -1.95, -4.98, 1.95, 4.98); s.lawn = in2.difference(unary_union([inn, s.lane, s.aprons, s.snick, s.built.buffer(-.95)])).buffer(-.02).buffer(.02); mouth = L_.intersection(sbox(-22.4, -9, -6.2, 3)).buffer(4.6, cap_style='flat').difference(s.lane).difference(parade).difference(inn); s.mouthlawn = mouth; s.all = unary_union([s.lane, s.aprons, s.snick, in2, mouth, ft(GATE, -4.6, -4.7, 4.6, 4.7)])
+        k = s.lane.difference(s.lane.buffer(-.26)).difference(ft(GATE, -3, -4.95, 3, 4.95)); G.add(laid(plate(s.lane.buffer(-.26), 0, .125, 'pave', ink=180, line=0)), laid(plate(k, -.02, .160, 'kerb', smooth=40, ink=180, line=0)), laid(plate(s.aprons, 0, .128, 'pave', ink=180, line=0)), laid(plate(s.lawn, 0, .14, 'felt', side='feltdk', ink=180, line=0), 1.0), laid(plate(mouth, 0, .14, 'felt', side='feltdk', ink=180, line=0)), laid(plate(s.snick, 0, .135, 'tan', ink=180, line=0)))
     def verge(s): pass
     def life(s):
         """what people have left lying about"""
@@ -264,6 +291,7 @@ for x, y, r, h, a, f, th in ((0, -15, 2.05, .55, 20, lambda W, F: CT(W, F, 5.3, 
     if built.buffer(.3).intersects(g) or LN.built.buffer(.3).intersects(g) or (road.intersects(g)): print('  !! a tree in the way:', x, y)
     mound(x, y, r, h, .28-.13+.0 if (x, y) == (0, -15) else None); plant(x, y, a, f); W.ccyl(Frame(x, y, 0, up(x, y)), 0, 0, .62 if f.__code__.co_names[0] == 'BT' and False else .36+.02*th, 0, th*.6); WHERE.append((x, y, .62))
 for x, y, r_ in ((15.9, -2.0, .90), (-57.6, 14.6, .80)): W.ccyl(Frame(x, y, 0, up(x, y)), 0, 0, r_, 0, 2.6)
+for i, (x, y) in enumerate(((-41.8, -5.9), (31.0, 15.6))): W.anchor(f'bulbs{i}', Frame(x, y, 0, up(x, y)), (0, 0, 3.6))
 # ---- the one at the turning has somewhere to sit
 SEAT = spot_(-39.4, 15.1, 0, .0); GD.tub(W, SEAT, 1.12, .40, seat=(118, 246)); plant(-39.4, 15.1, 40, lambda W, F: CT(W, F, 5.0, 12, G2, 3), SEAT.o[2]+.30); W.ccyl(SEAT, 0, 0, .46, 0, 3.0); GD.tag(W, SEAT.sub(-.38, -.62, 250, .30)); W.anchor('treetag', SEAT, (-.38, -.62, .8)); q_ = math.radians(182); W.anchor('treeseat', SEAT.sub(1.42*math.cos(q_), 1.42*math.sin(q_), 272), (0, 0, .46))
 # ---- a garden each, for whoever wanted one. You could work out whose is whose with the numbers off
@@ -284,7 +312,7 @@ for x, y, r in [(x, y, .40) for x, y in LAMPS]+[(a['p'][0], -a['p'][2], .16) for
         if GRASS.contains(Point(px, py)): GD.clump(W, Frame(px, py, rz.uniform(0, 360), .13+up(px, py)+float(hill(px, py))), rz.uniform(.7, 1.15), n_); n_ += 1
 print('  ', n_, 'tufts')
 # ------------------------------------------------------------------ what people have left lying about on the lane
-puff = lambda R, c, *a: GD.pad(R*1.04, R*.80, {'cap': 'leafylt', 'cap2': 'leafy'}.get(c, c), 'leafydk', int(R*100), 6, 36).move(0, 0, -R*.10)
+puff = lambda R, c, *a: GD.pad(R*1.04, R*.80, {'cap': 'leafylt', 'cap2': 'leafy'}.get(c, c), None, int(R*100), 6).move(0, 0, -R*.10)
 for k in ('crozier', 'strap', 'bells', 'tulip', 'cushion_', 'lightbulb', 'mushroom', 'gnome', 'climber', 'string_lights'): setattr(LA, k, nop)
 LA.cap_ = puff; LA.gills = lambda *a: []; LA.onwall = lambda *a: None; LN.life(); say('the lane, lived in')
 # ------------------------------------------------------------------ the edge of the floor, and what holds the air in
@@ -332,4 +360,5 @@ def spill(W, g):
 W.more = lambda g: (spill(W, g), pools(W, g))
 SAT.outside(W); RECT = (-79., -28., 118., 80.); bake(W, G, dm, region_height, unary_union([inside, in2, ft(GATE, -5, -5.6, 5, 5.6)]), RECT, 'aboard_ground.png', 'aboard_height.png'); export(W, G, dm, RECT, 'aboard.glb')
 route = [g3((*along(s)[0], 0)) for s in np.arange(0, CL.length, 1.5)]
-describe(W, D, RECT, 'aboard.json', clear=W.clear, folk=W.folk, road=route, lane=LN.route(), tram=LN.tram, quiet=1, cabin=1, tones=[W.tones.get(i, 0) for i in range(W.nwin)], domes=[dict(c=[D2.c[0], -D2.c[1]], r=D2.r.tolist(), h=D2.h), dict(c=[-26.9, 4.2], r=[6., 6.], h=7)])
+rings = lambda g, tol=.12: [[[round(float(x), 2), round(-float(y), 2)] for x, y in list(r.coords)[:-1]] for p in polys(g.simplify(tol)) for r in [p.exterior, *p.interiors]]
+describe(W, D, RECT, 'aboard.json', turf=rings(unary_union([lawn, LN.lawn, LN.mouthlawn])), bark=rings(LN.snick), clear=W.clear, folk=W.folk, road=route, lane=LN.route(), tram=LN.tram, quiet=1, cabin=1, tones=[W.tones.get(i, 0) for i in range(W.nwin)], domes=[dict(c=[D2.c[0], -D2.c[1]], r=D2.r.tolist(), h=D2.h), dict(c=[-26.9, 4.2], r=[6., 6.], h=7)])

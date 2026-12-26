@@ -2,6 +2,12 @@ import * as THREE from 'three'
 import type { Mix } from '../places/place'
 import { choose, clamp, rnd } from './math'
 
+/** what you're walking on */ export type Underfoot = 'path' | 'wood' | 'deck' | 'stair' | 'grate' | 'rug' | 'tile' | 'grass' | 'bark'
+/** what you're breathing */ export type Aboard = 'hall' | 'bridge' | 'galley' | 'cabin' | 'bath' | 'landing' | 'passage' | 'lane'
+/** the air in the pipe: how high, how narrow, how much. What's turning over underneath: how high, how much. And the long note: which one, how much */
+const AIR: Record<Aboard | 'out', number[]> = {
+  out: [420, 0.6, 0, 120, 0, 82.4, 0], lane: [480, 0.5, 0.016, 95, 0.02, 82.4, 0.004], passage: [230, 1.5, 0.085, 90, 0.15, 65.4, 0.016], hall: [640, 0.8, 0.066, 150, 0.09, 110, 0.009], bridge: [400, 0.6, 0.044, 120, 0.11, 82.4, 0.010], galley: [780, 0.9, 0.054, 170, 0.08, 123.5, 0.013], cabin: [310, 0.6, 0.042, 105, 0.12, 73.4, 0.012], bath: [1080, 1.2, 0.062, 160, 0.05, 98, 0.005], landing: [540, 0.8, 0.054, 130, 0.09, 92.5, 0.008],
+}
 /** Every sound is synthesised here; there are no audio files. */
 export class Sound {
   ctx: AudioContext | null = null; on = true; private master!: GainNode; private sfx!: GainNode; private hum!: GainNode; private music!: GainNode; private musicLP!: BiquadFilterNode; private bus!: GainNode; private busOsc!: OscillatorNode; private noise!: AudioBuffer; private beat = 0; private next = 0; private listener = new THREE.Vector3(); private right = new THREE.Vector3(1, 0, 0); tune = 0; private bar = 0; private pad!: GainNode; private padT = 6; private hatch!: GainNode; private water!: GainNode
@@ -19,10 +25,22 @@ export class Sound {
   mute(m: boolean) { this.on = !m; if (this.ctx) this.master.gain.setTargetAtTime(m ? 0 : 0.8, this.ctx.currentTime, 0.05) }
   suspend(s: boolean) { if (this.ctx) (s ? this.ctx.suspend() : this.ctx.resume()).catch(() => {}) }
   private at(p?: THREE.Vector3, reach = 9): [number, number] { if (!p) return [1, 0]; const d = p.clone().sub(this.listener), l = d.length(); return [1 / (1 + Math.pow(l / reach, 2) * 3), clamp(d.dot(this.right) / Math.max(l, 1.5), -0.8, 0.8)] }
-  private out(vol: number, p?: THREE.Vector3, reach?: number) { const c = this.ctx!, [v, pan] = this.at(p, reach), g = c.createGain(), s = c.createStereoPanner(); g.gain.value = vol * v; s.pan.value = pan; g.connect(s); s.connect(this.sfx); return g }
+  /** how shut the door is between here and there. 0: it isn't. 1: you'd have to shout */ shut: ((p: THREE.Vector3) => number) | null = null
+  private out(vol: number, p?: THREE.Vector3, reach?: number) { const c = this.ctx!, [v, pan] = this.at(p, reach), m = p && this.shut ? this.shut(p) : 0, g = c.createGain(), s = c.createStereoPanner(); g.gain.value = vol * v * (1 - 0.35 * m); s.pan.value = pan; if (m > 0.04) { const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 5200 * Math.pow(0.075, m); f.Q.value = 0.4; g.connect(f); f.connect(s) } else g.connect(s); s.connect(this.sfx); return g }
   private tone(f0: number, f1: number, dur: number, type: OscillatorType, vol: number, p?: THREE.Vector3, delay = 0, atk = 0.006, dest?: AudioNode) { const c = this.ctx; if (!c || !this.on) return; const t = c.currentTime + delay, o = c.createOscillator(), e = c.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur); e.gain.setValueAtTime(0.0001, t); e.gain.exponentialRampToValueAtTime(1, t + atk); e.gain.exponentialRampToValueAtTime(0.0008, t + dur); o.connect(e); e.connect(dest ?? this.out(vol, p)); o.start(t); o.stop(t + dur + 0.02) }
   private puff(f: number, q: number, dur: number, vol: number, p?: THREE.Vector3, type: BiquadFilterType = 'bandpass', delay = 0) { const c = this.ctx; if (!c || !this.on) return; const t = c.currentTime + delay, s = c.createBufferSource(), b = c.createBiquadFilter(), e = c.createGain(); s.buffer = this.noise; b.type = type; b.frequency.value = f; b.Q.value = q; e.gain.setValueAtTime(1, t); e.gain.exponentialRampToValueAtTime(0.001, t + dur); s.connect(b); b.connect(e); e.connect(this.out(vol, p)); s.start(t, Math.random()); s.stop(t + dur + 0.02) }
-  step(hard: number, wood = false) { this.puff(wood ? 420 : 950 + rnd(-120, 120), 1.4, 0.07, 0.5 + hard * 0.5); this.tone(wood ? 150 : 105, 58, 0.07, 'sine', 0.10 + hard * 0.10) }
+  step(hard: number, on: boolean | Underfoot = false) {
+    if (typeof on !== 'boolean' && on !== 'path' && on !== 'wood') { this.tread(hard, on); return } const wood = on === true || on === 'wood'; this.puff(wood ? 420 : 950 + rnd(-120, 120), 1.4, 0.07, 0.5 + hard * 0.5); this.tone(wood ? 150 : 105, 58, 0.07, 'sine', 0.10 + hard * 0.10) }
+  /** what's underfoot. A home that used to be a ship is mostly rubber over metal: soft on top, and then the rest of it answers. p, k: somebody else's feet, and how much of them you can hear. up: how far up the stairs */
+  tread(hard: number, on: Underfoot, p?: THREE.Vector3, k = 1, up = 0) {
+    const h = (0.55 + hard * 0.45) * k, r = rnd(0.94, 1.07)
+    if (on === 'deck') { this.puff(560 * r, 1.1, 0.06, 0.50 * h, p); this.tone(96 * r, 58, 0.09, 'sine', 0.15 * h, p); this.tone(268 * r, 262 * r, 0.16, 'sine', 0.012 * h, p, 0.008) }
+    else if (on === 'stair') { const f = (190 + up * 110) * r; this.puff(900 * r, 1.4, 0.045, 0.42 * h, p); this.tone(f, f * 0.985, 0.24, 'triangle', 0.036 * h, p); this.tone(f * 2.71, f * 2.69, 0.10, 'sine', 0.010 * h, p); this.tone(110, 64, 0.07, 'sine', 0.10 * h, p) }
+    else if (on === 'grate') { this.puff(1500 * r, 1.8, 0.05, 0.36 * h, p); this.tone(330 * r, 322 * r, 0.20, 'triangle', 0.022 * h, p); this.tone(120, 70, 0.07, 'sine', 0.09 * h, p) }
+    else if (on === 'rug') { this.puff(300 * r, 0.8, 0.07, 0.62 * h, p); this.tone(84, 52, 0.07, 'sine', 0.09 * h, p) } else if (on === 'tile') { this.puff(1750 * r, 1.8, 0.035, 0.46 * h, p); this.tone(150 * r, 92, 0.05, 'sine', 0.10 * h, p) }
+    else if (on === 'grass') { this.puff(2700 * r, 0.7, 0.09, 0.15 * h, p); this.puff(520 * r, 0.8, 0.06, 0.38 * h, p); this.tone(88, 52, 0.06, 'sine', 0.06 * h, p) } else if (on === 'bark') { this.puff(1250 * r, 0.9, 0.05, 0.42 * h, p); this.puff(2500 * r, 0.8, 0.06, 0.15 * h, p, 'bandpass', 0.03) }
+    if (this.air === 'passage' && !p) for (const [d, v] of [[0.13, 0.22], [0.27, 0.09]]) this.puff(620 * r, 1.4, 0.07, v * h, undefined, 'bandpass', d)
+  }
   jump() { this.tone(230, 460, 0.16, 'triangle', 0.13); this.puff(1500, 0.8, 0.08, 0.25) }
   land(v: number) { this.tone(130, 46, 0.13, 'sine', clamp(v * 0.045, 0.08, 0.35)); this.puff(620, 1, 0.1, clamp(v * 0.14, 0.2, 1)) }
   /** one syllable of nobody's language */
@@ -90,6 +108,26 @@ export class Sound {
   /** a parcel arriving by tube */
   thoomp(p: THREE.Vector3) { this.puff(340, 1.6, 0.26, 1.3, p); this.tone(210, 74, 0.20, 'sine', 0.20, p); this.tone(1180, 1170, 0.18, 'sine', 0.035, p, 0.16) }
   arcade(p: THREE.Vector3) { [880, 660, 990, 440, 1320, 220].forEach((f, i) => this.tone(f, f * 1.2, 0.07, 'square', 0.05, p, i * 0.07)) }
+  // --- what a place sounds like when nobody's doing anything: air in a pipe, something turning over underneath, and one long note you'd only notice if it stopped
+  private duct: { d: BiquadFilterNode; dg: GainNode; r: BiquadFilterNode; rg: GainNode; h: OscillatorNode[]; hg: GainNode } | null = null; private air: Aboard | '' = ''; private airT = 5
+  private pipes() {
+    const c = this.ctx!, s = c.createBufferSource(), d = c.createBiquadFilter(), r = c.createBiquadFilter(), g = () => { const n = c.createGain(); n.gain.value = 0; n.connect(this.master); return n }, dg = g(), rg = g(), hg = g(); s.buffer = this.noise; s.loop = true; s.playbackRate.value = 0.91; d.type = 'bandpass'; r.type = 'lowpass'; s.connect(d); d.connect(dg); s.connect(r); r.connect(rg); s.start(0, 0.7); const h = [1, 1.498].map((m, i) => { const o = c.createOscillator(), v = c.createGain(); o.type = 'sine'; o.frequency.value = 90 * m; v.gain.value = i ? 0.4 : 1; o.connect(v); v.connect(hg); o.start(); return o }); return { d, dg, r, rg, h, hg }
+  }
+  private breathe(kind: Aboard | '', t: number, dt: number) {
+    if (!kind && !this.duct) return; const D = (this.duct ??= this.pipes()), A = AIR[kind || 'out'], sigh = 0.86 + 0.14 * Math.sin(t * 0.21) * Math.sin(t * 0.083 + 1), T = 0.45
+    if (kind !== this.air) { this.air = kind; this.airT = Math.min(this.airT, rnd(3, 9)) } D.d.frequency.setTargetAtTime(A[0], t, T); D.d.Q.setTargetAtTime(A[1], t, T); D.dg.gain.setTargetAtTime(A[2] * sigh, t, T); D.r.frequency.setTargetAtTime(A[3], t, T); D.rg.gain.setTargetAtTime(A[4], t, T); D.h.forEach((o, i) => o.frequency.setTargetAtTime(A[5] * (i ? 1.498 : 1), t, T)); D.hg.gain.setTargetAtTime(A[6] * sigh, t, T)
+    if (!kind || !this.on || (this.airT -= dt) > 0) return; const at = this.listener.clone().add(new THREE.Vector3(rnd(-4, 4), rnd(0, 2), rnd(-4, 4)))
+    // now and then, something. Never twice at the same distance, and never loud enough to turn round for
+    if (kind === 'lane') { this.airT = rnd(26, 60); this.passing() } else if (kind === 'bath') { this.airT = rnd(5, 13); const f = rnd(1150, 1500); this.tone(f, f * 0.62, 0.07, 'sine', 0.045, at); this.tone(f * 0.98, f * 0.6, 0.06, 'sine', 0.016, at, 0.11) }
+    else if (kind === 'cabin' && Math.random() < 0.6) { this.airT = rnd(20, 45); this.passing(0.6) } else { this.airT = rnd(13, 34); const f = rnd(210, 390); this.tone(f, f * 0.985, 0.7, 'sine', 0.018, at); this.tone(f * 2.4, f * 2.36, 0.22, 'sine', 0.007, at); this.puff(1400, 5, 0.02, 0.10, at) } // the hull, cooling
+  }
+  /** something large going past outside, a long way off, on its way to somebody else's Saturday */
+  passing(k = 1) {
+    const c = this.ctx; if (!c || !this.on) return; const t = c.currentTime, d = rnd(5, 8), way = Math.random() < 0.5 ? 1 : -1, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), p = c.createStereoPanner(), o = c.createOscillator(), og = c.createGain(); s.buffer = this.noise; s.loop = true; f.type = 'lowpass'; f.frequency.setValueAtTime(130, t); f.frequency.linearRampToValueAtTime(330, t + d * 0.45); f.frequency.linearRampToValueAtTime(110, t + d)
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.20 * k, t + d * 0.45); g.gain.linearRampToValueAtTime(0.0001, t + d); p.pan.setValueAtTime(-0.7 * way, t); p.pan.linearRampToValueAtTime(0.7 * way, t + d); o.type = 'triangle'; o.frequency.setValueAtTime(76, t); o.frequency.setValueAtTime(76, t + d * 0.3); o.frequency.linearRampToValueAtTime(68, t + d * 0.65); og.gain.value = 0.10; o.connect(og); og.connect(g); s.connect(f); f.connect(g); g.connect(p); p.connect(this.master); s.start(t, Math.random()); o.start(t); s.stop(t + d); o.stop(t + d)
+  }
+  /** a tree full of lamps, when the air moves */
+  bulbs(p: THREE.Vector3) { const n = 1 + Math.floor(rnd(3)); let d = 0; for (let i = 0; i < n; i++) { const f = 1174.7 * [1, 1.125, 1.25, 1.5, 1.6875][Math.floor(rnd(5))]; this.tone(f, f * 0.998, 1.9, 'sine', 0.022, p, d, 0.012); this.tone(f * 2.76, f * 2.75, 0.35, 'sine', 0.004, p, d); d += rnd(0.16, 0.5) } }
   // --- a roomful of people, none of whom you can quite make out
   private crowd: GainNode | null = null; private crowdLP!: BiquadFilterNode
   /** three loops of different lengths, so it never comes round the same way twice. Made one voice at a time, so nobody notices it being made */
@@ -118,7 +156,7 @@ export class Sound {
   /** listener, jukebox distance, engine, water and hatch loops */
   update(pos: THREE.Vector3, right: THREE.Vector3, x: Mix, dt: number) {
     const { inside, open, engine } = x
-    this.listener.copy(pos); this.right.copy(right); const c = this.ctx; if (!c) return; const t = c.currentTime, d = x.music ? pos.distanceTo(x.music) : 1e3; const r = x.room; this.band = r?.band ?? ''; this.music.gain.setTargetAtTime((inside ? 0.40 : 0.44 / (1 + Math.pow(d / 9, 2))) * (r?.duck ?? 1), t, 0.25); if (r && !this.crowd) this.babble(); if (this.crowd) { this.crowd.gain.setTargetAtTime((r?.v ?? 0) * 0.07, t, r && r.v < 0.1 ? 0.14 : 0.6); this.crowdLP.frequency.setTargetAtTime(r?.lp ?? 400, t, 0.3) } this.musicLP.frequency.setTargetAtTime(inside ? 5200 : 420 + open * 1900 * clamp(1 - d / 26, 0, 1), t, 0.2); this.hum.gain.setTargetAtTime(inside ? 0.05 : 0.16, t, 0.4)
+    this.listener.copy(pos); this.right.copy(right); const c = this.ctx; if (!c) return; const t = c.currentTime; this.breathe(x.air ?? '', t, dt); const d = x.music ? pos.distanceTo(x.music) : 1e3; const r = x.room; this.band = r?.band ?? ''; this.music.gain.setTargetAtTime((inside ? 0.40 : 0.44 / (1 + Math.pow(d / 9, 2))) * (r?.duck ?? 1), t, 0.25); if (r && !this.crowd) this.babble(); if (this.crowd) { this.crowd.gain.setTargetAtTime((r?.v ?? 0) * 0.07, t, r && r.v < 0.1 ? 0.14 : 0.6); this.crowdLP.frequency.setTargetAtTime(r?.lp ?? 400, t, 0.3) } this.musicLP.frequency.setTargetAtTime(inside ? 5200 : 420 + open * 1900 * clamp(1 - d / 26, 0, 1), t, 0.2); this.hum.gain.setTargetAtTime(inside ? 0.05 : x.air && x.air !== 'lane' ? 0.06 : 0.16, t, 0.4)
     this.bus.gain.setTargetAtTime(engine.v * 0.16 * this.at(engine.p, 10)[0], t, 0.1); this.busOsc.frequency.setTargetAtTime(46 + engine.v * 34, t, 0.15); this.water.gain.setTargetAtTime(x.water ? 0.34 * clamp(1 - pos.distanceTo(x.water) / 26, 0, 1) * (0.75 + 0.25 * Math.sin(t * 0.9)) : 0, t, 0.3); const hd = x.hum ? pos.distanceTo(x.hum) : 99; this.hatch.gain.setTargetAtTime((x.awake ? 0.13 : 0.05) * clamp(1 - hd / 9, 0, 1) ** 2 * (0.7 + 0.3 * Math.sin(t * 1.4)), t, 0.2)
     if (this.on) { while (this.next < t + 0.25) this.play(this.next - t); this.padT -= dt; if (this.padT < 0) { this.padT = rnd(9, 17); const r = [196, 220, 246.9, 293.7, 329.6, 392][Math.floor(rnd(6))]; for (const [m, dl] of [[1, 0], [1.5, 0.5], [2.25, 1.1]]) this.tone(r * m, r * m * 0.998, 4.2, 'sine', 0.020, undefined, dl, 1.2) } } else this.next = t + 0.1
   }
