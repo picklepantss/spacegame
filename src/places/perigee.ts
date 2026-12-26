@@ -98,7 +98,7 @@ export class Perigee extends Place {
   /** what it's like to live in one of these */ hull: Hull | null = null
   under() { return this.hull && !this.sat?.in && !this.inside() ? this.hull.under(this.game.player.pos) : super.under() } shut(p: THREE.Vector3) { return this.hull && !this.sat?.in ? this.hull.shut(p) : 0 }
   others() { return [this.cast.scooter.pip] }
-  movers(): Mover[] { return [{ p: this.cast.scooter.pos, r: 0.5 }, ...(this.out?.movers() ?? [])] }
+  movers(): Mover[] { return [{ p: this.cast.scooter.pos, r: 0.5 }, ...(this.out?.movers() ?? []), ...(this.street?.afoot ?? [])] }
   ignores(n: Npc, p: THREE.Vector3) { const c = this.cast; return n === c.gerald || (n === c.vander && p === c.gerald.pos) }
   asleep(n: Npc) { if (n instanceof Dough && n.state === 'gone') { n.solid.off = true; return true } return false }
   visible(n: Npc, d: number) { if (n.away) return false; const { mum, dad, nib } = this.cast; if (this.game.open.side && (n === mum || n === dad || n === nib)) return true; if (this.sat?.in) { const c = this.cast; return d < (this.game.input.touch ? 0 : 30) && ![c.bench.plunk, c.bench.iris, c.scooter.pip, c.nino, this.street.early, this.guests.plunk, this.guests.iris].includes(n as never) } if (n === this.cast.mum || n === this.cast.dad || n === this.cast.nib || (n === this.street.early && this.street.pal.inside) || ((n === this.guests.plunk || n === this.guests.iris) && this.kin.within(n.pos))) return d < (this.town.indoor(n.pos) ? this.town.reach.value : 62); return n instanceof Dough || d < (this.game.input.touch ? 46 : 62) }

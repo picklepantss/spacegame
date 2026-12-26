@@ -164,18 +164,18 @@ const SPOTS = (L: Perigee): Place[] => {
   const T = L.town, A = T.data.anchors as Record<string, unknown>, out: Place[] = [], put = (id: string, x: number, z: number, yaw: number, h = 0) => out.push({ id, p: [x, T.col.ground(x, z) + 0.01, z], yaw, h, k: 1, room: 0 })
   if (A.marrow) { const p = T.at('marrow'); put('marrow.gran', p.x - 1.75, p.z - 0.10, 2.2) } if (A.arrivals) { const p = T.at('arrivals'); put('tour.a', p.x - 0.75, p.z + 2.85, Math.PI - 0.22); put('tour.b', p.x + 0.45, p.z + 3.1, Math.PI + 0.12) } if (A.washbench) { const p = T.at('washbench'); put('wait.wash', p.x, p.z - 0.78, T.yaw('washbench'), 0.52) } return out
 }
-interface Room { party: Party; room: number; mid: THREE.Vector3; also: ((dt: number) => void)[]; out: boolean }
+interface Room { party: Party; room: number; mid: THREE.Vector3; also: ((dt: number) => void)[]; out: boolean; /** wanted elsewhere for a minute, and how they'd left things */ lent: Map<Guest, () => void> }
 export class Folk {
-  rooms: Room[] = []; by = new Map<string, Guest>(); private quiet = 0
+  rooms: Room[] = []; by = new Map<string, Guest>(); private quiet = 0; private seat = new Map<Guest, [number, number]>()
   constructor(private G: Game, private L: Perigee) {}
   async load() {
     const { L } = this, T = L.town, at = new Map([...((T.data as unknown as { folk?: Place[] }).folk ?? []), ...SPOTS(L)].map(f => [f.id, f])); if (!at.size) return this; await L.crowd.things.load(); await Promise.all([...new Set(Object.values(CAST).map(c => c.kind))].map(kindOf))
-    for (const [id, f] of at) { const c = CAST[id]; if (!c) continue; const g = await cast(c, f.k); g.e.root.position.set(...f.p); g.e.root.rotation.y = f.yaw; g.e.perch(f.h > 0.1 ? f.h : 0, { swing: c.swing ?? 0 }); L.crowd.join(g.e); g.e.shown = false; this.by.set(id, g) }
+    for (const [id, f] of at) { const c = CAST[id]; if (!c) continue; const g = await cast(c, f.k); g.e.root.position.set(...f.p); g.e.root.rotation.y = f.yaw; g.e.perch(f.h > 0.1 ? f.h : 0, { swing: c.swing ?? 0 }); this.seat.set(g, [f.h > 0.1 ? f.h : 0, c.swing ?? 0]); L.crowd.join(g.e); g.e.shown = false; this.by.set(id, g) }
     for (const [k, h] of Object.entries(HOMES)) { const L2 = h.who.map(w => this.by.get(w)).filter(Boolean) as Guest[]; if (!L2.length) continue; const R = this.gather(k, L2, h.o, at.get(h.who[0])!.room); if (k === 'dance') R.also.push(waltz(L2[0], L2[1])); if (k === 'tank') L2.forEach((g, i) => R.also.push(swim(g, i))); if (k === 'hats') R.also.push(tryOn(L2[0])) } return this
   }
   /** a party of people who are already somewhere */
   gather(_k: string, who: Guest[], o: PartyOpts = {}, room = 0) {
-    const mid = V(); for (const g of who) mid.add(g.e.root.position); mid.divideScalar(who.length); mid.y += 0.9; const party = new Party(who, o), R: Room = { party, room, mid, also: [], out: room === 0 }; party.ears = this.ears(R); this.rooms.push(R); return R
+    const mid = V(); for (const g of who) mid.add(g.e.root.position); mid.divideScalar(who.length); mid.y += 0.9; const party = new Party(who, o), R: Room = { party, room, mid, also: [], out: room === 0, lent: new Map() }; party.ears = this.ears(R); this.rooms.push(R); return R
   }
   private ears(R: Room): Ears {
     const G = this.G, L = this.L, near = () => { const d = G.player.pos.distanceTo(R.mid); return clamp(1.25 - d / 9.5, 0, 1) }
@@ -184,11 +184,20 @@ export class Folk {
   update(dt: number) {
     const G = this.G, L = this.L, T = L.town, eye = G.rig.cam.position, me = G.player; this.quiet -= dt
     for (const R of this.rooms) {
-      const d = eye.distanceTo(R.mid), on = d < (R.out ? 34 : T.reach.value + 2); if (on !== R.party.on || R.party.all[0].e.shown !== on) { R.party.on = on; for (const g of R.party.all) g.e.shown = on } if (!on) continue; const lit = Math.abs(me.pos.y - R.mid.y) < 2.4; for (const g of R.party.all) g.e.shade = lit
+      const d = eye.distanceTo(R.mid), on = d < (R.out ? 34 : T.reach.value + 2); if (R.lent.size) { R.party.on = false; for (const g of R.party.all) if (!R.lent.has(g)) g.e.shown = on; continue } if (on !== R.party.on || R.party.all[0].e.shown !== on) { R.party.on = on; for (const g of R.party.all) g.e.shown = on } if (!on) continue; const lit = Math.abs(me.pos.y - R.mid.y) < 2.4; for (const g of R.party.all) g.e.shade = lit
       const E = R.party.ears, dm = me.pos.distanceTo(R.mid), close = dm < 10 && !L.shutIn && (G.mode === 'play' || G.mode === 'title') && Math.abs(me.pos.y - R.mid.y) < 5.5; E.near = close && (R.out || T.through(eye, R.mid)) ? clamp(1.35 - dm / 9, 0, 1) : 0; E.face = E.near > 0.3 && dm < 7.5 && me.a.root.visible ? me.a.bonePos('head').add(V(0, 0.15, 0)) : null
       for (const f of R.also) f(dt); R.party.update(dt)
     }
   }
+  /** somebody's needed downstairs. Whoever's left gets on with their supper. On their feet, hands empty, and nobody can see them until they're sent somewhere */
+  borrow(...ids: string[]) {
+    const out: Guest[] = []; for (const id of ids) {
+      const g = this.by.get(id), R = g && this.rooms.find(r => r.party.all.includes(g)); if (!g || !R || R.lent.has(g)) continue; if (!R.lent.size) R.party.still(1.2); const e = g.e, p = e.root.position.clone(), y = e.root.rotation.y, { layer, top } = g, held = e.held, [h, swing] = this.seat.get(g) ?? [0, 0]
+      R.lent.set(g, () => { e.root.position.copy(p); e.root.rotation.y = y; e.perch(h, { swing }); e.speed = 0; e.held = held; g.layer = layer; g.top = top; g.perf.fidget = true; g.perf.stop().unlook().hush(); g.perf.settle(); e.talking = 0; e.shown = false }); e.perch(0); e.held = []; g.layer = null; g.top = 0; g.perf.fidget = false; g.perf.stop().unlook().hush(); e.shown = false; e.shade = true; out.push(g)
+    } return out
+  }
+  /** back where they were, fork and all */
+  giveBack(...who: Guest[]) { for (const R of this.rooms) for (const g of who) { R.lent.get(g)?.(); R.lent.delete(g) } }
   one(id: string) { return this.by.get(id) }
   roomOf(id: string) { const g = this.by.get(id); return this.rooms.find(r => r.party.all.includes(g!)) }
   leave() { for (const r of this.rooms) r.party.dir.cancel('hi') }

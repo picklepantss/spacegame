@@ -1,5 +1,13 @@
 # Developing our animated space civilization
 
+> Create a living, breathing, retro-futuristic alien civilization with the warmth, expressiveness, humor and visual imagination of a 90s Pixar animated feature film. A world where extraordinary science fiction and deeply familiar everyday life coexist. A place full of personality, domesticity, discovery and unscripted little moments of joy. A world that feels as though it existed before the player arrived and will continue living after they leave.
+>
+> The ultimate ambition is to make the player feel homesick for a place that never existed.
+>
+> You have full freedom!! Play and do this joyfully.
+
+That came later than everything below, and goes above it.
+
 The direction is chosen: a painted world with drawn people in it. This is what comes next, word for word as it was asked for.
 
 ---

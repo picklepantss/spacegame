@@ -39,9 +39,16 @@ def box_(): return [bevel(box(.40, .40, .045, 'bone'), .006), box(.401, .401, .0
 def bins():
     """for looking at birds. There are no birds"""
     return [x for s in (-1, 1) for x in (cyl(.036, .075, 'edgedk', 10, bev=.006, smooth=30, ink=50).rot('x', 90).move(s*.042, .02, 0), cyl(.046, .050, 'edge', 10, bev=.006, smooth=30, ink=50).rot('x', 90).move(s*.046, -.05, 0), cyl(.038, .004, 'glassblue', 10, hull=0, glow=1).rot('x', 90).move(s*.046, -.099, 0).set(line=0), torus(.028, .008, 'black', 9, 5).rot('x', 90).move(s*.040, .024, 0))]+[box(.05, .05, .022, 'mustard').move(0, -.02, -.010)]
+def pea():
+    """Brian. He's never been out"""
+    return [*fork(), gball(.052, 'mosslt', 16, 12).move(0, -.006, -.205), gball(.013, 'white', 8, 6, hull=0).set(line=0).move(-.022, -.050, -.182), *[gball(1, 'ink', 8, 6, sq=(.0055, .004, .0085), hull=0).set(line=0).move(x, -.0560, -.206) for x in (-.013, .013)]]
+def boot():
+    """the other one"""
+    return up([lathe([(.050, .05), (.049, .10), (.047, .21), (.057, .235), (.057, .255), (.044, .255)], 'mustard', 12, smooth=60, ink=70, caps=(False, True)), gball(1, 'mustard', 12, 8, sq=(.055, .095, .055)).move(0, -.040, .050), box(.082, .160, .026, 'ink', .009, hull=.4).move(0, -.042, 0)], z=-.20)
 ALL = dict(bins=bins, mug=mug, glass=glass, fork=fork, slice=slice_, paper=paper, book=book, ladle=ladle, phone=phone, game=game, knit=knit, menu=menu, tray=tray, drinks=drinks, balloon=balloon, can=can, bag=bag, box=box_)
 from dishes import DISHES
 ALL.update(DISHES)
+ALL.update(pea=pea, boot=boot)
 if __name__ == '__main__':
     G = GLB()
     for n, f in ALL.items():

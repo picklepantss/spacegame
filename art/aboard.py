@@ -15,7 +15,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from props import *
 from tech import *
 from bake import *
-import loaf as LF, lane as LA, parade as PR, arch, garden, gardens as GD, number6, saturnino as SAT
+import loaf as LF, lane as LA, parade as PR, arch, garden, gardens as GD, number6, number10, saturnino as SAT
 from loaf import *
 from loaf import _q
 from lane import Lane, GATE, EARLY, HAM, TRAM, D2, in2, polys, spot_, up, rise, drape, ft, L_, S_, MID, MR, cr, wallf, kerbed, plots
@@ -174,7 +174,7 @@ def gateway(W, F, n9, l9, A):
     if s.sum() < 0: q.P = q.P[:, ::-1].copy()
     m = (np.abs(k[:, 1]) < 4.64) & (q.c == IDX['cabing']); q.c[m & (k[:, 2] < .96)] = IDX['cabinhl']; q.c[m & (k[:, 2] > .96) & (k[:, 2] < 1.01)] = IDX['trim']; q.line = 0; W.add(F, q)
     for y in (-3., 0., 3.):                                     # the light's in the ribs
-        S = sec(-.018)[3:-3]; g = loft([np.column_stack([S[:, 0]*f, np.full(len(S), y+dy), 1.62+(S[:, 1]-1.62)*f]) for f, dy in ((1.0, -.042), (.984, -.026), (.984, .026), (1.0, .042))], 'glowwarm', caps=(False, False), smooth=60, ink=180, glow=1).set(line=0, hull=0); cn = g.cen(); keep = cn[:, 2] > 1.62-1e-3; g.P, g.c = g.P[keep], g.c[keep]; n = g.fn(); b = g.cen()
+        S = sec(-.018)[3:-3]; g = loft([np.column_stack([S[:, 0]*f, np.full(len(S), y+dy), 1.62+(S[:, 1]-1.62)*f]) for f, dy in ((1.0, -.042), (.984, -.026), (.984, .026), (1.0, .042))], 'glowwarm', caps=(False, False), smooth=60, ink=180, glow=1).set(line=0, hull=0); cn = g.cen(); keep = (cn[:, 2] > 1.62-1e-3) & (np.ptp(g.P[..., 0], axis=1) < 1.); g.P, g.c = g.P[keep], g.c[keep]; n = g.fn(); b = g.cen()
         if -(b[:, 0]*n[:, 0]+(b[:, 2]-1.6)*n[:, 2]).sum() < 0: g.P = g.P[:, ::-1].copy()
         W.add(F, g); W.lamp(F, (0, y, 2.45), 4.2, .40)
     W.add(F, box(3.80, 9.72, .10, 'deckinl').move(0, 0, .036).set(line=0), *[bevel(box(3.72, .20, .03, 'trim'), .008).move(0, y, .118).set(line=0) for y in (-4.86, 4.86)], *[box(.035, 9.4, .004, 'deckin').move(x, 0, .136).set(line=0, hull=0) for x in (-.62, .62)])
@@ -188,7 +188,7 @@ class Lane3(Lane):
         W, h = s.W, s.h; s.doors = []
         lived(6, lambda: setattr(s, 'ship', number6.home(W, HAM, 6))); say('Ham\u2019s')
         f, col, dx, n = LF.HOMES['early']; lived(n, f, W, EARLY, n, col, dx)
-        for k, nm, w, yf in (('supper', 'supper', 1.7, 3.4), ('pip', 'pip', 1.7, 3.2), ('iris', 'iris', 1.7, 2.9), ('plunk', 'plunk', 2.5, 3.5), ('nw', 'dance', 1.7, 3.2)): f, col, dx, n = LF.HOMES[nm]; lived(n, f, W, h[k], n, col, dx); W.anchor('room%d' % n, h[k], (0, -1, 3.6)); s.doors.append((h[k], dx, w, yf))
+        for k, nm, w, yf in (('supper', 'supper', 1.7, 3.4), ('pip', 'pip', 1.7, 3.2), ('iris', 'iris', 1.7, 2.9), ('plunk', 'plunk', 2.5, 3.5), ('nw', 'dance', 1.7, 3.2)): f, col, dx, n = LF.HOMES[nm]; f = number10.supper3 if nm == 'supper' else f; lived(n, f, W, h[k], n, col, dx); W.anchor('room%d' % n, h[k], (0, -1, 3.6)); s.doors.append((h[k], dx, w, yf))
         n9, l9 = len(W.static.parts), (len(W.lamps), len(W.glow)); A9 = lived(9, gate2, W, GATE, 9)[0]
         gateway(W, GATE, n9, l9, A9)
         W.anchor('room9', GATE, (0, 0, 4)); W.anchor('room6', HAM, (0, 0, 2)); W.anchor('room1', EARLY, (0, 0, 2)); s.doors += [(HAM, 2.75, 1.9, 2.3), (EARLY, -2.15, 1.8, 2.5)]; say('the lane')
@@ -244,8 +244,8 @@ G.add(fix_out(loft([DK(np.array(x)) for x in ([(-1.5, 3, 0), (-1.5, 6.0, 0), (-1
 # ------------------------------------------------------------------ lamps: one pool each, with dark in between
 def kerbside(y, side, **k): p, t = along(sat(y)); n = V(-t[1], t[0]); q = p+n*3.55*side; lamp2(W, Frame(q[0], q[1], face(-n*side), .12), **k)
 lamp2(W, Frame(-3.72, 2.3, face(V(1, .12)), .12), lean=.35); kerbside(14.6, 1, lean=-.4, tall=4.9, reach=1.6); lamp2(W, Frame(4.1, -12.4, face(V(-1, .25)), .12), lean=.5, tall=4.3); kerbside(27.0, -1, lean=.3, tall=4.7); p, t = along(CL.project(Point(25.0, 33))); lamp2(W, Frame(25.0, 29.35, face(V(-.2, 1)), .12), lean=-.35, tall=4.4); lamp2(W, Frame(20.6, 12.2, face(V(.9, -.5)), .13), k=.8, lean=.3, tall=3.9)
-def laneside(t, side, **k): a, b = (V(*L_.interpolate(t+e).coords[0]) for e in (0, .1)); u = (b-a)/np.linalg.norm(b-a); n = V(-u[1], u[0])*side; q = a+n*2.15; lamp2(W, Frame(q[0], q[1], face(-n), .13+up(*q)), **k)
-laneside(12.5, 1, k=.8, tall=3.7, lean=.4, reach=1.2); laneside(33.8, -1, k=.9, tall=3.9, lean=-.45, reach=1.25); laneside(52.0, 1, k=.9, tall=3.6, lean=.4, reach=1.2); laneside(66.5, -1, k=.85, tall=3.8, lean=-.3, reach=1.25)
+def laneside(t, side, d=2.15, **k): a, b = (V(*L_.interpolate(t+e).coords[0]) for e in (0, .1)); u = (b-a)/np.linalg.norm(b-a); n = V(-u[1], u[0])*side; q = a+n*d; lamp2(W, Frame(q[0], q[1], face(-n), .13+up(*q)), **k)
+laneside(12.5, 1, 2.75, k=.8, tall=3.8, lean=.4, reach=1.6); laneside(33.8, -1, k=.9, tall=3.9, lean=-.45, reach=1.25); laneside(52.0, 1, k=.9, tall=3.6, lean=.4, reach=1.2); laneside(66.5, -1, k=.85, tall=3.8, lean=-.3, reach=1.25)
 # ------------------------------------------------------------------ furniture people actually use
 bench(W, SF.sub(-2.95, -5.75), tag='bench1', w=3.1); trash(W, SF.sub(6.15, -5.0, 14)); vending(W, SF.sub(4.55, -4.55, 14), 'doorteal', 'gold', 'vend1'); vending(W, SF.sub(-5.95, .9, -90), 'cloth3', 'petal', 'vend2', 'screenpink'); patio(W, SF.sub(1.9, -7.7, 20))
 bench(W, Frame(20.0, 3.4, 215, .13), 'doorteal', 2.4, 'bench2'); bench(W, DK.sub(0, -1.0, 0, DZ), 'bench', 2.7, 'deckbench'); telescope(W, DK.sub(2.6, -2.4, 0, DZ)); S1 = Frame(-5.05, 7.35, 68, .12); W.add(S1, *flat(scooter())); W.cbox(S1, 0, 0, .7, 1.5, 0, .9); W.anchor('scooter', S1, (0, 0, 0))
@@ -298,7 +298,7 @@ SEAT = spot_(-39.4, 15.1, 0, .0); GD.tub(W, SEAT, 1.12, .40, seat=(118, 246)); p
 Dg = HAM.sub(-3.55, -5.62, 0, .01); GD.tray(W, Dg, LineString([(-1.15, -.10), (-.4, .02), (.5, .02), (1.2, -.12)]).buffer(.27), .30)          # Dad's. He talks to them
 for f, x, a, k, s in ((GD.lettuce, -1.05, 10, 1.0, 1), (GD.globes, -.55, 40, .72, 2), (GD.lettuce, -.10, 70, 1.1, 3), (GD.goblet, .36, 90, .80, 4), (GD.lettuce, .80, 200, .95, 5), (GD.globes, 1.20, 260, .62, 6)): f(W, Dg.sub(x, -.05, a, .235), k, seed=s)
 sp = Dg.sub(.36, -.05, 0, .235); W.add(sp, sm_(tube([(.05, -.02, -.03), (.06, -.02, .40)], .013, 'wood', 6)), sm_(tube([(.02, -.05, .17), (.06, -.055, .185), (.085, -.03, .20)], .013, 'enamc', 6)), sm_(tube([(.02, -.05, .30), (.06, -.055, .315), (.085, -.03, .33)], .013, 'enamc', 6))); W.anchor('dadgarden', Dg, (0, 0, .5))
-Fs = LN.h['supper'].sub(4.15, -4.15, 0, .01); GD.tray(W, Fs, LineString([(-1.25, 0), (1.25, 0)]).buffer(.30), .36); GD.hood(W, Fs, 2.3, .36, 1.0); [GD.lettuce(W, Fs.sub(-1.2+i*.30, (-.10, .11)[i % 2], i*50, .29), (.72, .64, .80, .60, 1.12, .66, .74, .58, .70)[i], seed=i) for i in range(9)]; W.anchor('ninegarden', Fs, (0, 0, .7))
+Fs = LN.h['supper'].sub(5.42, -3.1, 31, .01); GD.tray(W, Fs, LineString([(-1.25, 0), (1.25, 0)]).buffer(.30), .36); GD.hood(W, Fs, 2.3, .36, 1.0); [GD.lettuce(W, Fs.sub(-1.2+i*.30, (-.10, .11)[i % 2], i*50, .29), (.72, .64, .80, .60, 1.12, .66, .74, .58, .70)[i], seed=i) for i in range(9)]; W.anchor('ninegarden', Fs, (0, 0, .7))
 Fi = LN.h['iris'].sub(-1.95, -4.55, 0, .01); GD.tub(W, Fi, .74, .34); [GD.goblet(W, Fi.sub(.46*math.cos(i*TAU/6), .46*math.sin(i*TAU/6), 0, .26), .92, seed=3, tilt=0) for i in range(6)]; GD.goblet(W, Fi.sub(0, 0, 0, .27), .92, seed=3, tilt=0); W.anchor('neatgarden', Fi, (0, 0, .8))
 Fp = LN.h['plunk'].sub(2.2, -4.75, 8, .01); GD.tray(W, Fp, Polygon(rrect(1.5, 1.0, .34, 6)), .34); GD.beans(W, Fp.sub(-.32, 0, 0, .27), 2, 1.6); GD.beans(W, Fp.sub(.34, .02, 50, .27), 5, 1.35); W.anchor('beangarden', Fp, (0, 0, .9))
 Fd = LN.h['nw'].sub(1.55, -4.35, 0, .01); GD.tub(W, Fd, .52, .42, 'craftb'); GD.couple(W, Fd.sub(0, 0, 0, .34), 1.05); W.anchor('twogarden', Fd, (0, 0, 1.2))

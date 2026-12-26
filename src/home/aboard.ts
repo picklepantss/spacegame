@@ -9,7 +9,7 @@ import type { Game } from '../game'
 import type { Perigee } from '../places/perigee'
 import { un } from './six'
 
-type Zone = 'out' | 'in' | 'ham' | 'captain' | 'bath'
+type Zone = 'out' | 'in' | 'ham' | 'captain' | 'bath' | 'ten'
 /** odd means in. Holes look after themselves */
 const within = (x: number, z: number, L?: number[][][]) => { let c = false; for (const r of L ?? []) for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [xi, zi] = r[i], [xj, zj] = r[j]; if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) c = !c } return c }
 
@@ -22,7 +22,9 @@ export class Hull {
   private get T() { return this.L.town }
   /** in number six, somewhere. (The first room on the list is the shop) */
   private home(p: THREE.Vector3) { const R = this.T.data.indoors as { p: number[][]; y0: number; y1: number }[]; for (let i = 1; i < R.length; i++) if (p.y >= R[i].y0 && p.y <= R[i].y1 && within(p.x, p.z, [R[i].p])) return true; return false }
-  private zone(p: THREE.Vector3): Zone { if (!this.home(p)) return 'out'; const q = un(p); return q.y < 2.4 ? 'in' : q.x > -13.05 ? (q.z > 3.1 ? 'ham' : 'captain') : q.z > 2.25 && q.x < -15 ? 'bath' : 'in' }
+  private zone(p: THREE.Vector3): Zone { if (!this.home(p)) return this.ten(p) ? 'ten' : 'out'; const q = un(p); return q.y < 2.4 ? 'in' : q.x > -13.05 ? (q.z > 3.1 ? 'ham' : 'captain') : q.z > 2.25 && q.x < -15 ? 'bath' : 'in' }
+  /** the only hall on the lane, apart from his own, that you ever get to see into */
+  private ten(p: THREE.Vector3) { if (!('hall10' in this.T.data.anchors)) return false; const h = this.T.at('hall10'); if (Math.hypot(p.x - h.x, p.z - h.z) > 2.4) return false; const d = this.T.autos.get('front10')!; return (p.x - d.p.x) * Math.sin(d.yaw) + (p.z - d.p.z) * Math.cos(d.yaw) < -0.2 }
   /** the old airlock, on the way in from the wide street */
   private lock(p: THREE.Vector3) { const g = this.T.at('gatehouse'); return Math.abs(p.x - g.x) < 4.9 && Math.abs(p.z - g.z) < 1.95 }
   air(): Aboard {
@@ -37,7 +39,7 @@ export class Hull {
   shut(p: THREE.Vector3) {
     const me = this.G.player.pos, a = this.zone(me), b = this.zone(p), T = this.T, o = (n: string) => clamp(T.autos.get(n)?.open ?? 0, 0, 1); for (const n of ['front6', 'ham', 'captain', 'bath', 'hatch', 'galley']) { const d = T.autos.get(n); if (d && Math.abs(p.y - d.p.y) < 2.7 && Math.hypot(p.x - d.p.x, p.z - d.p.z) < 0.9) return 0 } // the door itself is on both sides of the door
     if (a === b) return a === 'in' && Math.abs(me.y - p.y) > 2 ? 0.5 : 0; const is = (x: Zone, y: Zone) => a === x && b === y || a === y && b === x
-    return is('in', 'out') ? 1 - 0.92 * o('front6') : is('in', 'ham') ? 0.9 - 0.85 * o('ham') : is('in', 'captain') ? 0.9 - 0.85 * o('captain') : is('in', 'bath') ? 0.85 - 0.8 * o('bath') : is('out', 'ham') ? 1 - 0.85 * o('hatch') : 1
+    if (is('ten', 'out')) return 0.94 - 0.9 * o('front10'); return is('in', 'out') ? 1 - 0.92 * o('front6') : is('in', 'ham') ? 0.9 - 0.85 * o('ham') : is('in', 'captain') ? 0.9 - 0.85 * o('captain') : is('in', 'bath') ? 0.85 - 0.8 * o('bath') : is('out', 'ham') ? 1 - 0.85 * o('hatch') : 1
   }
   /** and there's a tree with lamps in it, which has opinions about the breeze */
   update(dt: number) { if ((this.next -= dt) > 0) return; this.next = rnd(5, 13); const p = this.G.player.pos, G = this.G; if (G.mode !== 'title') for (const n of ['bulbs0', 'bulbs1']) if (n in this.T.data.anchors) { const a = this.T.at(n); if (a.distanceTo(p) < 15 && this.zone(p) === 'out') G.sound.bulbs(a) } }

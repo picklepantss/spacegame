@@ -7,7 +7,7 @@ const q = new URLSearchParams(location.search), g = (k: string, d: string) => q.
 THREE.ColorManagement.enabled = false
 const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.outputColorSpace = THREE.LinearSRGBColorSpace; r.setSize(innerWidth, innerHeight); document.body.style.margin = '0'; document.body.append(r.domElement); r.autoClear = false
 U.uPaint.value = paintTexture(); const gt = new THREE.DataTexture(new Uint8Array([Number(g('warm', '0')), 255, 255, 255]), 1, 1); gt.needsUpdate = true; U.uGround.value = gt
-const scene = new THREE.Scene(), a = (g('m', '') === 'gerald' ? new Crawler() : g('m', '') === 'dough' ? new Blob() : ['duncan', 'bernard', 'operator', 'melon'].includes(g('m', '')) ? new Actor() : new Biped()) as Biped, H = innerHeight
+const scene = new THREE.Scene(), a = (g('m', '') === 'gerald' ? new Crawler() : g('m', '') === 'dough' ? new Blob() : ['duncan', 'bernard', 'operator', 'melon', 'trivet'].includes(g('m', '')) ? new Actor() : new Biped()) as Biped, H = innerHeight
 const fl = new THREE.Mesh(new THREE.CircleGeometry(3, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x7d75b2 })); scene.add(fl); const sh = new Shadow(1024, 3)
 const views = g('yaw', '0,40,90,180,-140').split(',').map(Number), size = Number(g('size', '0.95')), cy = Number(g('cy', '0.80')), pitch = Number(g('pitch', '6'))
 await (a as Actor).load(g('m', 'ham')); scene.add(a.root)
