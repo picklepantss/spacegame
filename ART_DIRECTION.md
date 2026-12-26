@@ -37,11 +37,12 @@ The one place that has been taken all the way, before anything else is. Pause, t
 - The slide off Ham's balcony is the emergency exit. There has been one emergency, and it was that nobody had used the slide. He can climb up it, with practice. Nib runs a drill.
 - Every home has a doormat, and every doormat has an opinion.
 
-**The camera** goes through doors with him instead of taking walls away. Walked through every room and the whole lane on foot, wide and upright: it never got stuck, and it never came closer than 1.9 m outdoors. Upstairs is narrow: on sharp turns it's too close to see him for about one second in thirty-six.
+**The camera** goes through doors with him instead of taking walls away. Walked through every room and the whole lane on foot, wide and upright: it never got stuck, and it never came closer than 1.9 m outdoors. Where there's hardly room to turn, upstairs mostly, it goes up over the top of his head and looks down, instead of into the back of it. In sixty-six seconds through every room he was never out of the picture.
 
 - Out on the balcony it cuts, once, the way a film would, and the stick goes on meaning what it meant.
 - Nobody is ever half there. Somebody who's only passing stays solid. Somebody who stands in the way, or whom the camera would have to go through, is gone, quickly and completely, and back the moment there's room.
-- The label that says what you can do never sits on his face.
+- Out of doors it looks past his shoulder. When a corner of something is across him it moves in straight behind, and if that's no better, round. On the main street something used to hide him 3.8 % of the time. Now it's 0.2 %. On the lane, never.
+- Nothing with words on it sits on his face, and nobody talks over the label.
 
 **The sound** of it: air, a low hum that belongs to each room, doors that breathe out, a family muffled by a wall, feet on boards, tiles and metal. No beeping. Measured, not listened to.
 
@@ -151,6 +152,8 @@ A full pizza round, all thirteen street incidents, the guests' visit and five mi
 Leaving walls out costs something: nothing while no wall is missing, and up to a third longer to draw a picture in the kitchen, where you look out through the gap at the whole lane. Measured without a graphics card, so a phone's own number will differ.
 
 **And the first screen** is now that same set: number six stands there whole, the garden side comes off it, room by room, and the family gets on with Saturday while the title is up. "Wake up" is one unbroken move from the whole house, past breakfast, to Ham's pillow, with eight beats of theme tune under it. Watched at four screen shapes, for a new game and for a saved one, and left alone for five minutes.
+
+**Aboard, in the finished version:** every single thing you can use, one by one, 150 of them; the tube to Meridian Towers and back; the tram coming in with its card game still stuck on sevens; the family left to live for two and a half minutes with Ham wandering through; the towers and the restaurant looked at in the same light. No errors. What it found was about seeing: Ham behind the tram shelter, Ham behind the pizzeria's door frame, a camera by the swings that couldn't make up its mind, and a speech bubble on his face. All four are dealt with above.
 
 **Not checked:** a real phone. How smooth it is there is a guess, and it is the most important thing nobody has looked at. The sound has been measured, not listened to.
 
