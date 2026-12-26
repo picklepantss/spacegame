@@ -36,5 +36,5 @@ def trivet():
             o = V(0, .010*s, .010*s); p, q_ = sc[i]+o, sc[i+1]+o; x = V(w, 0, 0); b = [(p-x, p+x, q_+x), (p-x, q_+x, q_-x)]; T += [((t if s > 0 else t[::-1]), i) for t in b]
     q = Soup(np.array([t for t, _ in T]), 'cushion', smooth=60, ink=180); q.c[np.array([i % 4 > 1 for _, i in T])] = IDX['bone']; a('scarf', q)
     # and how he'd ring a bell, if it was lower. It comes up under the hat, which is as far as anybody's ever thought it through
-    a('arm', tube([(.03, -.02, .90), (.03, -.02, 1.12)], .028, 'chromedk', 9), tube([(.03, -.02, 1.08), (.03, -.02, 1.30)], .019, 'chrome', 8), g(.040, 'coral', 10, 7).move(.03, -.02, 1.30)); C.meta = dict(height=1.1); return C
+    a('arm', tube([(.03, -.02, .78), (.03, -.02, 1.22)], .030, 'chromedk', 9), tube([(.03, -.02, 1.20), (.03, -.02, 1.235)], .037, 'mustard', 10), tube([(.03, -.02, 1.18), (.03, -.02, 1.54)], .020, 'chrome', 8), g(.042, 'coral', 10, 7).move(.03, -.02, 1.55)); C.meta = dict(height=1.1); return C
 if __name__ == '__main__': c = trivet(); c.save((os.environ.get('OUT') or OUT)+'/trivet.glb')

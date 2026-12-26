@@ -61,9 +61,9 @@ def rod(W, q, s0, s1, z, off=.105, r=.017, c='bent', ends='bentdk', ring='trim',
 def face_(q, sg):
     """turn it to face -y (sg 1) or +y (sg -1), as seen by somebody in the room"""
     n = q.fn(); d = -n[:, 1]*sg+.02*np.sign(-n[:, 1]*sg+1e-9); q.P[d < 0] = q.P[d < 0][:, ::-1]; return q
-def slider(W, F, p, name, c=('enam', 'enamlt'), how='split', port=.0, pz=1.42, deco=None, near=1.35, th=.075, stripe=None, star=False, **k):
+def slider(W, F, p, name, c=('enam', 'enamlt'), how='split', port=.0, pz=1.42, deco=None, near=1.35, th=.075, stripe=None, star=False, inner=0., **k):
     """a door that lives in the thickness of a bulkhead. how: split, single (all one way), lift (straight up), so that whoever is on the other side, however they're made, can get through one of them"""
-    G = F.sub(p.x, p.y, p.yaw, p.z); lens(W, G, name, p.h+.062, .147, star)
+    G = F.sub(p.x, p.y, p.yaw, p.z); lens(W, G, name, p.h+.062, .147, star, inner=inner)
     if how == 'lift': return telescope(W, G, p, name, c, th, near, **k)
     if how == 'split': leafs(W, G, p.w, p.h, name, (c[0], c[1], c[0]), p.r, -th/2, th, stripe, port, pz, deco=deco, how=how, near=near, **k); return G
     O = grow2(p.out(), -.012); I_ = grow2(O, -.13); q = [slab(O, -th/2, th/2, c[0], .018)]
@@ -74,10 +74,10 @@ def slider(W, F, p, name, c=('enam', 'enamlt'), how='split', port=.0, pz=1.42, d
         if port: q += [frame2(circ(port+.075, 28)+V(0, pz), circ(port, 28)+V(0, pz), y0-.018, y1+.018, 'trim', back=True, smooth=40, ink=180), front(circ(port+.01, 28)+V(0, pz), y0-.004 if s < 0 else .01, y1+.004 if s > 0 else -.01, 'glowdoor', glow=1, ink=180, hull=0)]
     if stripe: q += [box(p.w-.10, .010, stripe[1], stripe[2] if len(stripe) > 2 else 'enamc', hull=0).move(0, y, stripe[0]).set(line=0) for y in (-th/2-.022, th/2+.022)]
     W.node(name+'L', G, q+(deco(0, -th/2-.018, th/2+.018) if deco else []), pivot=(0, 0, 0)); W.anchor('auto_'+name, G, (0, 0, 0), w=p.w, h=p.h, how=how, near=near, **k); return G
-def lens(W, G, name, z, y, star=False, sides=(1, -1), w=.17, h=.036):
+def lens(W, G, name, z, y, star=False, sides=(1, -1), w=.17, h=.036, inner=0.):
     """it lights up when the door's thinking about you"""
     o = star2p(.062) if star else rr(w, h, h/2, 0, 0, 6); W.add(G, *[slab(rr(w+.05, h+.044, h/2+.02, 0, z), *sorted((s*-(y+.004), s*-(y-.03))), 'trimdk', .007) for s in sides if not star])
-    W.node(name+'_id', G, *[front(np.asarray(o)*V(s, 1)+V(0, z), *sorted((s*-(y+.010), s*-(y-.02))), 'glowwarm', glow=1, ink=180, hull=0).set(line=0) for s in sides])
+    W.node(name+'_id', G, *[front(np.asarray(o)*V(s, 1)+V(0, z), *sorted((s*-(y+inner*(s > 0)+.010), s*-(y+inner*(s > 0)-.02))), 'glowwarm', glow=1, ink=180, hull=0).set(line=0) for s in sides])
 def telescope(W, G, p, name, c, th, near, n=4, **k):
     """straight up, in slices, each picking up the next. It's for people with no particular width"""
     O = Polygon(grow2(p.out(), -.012)); hs = p.h/n

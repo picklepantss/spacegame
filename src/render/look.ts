@@ -51,11 +51,11 @@ const DUSK = { amb: [0.090, 0.122, 0.196] as Tint, dim: [0.20, 0.19, 0.23] as Ti
   shade: [0.40, 0.42, 0.62] as Tint, tones: [1, 0.5, 0, 0] as V4, face: [0.72, 1.25, 0.45, 0.3] as V4, ink: 0, far: [0.022, 0.028, 0.055, 0.30] as V4, halo: 1.0, mood: [0.50, 1.05, 0.5, 0.55] as V4, grit: [0.05, 0.02] as [number, number] }
 /** the same evening, with people in it. The sky does very little, and every lamp is small, warm and for something. (For a week or two this was cool and even and everything was silver, and it looked like a dentist's.) */
 const NIGHTSHIFT = { amb: [0.112, 0.127, 0.158] as Tint, key: [0.24, 0.258, 0.298] as Tint, dim: [0.132, 0.126, 0.142] as Tint, mood: [0.5, 0.95, 0.5, 0.58] as V4,
-  lamps: { ...DUSK.lamps, street: [0.4, 0.325, 0.225], low: [0.74, 0.57, 0.36], homes: [1.12, 0.98, 0.73], housebig: [0.31, 0.285, 0.25], houselamp: [0.77, 0.7, 0.555], bedbig: [0.27, 0.26, 0.245], bedlamp: [0.96, 0.84, 0.63], shop: [0.95, 0.82, 0.6] } as Record<string, Tint> }
+  lamps: { ...DUSK.lamps, street: [0.4, 0.325, 0.225], low: [0.74, 0.57, 0.36], homes: [1.12, 0.98, 0.73], housebig: [0.30, 0.285, 0.262], houselamp: [0.69, 0.648, 0.565], bedbig: [0.265, 0.258, 0.246], bedlamp: [0.90, 0.80, 0.64], shop: [0.95, 0.82, 0.6] } as Record<string, Tint> }
 /** and the paint. A hull is only a hull until somebody's uncle has a free weekend. The warmth is meant to come out of a tin, or off a loom, or from under the bark of something: never out of the light, or everything turns orange together */
 const HOMELY: Look['paint'] = {
   // the houses, and the darker tin they all use for the bottom half, where the scooters lean
-  hwcream: '#f2e3c4', hwcreamlt: '#fbf2dc', hwcreamdk: '#c9b48f', hwbutter: '#f3d187', hwbutterlt: '#fce6b0', hwbutterdk: '#cca45c', hwpeach: '#f1b391', hwpeachlt: '#f9cdb2',
+  hwcream: '#f2e3c4', hwcreamlt: '#fbf2dc', hwcreamdk: '#c9b48f', hwbutter: '#fae6b4', hwbutterlt: '#fff3d4', hwbutterdk: '#dcc088', hwpeach: '#f1b391', hwpeachlt: '#f9cdb2',
   hwpeachdk: '#c48466', hwrose: '#ea9da4', hwroselt: '#f4bcbf', hwrosedk: '#ba7480', hwlilac: '#bcaadf', hwlilaclt: '#d2c5ec', hwlilacdk: '#8d7db4', hwsky: '#98c4dc',
   hwskylt: '#b6d8e8', hwskydk: '#6f98b2', hwmint: '#9fd4b9', hwmintlt: '#bde4cd', hwmintdk: '#76a98e', hwpista: '#cfdc9a', hwpistalt: '#e0eab6', hwpistadk: '#9cab70',
   skcream: '#cb7052', skbutter: '#c26a45', skpeach: '#b55d50', skrose: '#a55c7a', sklilac: '#7a68a8', sksky: '#f0e0bb', skmint: '#4d907a', skpista: '#759c5a',
@@ -66,7 +66,7 @@ const HOMELY: Look['paint'] = {
   trim: '#e0c79a', trimlt: '#f3e3c2', trimdk: '#a58a66', seal: '#4d3b46', sealdk: '#3a2c37', frm: '#ead9b8', frmdk: '#a4917a', bump: '#574255', bumpdk: '#423241',
   bent: '#9f6a47', bentlt: '#bd8a60', bentdk: '#754a31',
   // the walls, room by room, and what you can kick
-  cabinh: '#ecd8b4', cabinl: '#edc7a4', cabink: '#e8e4ba', cabinb: '#5f9fae', cabinp: '#dfa99b', cabinw: '#a9d5c6', cabinc: '#f4ead3', cabinck: '#f2e9d0',
+  cabinh: '#e9d8bd', cabinl: '#edc7a4', cabink: '#e2e6cd', cabinb: '#5f9fae', cabinp: '#dfa99b', cabinw: '#a9d5c6', cabinc: '#eee6d9', cabinck: '#ede7da',
   cabinr: '#b98a5e', cabing: '#e0cda8', cabinhl: '#2f7c80', cabinll: '#c86e4d', cabinkl: '#6aa489', cabinbl: '#d98a45', cabinpl: '#8f5a72', cabinwl: '#4f9f99',
   deckin: '#9a6644', deckinl: '#ad7850', deckink: '#dcc7a0', deckinb: '#8c6248', deckinp: '#8a5a48', deckinw: '#93c4b6', deckindk: '#7d5238',
   rmcream: '#efd7a4', rmcreamdk: '#c9a873', rmmint: '#b5d3a4', rmmintdk: '#8aac7c', rmblue: '#8fb8c4', rmbluedk: '#688f9d', rmlilac: '#bfa9d2', rmlilacdk: '#957fab',

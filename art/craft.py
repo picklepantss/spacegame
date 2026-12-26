@@ -70,7 +70,7 @@ class Craft(Soft):
         for a, b in minus([(0, s.Lt)], skip, s.Lt):
             t = srt(np.r_[a, b, [q for q in s.kinks(a, b)]]); f = lambda q: s.inn(np.column_stack([t, np.full(len(t), q[0]), np.full(len(t), q[1])])); W.add(F, Soup(_q(np.array([f(q) for q in sec]), close=False)[:, ::-1], c, smooth=60, ink=180), Soup(_q(np.array([f((z-.002, .052)), f((z+.016, .030)), f((z+.022, -.004))]), close=False)[:, ::-1], glow, glow=1, ink=180, hull=0).set(line=0)); n = max(1, int(round((b-a)/step)))
             for i in range(n): p = s.inn([(a+(i+.5)*(b-a)/n, z-.05, .34)])[0]; W.lamp(F, tuple(p), far, k)
-            R = s.cove; th = np.linspace(0, math.pi/2, 7); rows = [(z+R*math.sin(q)-.012*math.sin(q), R*(1-math.cos(q))+.012*math.cos(q)) for q in th]+[(s.H-s.cl-.012, R+d) for d in (.16, .36, .62)]; W.pool(F, np.array([f(q) for q in rows]), np.array([.50, .48, .42, .35, .28, .22, .17, .11, .045, 0])*min(1.3, k/.38), s.five[4], light='#ffd596')
+            R = s.cove; th = np.linspace(0, math.pi/2, 7); rows = [(z+R*math.sin(q)-.012*math.sin(q), R*(1-math.cos(q))+.012*math.cos(q)) for q in th]+[(s.H-s.cl-.012, R+d) for d in (.16, .36, .62)]; g = f if skip else lambda q: (lambda P: np.vstack([P, P[:1]]))(s.ringat(-s.t-q[1], q[0])); W.pool(F, np.array([g(q) for q in rows]), np.array([.40, .38, .33, .27, .21, .16, .12, .08, .03, 0])*min(1.3, k/.38), s.five[4], light='#ffe3bd')      # with the ceiling's own corners, or the two of them cross
     def hoop(s, y=None, x=None, parts=((0, 1),), w=.17, d=.055, c='cabinr', light=False):
         """one of the hoops the hull is stretched over, where it shows indoors. parts: which bits of the way round, 0 at the foot of the right-hand wall, 1 at the foot of the left"""
         W, F = s.W, s.F; z0, z1, R = s.fl, s.H-s.cl, s.cove; lo, hi = (s.cs[:, 0].min()+s.t, s.cs[:, 0].max()-s.t) if x is None else (s.cs[:, 1].min()+s.t, s.cs[:, 1].max()-s.t); q = [(hi, z0), (hi, z1-R), *[(hi-R+R*math.cos(t), z1-R+R*math.sin(t)) for t in np.linspace(0, math.pi/2, 9)[1:]]]; q += [(lo+hi-a, b) for a, b in q[::-1]]; q = np.array(q); L = np.r_[0, np.cumsum(np.linalg.norm(np.diff(q, axis=0), axis=1))]; T = L[-1]
@@ -122,7 +122,8 @@ class Craft(Soft):
         for a, b in runs or s.runs(1.):
             t = srt(np.r_[np.linspace(a, b, max(2, int((b-a)/.4)+1)), s.kinks(a, b)]); P = [s.m(np.column_stack([t, np.full(len(t), z+dz), np.full(len(t), o+d)])) for dz, d in ((-.05, .006), (-.018, .012))]; s.W.add(s.F, Soup(_q(np.array(P), close=False), c, glow=1, ink=180, hull=0).set(line=0)); n = max(1, int((b-a)/1.8))
             for i in range(n): p = s.m([(a+(i+.5)*(b-a)/n, .12, .28)])[0]; s.W.lamp(s.F, tuple(p), far, k)
-            s.W.pool(s.F, np.array([[*s.m(np.column_stack([t, np.full(len(t), s.foot), np.full(len(t), o+d)]))] for d in (-.02, .10, .28, .55, .95)])*V(1, 1, 0)+V(0, 0, .035), [.40, .36, .23, .10, 0], ground, light='#cfeef2')
+            t = srt(np.r_[t, a+.18, a+.42, a+.8, b-.8, b-.42, b-.18]); t = t[(t >= a) & (t <= b)]; e = np.ones(len(t)) if b-a > s.Lt-.01 else np.clip(np.minimum(t-a, b-t)/.8, 0, 1)**1.4      # and it dies away before it meets anybody else's
+            s.W.pool(s.F, np.array([[*s.m(np.column_stack([t, np.full(len(t), s.foot), np.full(len(t), o+d)]))] for d in (-.02, .10, .28, .55, .95)])*V(1, 1, 0)+V(0, 0, .035), np.array([.34, .31, .20, .09, 0])[:, None]*e, ground, light='#ffe3b6' if c == 'glowwarm' else '#cfeef2')
         return s
 
 def _quads_open(rows): return _q(np.asarray(rows, float), close=False)

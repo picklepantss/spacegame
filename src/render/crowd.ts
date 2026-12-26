@@ -49,6 +49,7 @@ const BODY_F = /* glsl */`
   void main() { thin();
     vec3 N = normalize(vN), c; if (!gl_FrontFacing) N = -N; int part = vT.x;
     if (part == 2) {
+      if (dot(N, cameraPosition - vW) < -0.02 * distance(cameraPosition, vW)) { gl_FragColor = vec4(lit(row(${PAINT}).rgb, -N, vAO), 1.0); return; } // the back of it
       int o = ${EYES} + vT.y * 4; vec4 a = row(o), b = row(o + 1), g = row(o + 2); vec3 p = normalize(vU.xyw), L = vec3(sin(g.x) * cos(g.y), sin(g.y), cos(g.x) * cos(g.y)); float an = acos(clamp(dot(p, L), -1.0, 1.0)), f = fwidth(an) + 0.004; vec3 white = vec3(0.984, 0.957, 0.925);
       c = mix(INK, uStyle > 0.5 ? mix(lit(white, N, 1.0), white * 0.96, 0.45) : lit(white, N, 1.0), smoothstep(a.w - f, a.w + f, an)); if (b.w > 0.02) { vec3 h = normalize(L + vec3(-0.42, 0.46, 0.0) * a.w); float q = acos(clamp(dot(p, h), -1.0, 1.0)); c = mix(c, white, smoothstep(a.w * 0.30 * b.w + f, a.w * 0.30 * b.w - f, q)); }
       float m = max(lid(a.xyz, p), lid(b.xyz, p)), w = fwidth(m) + 0.002; c = mix(c, lit(row(${PAINT}).rgb * 0.96, N, 1.0), smoothstep(-w, w, m)); c = mix(c, edgeOf(c), smoothstep(0.05 + w, 0.05 - w, abs(m)) * step(0.15, p.z));
@@ -68,7 +69,7 @@ const BODY_F = /* glsl */`
     gl_FragColor = vec4(c, 1.0);
   }`
 const INK_V = `varying float vR; varying vec3 vInk; ${LOOK_V}
-  void main() { vec3 W, N; vR = 1.0; if (tag.w < 0.5 || !stand(_sn.xyz, W, N)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; } vec4 mv = viewMatrix * vec4(W, 1.0); float d = max(-mv.z, 0.1), k = tag.w / 127.5; if (int(tag.x + 0.5) == 2) { vR = uw.z; k *= smoothstep(0.009, 0.016, uw.z); } vec3 n = normalize(mat3(viewMatrix) * N); float t = inkPx(d) * d * uInk.z * k * pen(uPenP, n, d); int sl = int(tag.y + 0.5); vInk = inked(uPenP, sl > 0 ? row(${PAINT} + sl - 1).rgb : color.rgb); if (t < 1e-6) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; } mv.xyz += n * t; mv.z -= t * 0.4; gl_Position = projectionMatrix * mv; }`
+  void main() { vec3 W, N; vR = 1.0; if (tag.w < 0.5 || !stand(_sn.xyz, W, N)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; } vec4 mv = viewMatrix * vec4(W, 1.0); float d = max(-mv.z, 0.1), k = tag.w / 127.5; if (int(tag.x + 0.5) == 2) { vR = uw.z; k *= smoothstep(0.009, 0.016, uw.z); } vec3 n = normalize(mat3(viewMatrix) * N); float t = inkPx(d) * d * uInk.z * k * pen(uPenP, n, d); int sl = int(tag.x + 0.5) == 2 ? 1 : int(tag.y + 0.5); vec4 of = sl > 0 ? row(${PAINT} + sl - 1) : vec4(color.rgb, 0.0); if (of.w > 0.5) of.rgb = min(of.rgb, row(${PAINT + 3}).rgb); vInk = inked(uPenP, of.rgb); if (t < 1e-6) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; } mv.xyz += n * t; mv.z -= t * 0.4; gl_Position = projectionMatrix * mv; }`
 const INK_F = `varying float vR; varying vec3 vInk; ${THIN_F} void main() { thin(); if (vR < 0.010) discard; gl_FragColor = vec4(vInk, 1.0); }`
 const CAST_V = `${LOOK_V} void main() { vec3 W, N; if (tag.x > 1.5 && tag.x < 3.5 || row(${FACE + 21}).w > 0.5 || !stand(normal, W, N)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; } gl_Position = projectionMatrix * viewMatrix * vec4(W, 1.0); }`
 
@@ -78,13 +79,13 @@ const rgb = (h: string) => { const n = parseInt(h.slice(1), 16); return [(n >> 1
 
 /** one species: its body, once */
 export class Kind {
-  geo = new THREE.InstancedBufferGeometry(); proto = new Biped(); names: string[] = []; up: number[] = []; worn: string[] = []; eyes: EyeDef[] = []; tris = 0
+  geo = new THREE.InstancedBufferGeometry(); line = new THREE.InstancedBufferGeometry(); proto = new Biped(); names: string[] = []; up: number[] = []; worn: string[] = []; eyes: EyeDef[] = []; tris = 0
   /** how far the bottom is below the hips */ under = 0.1; /** how much arm they've got */ arm = 0.4; /** a skirt instead of legs: it folds when they sit */ skirt = false
   row!: THREE.DataTexture; room = 0; n = 0; mesh!: THREE.Mesh; ink!: THREE.Mesh; cast!: THREE.Mesh; private uni!: Record<string, THREE.IUniform>; data = new Float32Array(0)
   constructor(public name: string) {}
   async load() {
     await this.proto.load('x_' + this.name); const s = this.proto.model, M = this.proto.meta as any, all: THREE.SkinnedMesh[] = []; s.traverse(o => { const m = o as THREE.SkinnedMesh; if (m.isSkinnedMesh && m.name !== 'hull' && m.name !== 'mouth') all.push(m) }); this.names = all[0].skeleton.bones.map(b => b.name); this.up = all[0].skeleton.bones.map(b => this.names.indexOf(b.parent!.name)); this.eyes = M.eyes
-    const P: number[] = [], N: number[] = [], S: number[] = [], C: number[] = [], T: number[] = [], B: number[] = [], W: number[] = [], X: number[] = [], I: number[] = [], rest = this.proto.rest
+    const P: number[] = [], N: number[] = [], S: number[] = [], C: number[] = [], T: number[] = [], B: number[] = [], W: number[] = [], X: number[] = [], I: number[] = [], /** the backs of the eyes: painted, never outlined */ J: number[] = [], rest = this.proto.rest
     for (const m of all) { // what they are, and then everything they own
       const g = m.geometry, a = (k: string) => g.getAttribute(k), p = a('position'), n = a('normal'), q = a('_sn'), c = a('color'), f = a('_fx'), j = a('skinIndex'), w = a('skinWeight'), at = P.length / 3, worn = /^acc_(.*)/.exec(m.name)?.[1]; if (worn) this.worn.push(worn)
       for (let i = 0; i < p.count; i++) { const code = Math.round(f.getX(i) * 255), k = [0, 1, 2, 3].map(z => [j.getComponent(i, z), w.getComponent(i, z)]).sort((x, y) => y[1] - x[1]).slice(0, 3), t = k.reduce((z, y) => z + y[1], 0) || 1
@@ -96,16 +97,16 @@ export class Kind {
       const at = P.length / 3, b = this.names.indexOf(e.bone), O = rest[e.bone], R = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(-e.pitch * D, e.yaw * D, 0, 'YXZ')), v = new THREE.Vector3(), u = new THREE.Vector3(), id: number[] = []
       for (let y = 0; y <= 20; y += 2) for (let x = 0; x <= 28; x += 2) { const ph = (x / 28) * Math.PI * 2, th = (y / 20) * Math.PI; u.set(-Math.cos(ph) * Math.sin(th), Math.cos(th), Math.sin(ph) * Math.sin(th)); const rim = e.rim ? e.rim[y * 29 + x] / 1000 : 1
         v.set(u.x * e.r[0], u.y * e.r[1], u.z * e.r[2]).applyMatrix4(R).add(O); P.push(v.x + e.pos[0], v.y + e.pos[1], v.z + e.pos[2]); v.set(u.x / e.r[0], u.y / e.r[1], u.z / e.r[2]).normalize().applyMatrix4(R); N.push(v.x, v.y, v.z, 0); S.push(v.x, v.y, v.z, 0); C.push(1, 1, 1, 1); T.push(2, 0, k, 140); B.push(b, 0, 0, 0); W.push(1, 0, 0, 0); X.push(u.x, u.y, rim, u.z); id.push(rim > -0.004 ? 1 : 0) }
-      for (let y = 0; y < 10; y++) for (let x = 0; x < 14; x++) { const a = y * 15 + x + 1, b2 = a - 1, c = b2 + 15, d = c + 1; if (y > 0 && (id[a] || id[b2] || id[d])) I.push(at + a, at + b2, at + d); if (y < 9 && (id[b2] || id[c] || id[d])) I.push(at + b2, at + c, at + d) }
+      for (let y = 0; y < 10; y++) for (let x = 0; x < 14; x++) { const a = y * 15 + x + 1, b2 = a - 1, c = b2 + 15, d = c + 1; if (y > 0 && (id[a] || id[b2] || id[d])) { I.push(at + a, at + b2, at + d); J.push(at + a, at + d, at + b2) } if (y < 9 && (id[b2] || id[c] || id[d])) { I.push(at + b2, at + c, at + d); J.push(at + b2, at + d, at + c) } }
       const f = P.length / 3, A = 8; for (let i = 0; i <= A; i++) for (let j = 0; j < 4; j++) { const a = (j / 4) * Math.PI * 2; P.push(O.x + e.pos[0], O.y + e.pos[1], O.z + e.pos[2]); N.push(0, 0, 1, 0); S.push(0, 0, 1, 0); C.push(1, 1, 1, 1); T.push(3, 0, k, 120); B.push(b, 0, 0, 0); W.push(1, 0, 0, 0); X.push((i / A) * 2 - 1, Math.sin(a), Math.cos(a), 0) }
       for (let i = 0; i < A; i++) for (let j = 0; j < 4; j++) { const p = f + i * 4 + j, q = f + i * 4 + ((j + 1) % 4); I.push(p, p + 4, q, q, p + 4, q + 4) }
     })
     const G = this.geo; G.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); const i8 = (a: number[]) => new THREE.BufferAttribute(Int8Array.from(a, v => Math.round(v * 127)), 4, true), u8 = (a: number[], n: boolean) => new THREE.BufferAttribute(Uint8Array.from(a, v => Math.round(n ? v * 255 : v)), 4, n)
-    G.setAttribute('normal', i8(N)); G.setAttribute('_sn', i8(S)); G.setAttribute('color', u8(C, true)); G.setAttribute('tag', u8(T, false)); G.setAttribute('bi', u8(B, false)); G.setAttribute('bw', u8(W, true)); G.setAttribute('uw', new THREE.Float32BufferAttribute(X, 4)); G.setIndex(I); G.instanceCount = 0; this.tris = I.length / 3
+    G.setAttribute('normal', i8(N)); G.setAttribute('_sn', i8(S)); G.setAttribute('color', u8(C, true)); G.setAttribute('tag', u8(T, false)); G.setAttribute('bi', u8(B, false)); G.setAttribute('bw', u8(W, true)); G.setAttribute('uw', new THREE.Float32BufferAttribute(X, 4)); G.setIndex(I.concat(J)); G.instanceCount = 0; this.tris = I.length / 3; const H = this.line; for (const k in G.attributes) H.setAttribute(k, G.attributes[k]); H.setIndex(I); H.instanceCount = 0
     const V3 = (a: number[]) => new THREE.Vector3().fromArray(a), pad = <T,>(a: T[], z: T) => [...a, z, z, z].slice(0, 3), mo = M.mouthAt, mould = (this.proto.bodyMat.uniforms as any).uMouldC.value
     this.uni = { ...U, uRow: { value: null }, uEyeP: { value: pad(this.eyes.map(e => rest[e.bone].clone().add(V3(e.pos))), V3([0, 0, 0])) }, uEyeR: { value: pad(this.eyes.map(e => V3(e.r)), V3([1, 1, 1])) }, uEyeA: { value: pad(this.eyes.map(e => new THREE.Vector2(e.yaw * D, -e.pitch * D)), new THREE.Vector2()) }, uMouldC: { value: mould }, uMouth: { value: mo ? mo.slice(0, 4).map(V3) : [0, 1, 2, 3].map(() => V3([0, -9, 0])) }, uMouthW: { value: mo ? mo[4] : 1 } }
-    const mk = (o: THREE.ShaderMaterialParameters) => { const m = new THREE.Mesh(G, new THREE.ShaderMaterial({ defines: { ACTOR: 1 }, uniforms: this.uni, ...o })); m.frustumCulled = false; return m }
-    this.mesh = mk({ vertexShader: BODY_V, fragmentShader: BODY_F, name: 'crowd' }); this.ink = mk({ vertexShader: INK_V, fragmentShader: INK_F, side: THREE.BackSide, name: 'crowd-ink' }); this.ink.renderOrder = 1; this.cast = mk({ vertexShader: CAST_V, fragmentShader: 'void main() { gl_FragColor = vec4(1.0); }', side: THREE.DoubleSide, name: 'crowd-shadow' }); this.cast.layers.set(CAST); this.fit(4); return this
+    const mk = (o: THREE.ShaderMaterialParameters, g = H) => { const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ defines: { ACTOR: 1 }, uniforms: this.uni, ...o })); m.frustumCulled = false; return m }
+    this.mesh = mk({ vertexShader: BODY_V, fragmentShader: BODY_F, name: 'crowd' }, G); this.ink = mk({ vertexShader: INK_V, fragmentShader: INK_F, side: THREE.BackSide, name: 'crowd-ink' }); this.ink.renderOrder = 1; this.cast = mk({ vertexShader: CAST_V, fragmentShader: 'void main() { gl_FragColor = vec4(1.0); }', side: THREE.DoubleSide, name: 'crowd-shadow' }); this.cast.layers.set(CAST); this.fit(4); return this
   }
   /** a longer list */
   fit(n: number) { if (n <= this.room) return; this.room = Math.max(n, this.room * 2); this.row?.dispose(); this.data = new Float32Array(WIDE * this.room * 4); const t = (this.row = new THREE.DataTexture(this.data, WIDE, this.room, THREE.RGBAFormat, THREE.FloatType)); t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; this.uni.uRow.value = t }
@@ -199,6 +200,6 @@ export class Crowd {
   draw(cam: THREE.PerspectiveCamera, shade = true) {
     this.look(cam); for (const k of this.in) k.n = 0; const list: Extra[] = []; for (const e of this.all) if (e.shown && this.seen(e, e.root.getWorldPosition(this.c).distanceTo(cam.position))) { list.push(e); e.kind.n++ }
     for (const k of this.in) { k.fit(k.n); k.n = 0 } this.things.begin(); for (const e of list) { e.write(e.kind.data, e.kind.n++); for (const h of e.held) { const m = e.grip(h, M2); if (m && (U.uThin.value <= 0 || NEAR.setFromMatrixPosition(m).distanceToSquared(cam.position) > 0.6)) this.things.put(h.what, m) } } for (const f of this.laid) f(this.things); this.things.end()
-    for (const k of this.in) { k.geo.instanceCount = k.n; k.mesh.visible = k.ink.visible = k.n > 0; if (k.n) k.row.needsUpdate = true; if (shade && k.n) casters.add(k.cast); else k.cast.removeFromParent() }
+    for (const k of this.in) { k.geo.instanceCount = k.line.instanceCount = k.n; k.mesh.visible = k.ink.visible = k.n > 0; if (k.n) k.row.needsUpdate = true; if (shade && k.n) casters.add(k.cast); else k.cast.removeFromParent() }
   }
 }

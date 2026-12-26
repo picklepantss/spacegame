@@ -15,7 +15,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from props import *
 from tech import *
 from bake import *
-import loaf as LF, lane as LA, parade as PR, arch, garden, gardens as GD, number6, number10, saturnino as SAT
+import loaf as LF, lane as LA, parade as PR, arch, garden, gardens as GD, number6, number10, doorstep, saturnino as SAT
 from loaf import *
 from loaf import _q
 from lane import Lane, GATE, EARLY, HAM, TRAM, D2, in2, polys, spot_, up, rise, drape, ft, L_, S_, MID, MR, cr, wallf, kerbed, plots
@@ -45,6 +45,7 @@ HH = Frame(10.7, -7.6, -90, .12); ROW = Frame(-10.8, 8.3, 90, .12); g_ = V(.92, 
 for q in (HB, HC, HD, HG, HE): q.o[2] = .12
 
 # ------------------------------------------------------------------ the fatter pencil, for things that were drawn before it was found
+_p = inspect.getsource(LF.porch); assert _p.count('(.02, .33)]') == 1; exec(_p.replace('(.02, .33)]', '(.001, .33)]'), LF.__dict__); porch = number10.porch = LF.porch      # there was a pinhole in the middle of every porch light
 class Made(Soft):
     """keeps a list, so that whatever stands on the ground can be given something to stand on"""
     made = []
@@ -230,7 +231,7 @@ class Lane3(Lane):
         """what people have left lying about"""
         W, h = s.W, s.h; LA.middle(W, spot_(*MID)); a, b = HAM.pt(.60, -4.02, 3.42), EARLY.pt(2.44, -5.0, 4.4); W.add(I, tube(bez([a, (a+b)/2-V(0, 0, .55), b], 12), .013, 'black', 4)); d = (b-a)[:2]/np.linalg.norm((b-a)[:2]); yaw = math.degrees(math.atan2(d[1], d[0]))
         for p, k in ((a, 1), (b, -1)): W.add(Frame(p[0], p[1], yaw, p[2]), lathe([(.075, -.10), (.085, -.10), (.085, .10), (.075, .10)], 'trim', 12, smooth=30).rot('y', 90).move(-k*.08, 0, 0), lathe([(.088, -.05), (.088, .05)], 'enam', 12, smooth=30, caps=(False, False)).rot('y', 90).move(-k*.08, 0, 0))
-        W.anchor('string1', Frame(*a), (0, 0, 0)); W.anchor('string2', Frame(*b), (0, 0, 0))
+        W.anchor('string1', Frame(*a), (0, 0, 0)); W.anchor('string2', Frame(*b), (0, 0, 0)); doorstep.mats(W, laid)
         mailbox(W, HAM.sub(4.75, -5.35), 'robot', 6); mailbox(W, EARLY.sub(.35, -5.35), 'saucer', 1)
         for k, x, kind, n, y in (('supper', .5, 'fish', 10, -4.3), ('pip', 3.75, 'rocket', 11, -4.1), ('iris', -.4, 'saucer', 12, -3.8), ('plunk', .1, 'plain', 13, -4.5), ('nw', -3.2, 'rocket', 14, -4.1)): mailbox(W, h[k].sub(x, y), kind, n)
         LA.backs(W, spot_, up); W.anchor('chalkgoal', W.goalwall, (.15, 0, 0)); LA.edge_(W, spot_, -70.1, -5.3, -56)

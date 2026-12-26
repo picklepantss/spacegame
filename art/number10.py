@@ -44,5 +44,12 @@ def hall(W, F, dx, num):
     # the way through to everything else
     D = B.sub(.90, 0); o = lambda g: rwin(-.44-g, .44+g, 0, 1.96+g, .40, .0, 7); W.add(D, slab(o(.09), -.07, .02, 'trimin', .025), front(o(0), -.075, -.05, 'doorblue', ink=50, smooth=40), front(at(circ(.15, 18), 0, 1.44), -.082, -.06, 'glowdoor', glow=1, ink=180, hull=0)); picture(W, F.sub(dx+1.39, -1.95, -90, 1.16), .70, .70, 'sheet', 'mustard')
     home(W, 0)
+def spout(W, F):
+    """nobody's ever said it's a kettle. Nobody's ever had to"""
+    P = crom([(2.62, .55, 2.45), (3.02, .50, 3.02), (3.22, .46, 3.62), (3.12, .42, 4.22), (3.20, .38, 4.78), (3.56, .34, 5.20)], 6); m = len(P); t = np.linspace(0, 1, m); r = np.interp(t, [0, .10, .30, .62, .86, 1], [.62, .52, .40, .29, .235, .245]); d = P[-1]-P[-2]; d /= np.linalg.norm(d)
+    W.add(F, tube(P, .3, 'hwcream', 20, rs=r, smooth=80, ink=180)); G = F.sub(0, 0, 0, 0); a = math.degrees(math.atan2(math.hypot(d[0], d[1]), d[2])); w = math.degrees(math.atan2(d[1], d[0]))
+    put_ = lambda q: q.rot('y', a).rot('z', w).move(*P[-1]).set(line=0)
+    W.add(G, put_(lathe([(.235, -.09), (.300, -.05), (.315, .0), (.290, .045), (.235, .05), (.200, .0), (.19, -.10)], 'trim', 22, smooth=70, ink=180, caps=(False, False))), put_(cyl(.20, .01, 'seal', 18).move(0, 0, -.045)))
+    c = V(P[-1])+d*.05; W.add(G, tube([P[-1]+V(-.16, 0, .13), P[-1]+V(-.20, 0, .30), P[-1]+V(-.07, 0, .43)], .026, 'trim', 8, smooth=70, ink=180), put_(lathe([(.0, .0), (.20, .02), (.218, .06), (.145, .14), (.06, .175), (.06, .22), (.0, .235)], 'enam', 20, smooth=70, ink=180).rot('y', -34).move(-.10, 0, .21))); q = P[-1]+d*.20; W.anchor('spout10', F, tuple(q)); W.ccyl(F, 2.95, .5, .5, 2.6, 4.2)
 _s = inspect.getsource(LF.supper2); assert _s.count('entrance(W, A, dx, col, num, 1.7, 2.3, side=-1);') == 1
-exec(_s.replace('def supper2(', 'def supper3(').replace('entrance(W, A, dx, col, num, 1.7, 2.3, side=-1);', 'way_in(W, F, A, dx, num, col); hall(W, F, dx, num);'), globals())
+exec(_s.replace('def supper2(', 'def supper3(').replace('entrance(W, A, dx, col, num, 1.7, 2.3, side=-1);', 'way_in(W, F, A, dx, num, col); hall(W, F, dx, num); spout(W, F);'), globals())

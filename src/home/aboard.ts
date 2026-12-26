@@ -14,7 +14,7 @@ type Zone = 'out' | 'in' | 'ham' | 'captain' | 'bath' | 'ten'
 const within = (x: number, z: number, L?: number[][][]) => { let c = false; for (const r of L ?? []) for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [xi, zi] = r[i], [xj, zj] = r[j]; if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) c = !c } return c }
 
 export class Hull {
-  private next = 4
+  private next = 4; private boil = 2; private sing = 25; private hot = 0
   constructor(private L: Perigee, private G: Game) {
     // everybody else's feet. You can tell who it is, after a while
     for (const r of L.kin.all) r.a.onStep = h => { const p = r.pos; if (G.mode === 'title' || p.distanceTo(G.player.pos) > 10 || !this.home(p)) return; const on = this.under(p); G.sound.tread(h, on, p, r.card.id === 'nib' ? 0.24 : r.card.id === 'dad' ? 0.42 : 0.32, (p.y - 0.18) / 3.18) }
@@ -41,6 +41,14 @@ export class Hull {
     if (a === b) return a === 'in' && Math.abs(me.y - p.y) > 2 ? 0.5 : 0; const is = (x: Zone, y: Zone) => a === x && b === y || a === y && b === x
     if (is('ten', 'out')) return 0.94 - 0.9 * o('front10'); return is('in', 'out') ? 1 - 0.92 * o('front6') : is('in', 'ham') ? 0.9 - 0.85 * o('ham') : is('in', 'captain') ? 0.9 - 0.85 * o('captain') : is('in', 'bath') ? 0.85 - 0.8 * o('bath') : is('out', 'ham') ? 1 - 0.85 * o('hatch') : 1
   }
+  /** nine kettles live at number ten, and it shows. Every so often the house very nearly boils */
+  private kettle(dt: number) {
+    if (!('spout10' in this.T.data.anchors)) return; const G = this.G, at = this.T.at('spout10'), d = at.distanceTo(G.player.pos), near = G.mode !== 'title' && d < 30; this.sing -= dt; if (this.hot > 0) this.hot -= dt
+    if (this.sing < 0) { this.sing = rnd(45, 100); if (near && d < 17) { this.hot = 2.6; this.boil = 0.25; G.sound.kettle(at) } }
+    if ((this.boil -= dt) > 0) return; this.boil = this.hot > 0 ? 0.2 : rnd(2.4, 6); if (d > 48) return; const y = this.T.yaw('spout10'), out = new THREE.Vector3(Math.cos(y), 0, -Math.sin(y)), n = this.hot > 0 ? 1 : 1 + Math.floor(rnd(3))
+    for (let i = 0; i < n; i++) G.fx.add('puff', at.clone().addScaledVector(out, 0.05 * i), { v: out.clone().multiplyScalar(this.hot > 0 ? 0.9 : 0.34).add(new THREE.Vector3(rnd(-0.07, 0.07), this.hot > 0 ? 0.95 : 0.52, rnd(-0.07, 0.07))), drag: 0.5, g: -0.05, life: rnd(1.7, 2.5), size: rnd(0.15, 0.22) * (this.hot > 0 ? 1.3 : 1), grow: rnd(0.26, 0.42), rot: rnd(6), spin: rnd(-0.5, 0.5), col: '#efe6d8', wait: i * 0.26 })
+    if (this.hot <= 0 && near && d < 14) G.sound.act('steam', at)
+  }
   /** and there's a tree with lamps in it, which has opinions about the breeze */
-  update(dt: number) { if ((this.next -= dt) > 0) return; this.next = rnd(5, 13); const p = this.G.player.pos, G = this.G; if (G.mode !== 'title') for (const n of ['bulbs0', 'bulbs1']) if (n in this.T.data.anchors) { const a = this.T.at(n); if (a.distanceTo(p) < 15 && this.zone(p) === 'out') G.sound.bulbs(a) } }
+  update(dt: number) { this.kettle(dt); if ((this.next -= dt) > 0) return; this.next = rnd(5, 13); const p = this.G.player.pos, G = this.G; if (G.mode !== 'title') for (const n of ['bulbs0', 'bulbs1']) if (n in this.T.data.anchors) { const a = this.T.at(n); if (a.distanceTo(p) < 15 && this.zone(p) === 'out') G.sound.bulbs(a) } }
 }
