@@ -8,6 +8,10 @@
 
 That came later than everything below, and goes above it.
 
+> Btw the houses and stuff right now looks too clinical and cold
+
+Later still, on seeing silver hulls, white windows and lilac-grey rooms. Every house has been painted since: warmth comes out of tins, looms and wood, and the light stays the colour it is.
+
 The direction is chosen: a painted world with drawn people in it. This is what comes next, word for word as it was asked for.
 
 ---

@@ -49,17 +49,39 @@ const EVENING: Look['paint'] = {
 /** the light that goes with it. Cool and even from the sky, and every lamp only as big as the thing it's for */
 const DUSK = { amb: [0.090, 0.122, 0.196] as Tint, dim: [0.20, 0.19, 0.23] as Tint, key: [0.20, 0.255, 0.375] as Tint, lamps: { lobby: [1.5, 1.35, 1.1], court: [1.8, 1.6, 1.3], hall: [1.5, 1.35, 1.1], flat: [1.4, 1.25, 1.0], bridge: [1.5, 1.35, 1.1], wash: t(1), street: [0.36, 0.295, 0.21], low: [0.91, 0.66, 0.39], signs: t(0.85), shop: [1.0, 0.87, 0.64], homes: [1.45, 1.32, 1.05], satout: [0.17, 0.155, 0.135], housebig: [0.8, 0.75, 0.66], houselamp: [2.7, 2.45, 2.0], bedbig: [0.7, 0.68, 0.64], bedlamp: [3.4, 3.0, 2.4] } as Record<string, Tint>,
   shade: [0.40, 0.42, 0.62] as Tint, tones: [1, 0.5, 0, 0] as V4, face: [0.72, 1.25, 0.45, 0.3] as V4, ink: 0, far: [0.022, 0.028, 0.055, 0.30] as V4, halo: 1.0, mood: [0.50, 1.05, 0.5, 0.55] as V4, grit: [0.05, 0.02] as [number, number] }
-/** the same evening, once people stopped leaving everything on. Bulbs are paler and there are more of them, each doing one small job; what they shine on keeps its own colour */
-const NIGHTSHIFT = { amb: [0.104, 0.132, 0.170] as Tint, key: [0.225, 0.265, 0.325] as Tint, dim: [0.120, 0.137, 0.175] as Tint, mood: [0.50, 0.82, 0.5, 0.55] as V4,
-  lamps: { ...DUSK.lamps, street: [0.32, 0.285, 0.23], low: [0.55, 0.45, 0.33], shop: [0.86, 0.78, 0.62], homes: [0.98, 0.94, 0.84], housebig: [0.32, 0.33, 0.33], houselamp: [0.62, 0.575, 0.49], bedbig: [0.28, 0.30, 0.32], bedlamp: [0.82, 0.73, 0.58] } as Record<string, Tint> }
-/** and the ground they walk on turns out to be deck: brushed silver-grey, not lilac */
-const DECK: Look['paint'] = { pave: '#9aa6b2', pavedk: '#7f8d9c', street: '#758392', streetdk: '#617082', kerb: '#bfcbd2', lamp: '#4f7f9c', lampdk: '#3b5f7a', spar: '#7d8fa2', spardk: '#5a6d80', felt: '#5f977a', feltdk: '#47795f', frm: '#cdd5dc', frmdk: '#8793a3', tuft: '#66a383', tuftlt: '#84b995', leafy: '#3b8b80', leafylt: '#66b498', leafydk: '#2a6964' }
+/** the same evening, with people in it. The sky does very little, and every lamp is small, warm and for something. (For a week or two this was cool and even and everything was silver, and it looked like a dentist's.) */
+const NIGHTSHIFT = { amb: [0.112, 0.127, 0.158] as Tint, key: [0.24, 0.258, 0.298] as Tint, dim: [0.132, 0.126, 0.142] as Tint, mood: [0.5, 0.95, 0.5, 0.58] as V4,
+  lamps: { ...DUSK.lamps, street: [0.4, 0.325, 0.225], low: [0.74, 0.57, 0.36], homes: [1.12, 0.98, 0.73], housebig: [0.31, 0.285, 0.25], houselamp: [0.77, 0.7, 0.555], bedbig: [0.27, 0.26, 0.245], bedlamp: [0.96, 0.84, 0.63], shop: [0.95, 0.82, 0.6] } as Record<string, Tint> }
+/** and the paint. A hull is only a hull until somebody's uncle has a free weekend. The warmth is meant to come out of a tin, or off a loom, or from under the bark of something: never out of the light, or everything turns orange together */
+const HOMELY: Look['paint'] = {
+  // the houses, and the darker tin they all use for the bottom half, where the scooters lean
+  hwcream: '#f2e3c4', hwcreamlt: '#fbf2dc', hwcreamdk: '#c9b48f', hwbutter: '#f3d187', hwbutterlt: '#fce6b0', hwbutterdk: '#cca45c', hwpeach: '#f1b391', hwpeachlt: '#f9cdb2',
+  hwpeachdk: '#c48466', hwrose: '#ea9da4', hwroselt: '#f4bcbf', hwrosedk: '#ba7480', hwlilac: '#bcaadf', hwlilaclt: '#d2c5ec', hwlilacdk: '#8d7db4', hwsky: '#98c4dc',
+  hwskylt: '#b6d8e8', hwskydk: '#6f98b2', hwmint: '#9fd4b9', hwmintlt: '#bde4cd', hwmintdk: '#76a98e', hwpista: '#cfdc9a', hwpistalt: '#e0eab6', hwpistadk: '#9cab70',
+  skcream: '#cb7052', skbutter: '#c26a45', skpeach: '#b55d50', skrose: '#a55c7a', sklilac: '#7a68a8', sksky: '#f0e0bb', skmint: '#4d907a', skpista: '#759c5a',
+  // number six: great-grandad's hull, Ham's cabin, the captain's, the blister
+  craft: '#eddcb6', craftlt: '#f8edd2', craftdk: '#b99f7a', craftb: '#54a6ab', craftblt: '#82c2bd', craftbdk: '#3c8188', crafto: '#d9694a', craftolt: '#e88866', craftodk: '#ab4c35',
+  craftp: '#e0a75f', craftplt: '#efc283', craftpdk: '#ab7b42',
+  // brass, more or less. Aubergine rubber. Wood that was bent before anybody here was born
+  trim: '#e0c79a', trimlt: '#f3e3c2', trimdk: '#a58a66', seal: '#4d3b46', sealdk: '#3a2c37', frm: '#ead9b8', frmdk: '#a4917a', bump: '#574255', bumpdk: '#423241',
+  bent: '#9f6a47', bentlt: '#bd8a60', bentdk: '#754a31',
+  // the walls, room by room, and what you can kick
+  cabinh: '#ecd8b4', cabinl: '#edc7a4', cabink: '#e8e4ba', cabinb: '#5f9fae', cabinp: '#dfa99b', cabinw: '#a9d5c6', cabinc: '#f4ead3', cabinck: '#f2e9d0',
+  cabinr: '#b98a5e', cabing: '#e0cda8', cabinhl: '#2f7c80', cabinll: '#c86e4d', cabinkl: '#6aa489', cabinbl: '#d98a45', cabinpl: '#8f5a72', cabinwl: '#4f9f99',
+  deckin: '#9a6644', deckinl: '#ad7850', deckink: '#dcc7a0', deckinb: '#8c6248', deckinp: '#8a5a48', deckinw: '#93c4b6', deckindk: '#7d5238',
+  rmcream: '#efd7a4', rmcreamdk: '#c9a873', rmmint: '#b5d3a4', rmmintdk: '#8aac7c', rmblue: '#8fb8c4', rmbluedk: '#688f9d', rmlilac: '#bfa9d2', rmlilacdk: '#957fab',
+  rmrose: '#e3a28e', rmrosedk: '#b9765f', rmsage: '#c8cd97', rmsagedk: '#9da26c', rmteal: '#74b3a6', rmtealdk: '#4f8b80', rmgrey: '#e2d4bb', rmgreydk: '#b3a58c',
+  rmochre: '#e6b45e', rmochredk: '#b98838',
+  // outside: stone with some sun in it, though there's never been any
+  pave: '#bda892', pavedk: '#a38e79', kerb: '#dccdb3', street: '#8a868d', streetdk: '#75707b', felt: '#6b9c66', feltdk: '#517f50', tuft: '#7aab66',
+  tuftlt: '#97c07e', leafy: '#4f9565', leafylt: '#84bb7c', leafydk: '#38755a', lamp: '#4f7f9c', lampdk: '#3b5f7a', spar: '#7d8fa2', spardk: '#5a6d80',
+}
 export const LOOKS: Look[] = [
   { id: 'film', name: 'The film', say: 'no outlines anywhere: soft light, soft shade, and shapes that hold themselves up', grey: 0, paint: { ...EVENING }, ...DUSK,
     way: { style: 2, dome: [0.94, 1.0, 1.14], floor: [0.56, 0.54, 0.64], hollow: [0.23, 0.24, 0.36], form: [0.35, 0.62, 0.16, 0.5], formW: [0.10, 0.55, 0.10, 0.30], film: [1.05, 0.35, 1.14, 0.2], penP: [0, 0, 0, 1e5], penW: [0, 0, 0, 1e5], penI: 0, blur: 1, sky: [1.9, 1, 1] } },
   { id: 'both', name: 'Two departments', say: 'the place is painted with light and has no lines; the people are drawn, each in a darker version of their own colours', grey: 0, paint: { ...EVENING }, ...DUSK,
     way: { style: 2, dome: [0.94, 1.0, 1.14], floor: [0.56, 0.54, 0.64], hollow: [0.23, 0.24, 0.36], form: [0.35, 0.62, 0.12, 0.35], formW: [0.10, 0.55, 0.10, 0.30], film: [1.05, 0.35, 1.14, 0.2], penP: [1.05, 0.45, 0.8, 40], penW: [0, 0, 0, 1e5], penI: 0, blur: 1, sky: [1.9, 1, 1] } },
-  { id: 'aboard', name: 'Aboard', say: 'the same two departments, and now it matters what things are made of: metal, enamel, rubber, cloth, leaves', grey: 0, spill: 0.9, paint: { ...EVENING, ...DECK }, ...DUSK, ...NIGHTSHIFT,
+  { id: 'aboard', name: 'Aboard', say: 'the same two departments, and now it matters what things are made of, and who painted them', grey: 0, spill: 0.9, paint: { ...EVENING, ...HOMELY }, ...DUSK, ...NIGHTSHIFT,
     way: { style: 2, dome: [0.94, 1.0, 1.14], floor: [0.56, 0.54, 0.64], hollow: [0.23, 0.24, 0.36], form: [0.35, 0.62, 0.12, 0.35], formW: [0.10, 0.55, 0.10, 0.30], film: [1.05, 0.35, 1.14, 0.2], penP: [1.05, 0.45, 0.8, 40], penW: [0, 0, 0, 1e5], penI: 0, blur: 1, sky: [1.9, 1, 1], matter: 1 } },
   { id: 'cel', name: 'Saturday morning', say: 'paint out of a pot: one colour in the light, one in the shade, people in thick ink', grey: 0, paint: { ...EVENING },
     amb: [0.3, 0.32, 0.42], dim: [0.42, 0.40, 0.44], key: [0.5, 0.5, 0.6], lamps: { street: [2.4, 2.0, 1.4], low: [2.6, 2.0, 1.3], signs: t(1.4), shop: [2.2, 2.0, 1.5], homes: [1.6, 1.4, 1.0], housebig: [0.9, 0.85, 0.75], houselamp: [2.8, 2.6, 2.1], bedbig: [0.8, 0.8, 0.75], bedlamp: [3.6, 3.2, 2.6], hall: [1.4, 1.3, 1.1], lobby: [1.4, 1.3, 1.1], court: [1.7, 1.5, 1.3], flat: [1.3, 1.2, 1.0], bridge: [1.4, 1.3, 1.1] },

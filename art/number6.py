@@ -25,11 +25,12 @@ BATH = 3.35                                              # where the bathroom st
 UP, ZU, ZE = 3.24, 2.92, 2.12                            # the upstairs floor; where the cabins start; where the upper hull laps over the lower one
 def home(W, F, num=6, dx=2.75, rooms=True):
     f, fe = UP-ZU, UP-ZE; W.static.grp = 0
-    A = Craft(W, F, -5.8, -5.0, 1.1, 1.4, 0, 3.20, r=(1.75, 1.55, .55, 1.25), inside=('deckinl', 'cabinll', 'trim', 'cabinl', 'cabinc'))                 # the bridge
-    B = Craft(W, F, .6, -2.3, 5.4, 6.9, 0, 3.20, r=(.55, .70, 1.5, .55), inside=('deckin', 'cabinhl', 'trim', 'cabinh', 'cabinc'))                        # the companionway
-    C = Craft(W, F, -5.2, .9, 1.1, 6.9, 0, 3.17, r=(.6, .55, .55, 1.6), inside=('deckink', 'cabinkl', 'trim', 'cabink', 'cabinc'))                        # the galley
+    TIN = dict(coat=((.94, 'craftr'), (1.01, 'trim')))
+    A = Craft(W, F, -5.8, -5.0, 1.1, 1.4, 0, 3.20, r=(1.75, 1.55, .55, 1.25), inside=('deckinl', 'cabinll', 'trim', 'cabinl', 'cabinc'), **TIN)          # the bridge
+    B = Craft(W, F, .6, -2.3, 5.4, 6.9, 0, 3.20, r=(.55, .70, 1.5, .55), inside=('deckin', 'cabinhl', 'trim', 'cabinh', 'cabinc'), **TIN)                 # the companionway
+    C = Craft(W, F, -5.2, .9, 1.1, 6.9, 0, 3.17, r=(.6, .55, .55, 1.6), inside=('deckink', 'cabinkl', 'trim', 'cabink', 'cabinc'), **TIN)                # the galley
     D = Craft(W, F, -3.3, -4.0, 1.35, 1.5, ZU, 3.3, r=(1.5, 1.25, .55, .9), c=SLATE, up=True, tuck=.26, fl=f, inside=('deckinb', 'cabinbl', 'trim', 'cabinb', 'cabinc'))
-    P = Craft(W, F, .85, -4.5, 5.9, 1.5, ZU, 3.65, r=(1.35, 1.75, 1.3, .55), up=True, fl=f, inside=('deckinp', 'cabinpl', 'trim', 'cabinp', 'cabinc'))
+    P = Craft(W, F, .85, -4.5, 5.9, 1.5, ZU, 3.65, r=(1.35, 1.75, 1.3, .55), c=HONEY, up=True, fl=f, inside=('deckinp', 'cabinpl', 'trim', 'cabinp', 'cabinc'))
     E = Craft(W, F, -2.9, 1.0, 5.45, 6.95, ZE, ZU+3.3-ZE, r=(1.0, .55, 1.55, 1.6), prof=hullprof(ZU+3.3-ZE, 0, .05, .10, 1.05, sw=.03), fl=fe, dado=fe+.96, inside=('deckin', 'cabinhl', 'trim', 'cabinh', 'cabinc')); E.up = True; E.foot = 0
     # ---------------------------------------------------------------- windows and doors
     nose = (A.on(7, -1.75)-A.Lt, A.on(3, .30)); A.bay(*nose, .58, 2.30, .50, 0, deep=.26)
@@ -49,8 +50,8 @@ def home(W, F, num=6, dx=2.75, rooms=True):
     for x0, y0, x1, y1 in ((-3.2, -4.1, 5.8, 1.5), (-2.8, 1.5, 3.55, 6.8), (3.55, 5.45, 5.3, 6.8), (5.0, 1.5, 5.3, 5.45)): W.cbox(F, (x0+x1)/2, (y0+y1)/2, x1-x0, y1-y0, ZU, UP, 'floor')
     W.floors += [(F, q.p, q.z, q.z+q.H) for q in (A, B, C, D, P)]+[(F, E.p, ZU, ZU+3.3)]
     # ---------------------------------------------------------------- the outside of it
-    low = Ship(A, B, C); low.stripe(.95, .17, 'enam', also=(E, P, D)); low.stripe(.80, .035, 'enam', also=(E, P, D)); low.underlight()
-    A.visor(nose[0]+.10, nose[1]-.10, 2.44, .34, .30, light=.34); P.visor(P.on(0, 1.05), P.on(2, -1.15), f+2.14, .26, .26, c='craftlt', light=.24); D.visor(D.on(0, .95), D.on(2, -.90), f+2.10, .24, .24, c='craftblt', light=.22)
+    low = Ship(A, B, C); low.stripe(1.075, .026, 'craftr', also=(E, P, D)); low.underlight(c='glowwarm')
+    A.visor(nose[0]+.10, nose[1]-.10, 2.44, .34, .30, light=.34); P.visor(P.on(0, 1.05), P.on(2, -1.15), f+2.14, .26, .26, c='craftplt', light=.24); D.visor(D.on(0, .95), D.on(2, -.90), f+2.10, .24, .24, c='craftblt', light=.22)
     for q, t in ((A.on(1, .15), -.10), (A.on(1, -.15), .10)): A.blade(q, .60, 2.28, tilt=t)
     # the captain's cabin stands on one of the legs it landed on
     leg(W, F.sub(5.15, -3.95), ZU+.12)
@@ -91,6 +92,10 @@ def fitout(W, F, num, dx, S, N):
     T = G.sub(-2.35, -2.05); ringrug(W, T, 2.35, ('plusht', 'plushc', 'plushb', 'plushc', 'plusht'), z=0.); booth(W, T); tulip(W, T); supper(W, T.sub(0, 0, 0, .72), 1.0, 0, (58, 90, 121)); BK = T.sub(*ang(1.50, 121), 31, .455); W.add(BK, bevel(box(.40, .30, .055, 'enam'), .01), bevel(box(.36, .32, .05, 'enamc'), .01).rot('z', 8).move(0, 0, .057), bevel(box(.38, .30, .06, 'enamt'), .01).rot('z', -5).move(0, 0, .109)); halo(W, T, 2.84, 1.12, top=A.H-A.cl-.06-.012); [W.add(T.sub(0, 0, i*36+18), box(1.15, .020, .004, 'cabinr', hull=0, line=0).move(1.95, 0, 2.846)) for i in range(10)]
     windowseat(W, G.sub(-2.05, -4.38, 180)); ringtelly(W, G.sub(-4.74, -3.88, 146)); picture(W, G.sub(-5.46, -.70, 90, 1.12), 'photo3', 1.02, .74, 'trim')
     q = niches(W, G.sub(-3.98, .86), 2.05, 2.02, ((-.94, .10, .14, .66, 'enamt'), (.18, .94, .14, .66, 'enamy'), (-.94, -.18, .76, 1.30, 'enamb'), (-.10, .94, .76, 1.30, 'enamt'), (-.94, .94, 1.40, 1.90, 'enaml'))); stock(W, q); W.add(G.sub(-3.95, -2.95, 0), pillow(.46, .42, .13, 'plushy')); W.ccyl(G.sub(-3.95, -2.95), 0, 0, .19, 0, .11, 'low'); W.anchor('tvspot', G, (-3.95, -2.95, .12)); potted(W, G.sub(.20, -3.60, 20), .8, 'enamt')
+    # the curtains were great-grandma's. She said a view was all very well
+    a0, a1 = A.on(7, -1.75)-A.Lt, A.on(3, .30); rod(W, A, a0-.52, a1+.50, 2.445, .115, .021, at_=np.r_[np.linspace(a0-.46, a0-.04, 5), np.linspace(a1+.02, a1+.44, 5)]); drape(W, A, a0-.48, a0+.05, .44, 2.43, gather=0, tie=1.16, off=.115); drape(W, A, a1-.05, a1+.46, .44, 2.43, gather=1, tie=1.16, off=.115)
+    for u, v in ((C.on(7, 1.1), C.on(7, 3.1)), (C.on(5, 2.9), C.on(5, 4.45))): rod(W, C, u-.03, v+.03, 1.79, .05, .009, 'trim', 'trim'); drape(W, C, u, v, 1.23, 1.785, ('curtc', 'curtclt'), off=.05, amp=.018)
+    for q, u, v, z0, z1, c in ((D, D.on(0, .75), D.on(2, -.70), D.fl+.70, D.fl+1.98, ('curtc', 'curtclt')), (P, P.on(0, .85), P.on(2, -.95), P.fl+.66, P.fl+2.02, ('curtb', 'curtblt'))): rod(W, q, u-.36, v+.36, z1+.10, .095, .015); drape(W, q, u-.33, u+.10, z0-.16, z1+.09, c, 0, z0+.42, .095, .025); drape(W, q, v-.10, v+.33, z0-.16, z1+.09, c, 1, z0+.42, .095, .025)
     # ---------------------------------------------------------------- the hall
     B.hoop(5.95)
     stair(W, G.sub(4.30, 1.45)); lockers(W, G.sub(4.84, -.18, -90)); runner(W, G); terminal(W, G.sub(.94, 1.14, 90, 1.36)); [snap(W, G.sub(.94, y, 90, z), w, h, who, bk, a=a) for y, z, w, h, who, bk, a in ((.58, 1.72, .30, .36, (('skin', 0, 1.),), 'enamy', -2), (.60, 1.22, .36, .28, (('skin', -.2, .7), ('petal2', .22, .6)), 'cabinll', 3), (1.72, 1.66, .26, .26, (('sky', 0, 1.),), 'enaml', 2))]

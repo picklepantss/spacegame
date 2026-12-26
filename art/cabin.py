@@ -38,12 +38,26 @@ class Pass(Way):
     def __init__(s, *a, r=.34, **k): super().__init__(*a, **k); s.r = r
     def out(s, g=0., foot=0.): return grow2(rwin(-s.w/2, s.w/2, foot, s.h, s.r, .0, 7), g) if g else rwin(-s.w/2, s.w/2, foot, s.h, s.r, .0, 7)
     def cutter(s): return front(s.out(0, .004), -s.d, s.d, 'trimdk', smooth=50, ink=180).rot('z', s.yaw).move(s.x, s.y, s.z)
-    def line(s, W, F, th=.18, c='trim', wide=.13, lit=False):
+    def line(s, W, F, th=.18, c='bent', wide=.13, lit=False):
         """the frame: a fat ring proud of both faces, a rubber lip, and (where there's no door) a light laid in the top of it"""
         G = F.sub(s.x, s.y, s.yaw, s.z); O = s.out(0, -.12); a = th/2; f = lambda d, y: (lambda q: np.column_stack([q[:, 0], np.full(len(q), y), q[:, 1]]))(grow2(O, d) if d else O); S_ = [(-.012, -a-.030), (.020, -a-.052), (wide-.035, -a-.052), (wide-.008, -a-.038), (wide, -a+.02)]
         for sg in (1, -1): W.add(G, face_(Soup(_q([f(d, y*sg) for d, y in S_]), c, smooth=60, ink=180), sg))
-        W.add(G, inward(Soup(_q([f(-.012, -a-.030), f(-.012, a+.030)]), 'trimdk' if not lit else c, smooth=60, ink=180), O), *([inward(Soup(_q([f(-.018, -.062), f(-.018, .062)], close=False), 'seal', smooth=60, ink=180, hull=0), O).set(line=0)] if not lit else []), box(s.w, th+.10, .018, 'trimdk', hull=0).move(0, 0, -.004).set(line=0))
+        W.add(G, inward(Soup(_q([f(-.012, -a-.030), f(-.012, a+.030)]), 'bentdk' if not lit else c, smooth=60, ink=180), O), *([inward(Soup(_q([f(-.018, -.062), f(-.018, .062)], close=False), 'seal', smooth=60, ink=180, hull=0), O).set(line=0)] if not lit else []), box(s.w, th+.10, .018, 'trimdk', hull=0).move(0, 0, -.004).set(line=0))
         if lit: t = O[2:]; u = grow2(O, -.016)[3:-1]; W.add(G, inward(Soup(_q(np.array([np.column_stack([u[:, 0], np.full(len(u), y), u[:, 1]]) for y in (-.03, .03)]), close=False), 'glowwarm', glow=1, ink=180, hull=0), O).set(line=0)); W.lamp(G, (0, 0, s.h-.3), 2.6, .30)
+def drape(W, q, s0, s1, z0, z1, c=('curta', 'curtalt'), gather=0, tie=None, off=.105, amp=.030, folds=None, pinch=.62):
+    """cloth, hanging. gather: which end it's pushed up to (0 the start, 1 the finish); tie: how high somebody's tied it back"""
+    k = folds or max(3, int(round(abs(s1-s0)/.105))); zs = np.linspace(z0, z1, 11); w = lambda z: 1. if tie is None else 1-pinch*math.exp(-((z-tie)/.26)**2); L = s1-s0
+    def at_(u, d):
+        R = []
+        for z in zs: v = u*w(z) if not gather else 1-(1-u)*w(z); R.append(q.inn(np.column_stack([s0+L*v, np.full(len(u), z), off+d+amp*(1.25-.45*(z-z0)/(z1-z0))*np.cos(u*k*TAU)])))
+        return np.array(R)
+    for i in range(k):
+        u = np.linspace(i/k, (i+1)/k, 7)
+        for d, sg in ((.004, 1), (-.004, -1)): p = _q(at_(u, d), close=False); W.add(q.F, Soup(p if sg < 0 else p[:, ::-1], c[i % len(c)], smooth=70, ink=180, hull=0).set(line=0))
+def rod(W, q, s0, s1, z, off=.105, r=.017, c='bent', ends='bentdk', ring='trim', at_=()):
+    """what it hangs on"""
+    t = np.unique(np.r_[np.linspace(s0, s1, max(3, int((s1-s0)/.12)+1)), q.kinks(s0, s1)]); P = q.inn(np.column_stack([t, np.full(len(t), z), np.full(len(t), off)])); W.add(q.F, tube(P, r, c, 8, smooth=80, ink=180), *[gball(r*2.1, ends, 10, 8).move(*p).set(line=0) for p in (P[0], P[-1])])
+    if len(at_): W.add(q.F, *[gball(1, ring, 8, 6, sq=(r*1.5, r*1.5, r*1.7)).move(*p).set(line=0) for p in q.inn(np.column_stack([at_, np.full(len(at_), z), np.full(len(at_), off)]))])
 def face_(q, sg):
     """turn it to face -y (sg 1) or +y (sg -1), as seen by somebody in the room"""
     n = q.fn(); d = -n[:, 1]*sg+.02*np.sign(-n[:, 1]*sg+1e-9); q.P[d < 0] = q.P[d < 0][:, ::-1]; return q

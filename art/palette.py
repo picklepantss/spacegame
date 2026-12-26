@@ -93,6 +93,7 @@ PAL = dict(
     cabinh='#b2bbc7', cabinhl='#4f8791', cabinl='#bcc5ca', cabinll='#7a93a8', cabink='#bccac8', cabinkl='#8db4b1', cabinb='#86adb8', cabinbl='#4b6f8c', cabinp='#adabce', cabinpl='#8f89b8', cabinw='#a9ccc8', cabinwl='#5fa9a6', cabinc='#9ba7b8', cabinr='#aab4c1', cabinn='#323c5a', cabinck='#a9b5c0',
     plush='#d8614c', plushlt='#e98a6e', plushdk='#b04a40', plusht='#2f8089', plushtlt='#5fb0ad', plushy='#e2a645', plushb='#5d86a6', plushl='#9d97c8', plushc='#e8dfcf', plushn='#3b4a72', shelfin='#b07d58', shelfindk='#8c6044', chalk='#a8a697',
     rmcream='#cfc7b0', rmcreamdk='#aea58d', rmmint='#9dc0b1', rmmintdk='#789c8e', rmblue='#8faac2', rmbluedk='#6c879f', rmlilac='#aba6cd', rmlilacdk='#8782a9', rmrose='#c99b95', rmrosedk='#a47872', rmsage='#aab795', rmsagedk='#869371', rmteal='#6aa5a4', rmtealdk='#4b8282', rmgrey='#b2bbc1', rmgreydk='#8c959c', rmochre='#cfa763', rmochredk='#a98344', tuft='#6fa060', tuftlt='#85b56f', cabing='#a4bccc',
+    craftp='#e0a75f', craftplt='#efc283', craftpdk='#ab7b42', craftr='#b8573f', craftrlt='#cf7357', craftrdk='#8c3f30', bent='#a96f46', bentlt='#c58e61', bentdk='#7c4e31', curta='#d9973b', curtalt='#ebb562', curtb='#c4604c', curtblt='#dc7f69', curtc='#6e9f95', curtclt='#8fbcb0', skcream='#c0674b', skbutter='#ad5a39', skpeach='#9c4a43', skrose='#874460', sklilac='#5b4a80', sksky='#e9d9b4', skmint='#3f7c69', skpista='#6e783e', skgrey='#7b6a63', paperline='#c9a878',
 )
 NAMES = list(PAL)
 IDX = {n: i for i, n in enumerate(NAMES)}

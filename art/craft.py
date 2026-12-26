@@ -14,7 +14,7 @@ import shapely
 from shapely.ops import unary_union
 from shapely.geometry import LineString, MultiLineString, Point, Polygon
 
-SILVER = ('craftdk', 'craft', 'craftlt'); SLATE = ('craftbdk', 'craftb', 'craftblt'); RUSTY = ('craftodk', 'crafto', 'craftolt')
+SILVER = ('craftdk', 'craft', 'craftlt'); SLATE = ('craftbdk', 'craftb', 'craftblt'); RUSTY = ('craftodk', 'crafto', 'craftolt'); HONEY = ('craftpdk', 'craftp', 'craftplt')
 DATUM = 2.38                                             # everything lines up here: door heads and window heads below it, the light laid in the ceiling above it
 
 def hullprof(H, foot=.22, tuck=.22, belly=.36, top=1., rz=None, sw=.06, n=7):
@@ -28,10 +28,13 @@ def ribbon(P, w):
 
 class Craft(Soft):
     """inside: floor, the panel you can kick, the line on top of it, wall, ceiling"""
-    def __init__(s, W, F, x0, y0, x1, y1, z, H, r=1.4, c=SILVER, inside=('hhfloor', 'hhlow', 'trim', 'hhwall', 'hhceil'), prof=None, cove=.50, dado=1.02, foot='seal', up=False, tuck=None, **k):
-        s.dado, s.cove, s.footc = dado+(0 if up else 0), cove, foot; s.holes = []; s.five = inside; s.up = up; prof = prof or (hullprof(H, 0, .70 if tuck is None else tuck, .62, 1.05, sw=.05) if up else hullprof(H, tuck=.22 if tuck is None else tuck)); s.foot = 0 if up else prof[1][0]
+    def __init__(s, W, F, x0, y0, x1, y1, z, H, r=1.4, c=SILVER, inside=('hhfloor', 'hhlow', 'trim', 'hhwall', 'hhceil'), prof=None, cove=.50, dado=1.02, foot='seal', up=False, tuck=None, coat=None, **k):
+        s.dado, s.cove, s.footc = dado+(0 if up else 0), cove, foot; s.coat = coat; s.holes = []; s.five = inside; s.up = up; prof = prof or (hullprof(H, 0, .70 if tuck is None else tuck, .62, 1.05, sw=.05) if up else hullprof(H, tuck=.22 if tuck is None else tuck)); s.foot = 0 if up else prof[1][0]
         super().__init__(W, F, rect(x0, y0, x1, y1, r if isinstance(r, (tuple, list)) else (r,)*4), z, H, c, prof, own=True, inside=(inside[0], inside[3], inside[4]), **k)
-    def body(s): R = [s.ringat(o, z) for z, o in s.prof]; return loft(R, [s.footc if s.foot and z < s.foot-1e-6 else s.c[1] for z, _ in s.prof[:-1]], smooth=50, ink=180)
+    def body(s):
+        """coat: ((up to this high, this colour), ...) and then whatever colour it's supposed to be. Every ship on the lane is painted like an old bus"""
+        zs, os = zip(*s.prof); H = sorted({*zs, *[h for h, _ in s.coat or ()]}); R = [s.ringat(float(np.interp(z, zs, os)), z) for z in H]
+        return loft(R, [s.footc if s.foot and z < s.foot-1e-6 else next((c for h, c in s.coat or () if z < h-1e-6), s.c[1]) for z in H[:-1]], smooth=50, ink=180)
     def cavity(s, g=0.):
         """a room that turns over at the top. The walls stand up straight, whatever the hull is doing"""
         fl, low, line, wall, top = s.five; z0, z1 = s.fl-g, s.H-s.cl; R = s.cove; d = s.dado; zs = [z0, d, d+.045, z1-R-.02, *[z1-R+(R+g)*math.sin(t) for t in np.linspace(0, math.pi/2, 7)]]; of = [0]*4+[-(R+g)*(1-math.cos(t)) for t in np.linspace(0, math.pi/2, 7)]

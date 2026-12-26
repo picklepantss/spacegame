@@ -118,11 +118,38 @@ def spiral2(W, F, z1, r=1.15, turns=1.75, n=26):
 # ------------------------------------------------------------------ buildings
 TONES = ('', 'cream', 'mint', 'blue', 'lilac', 'rose', 'sage', 'teal', 'grey', 'ochre'); HUE = {1: 'sage', 2: 'lilac', 3: 'rose', 4: 'blue', 5: 'mint', 6: 'grey', 7: 'ochre', 8: 'teal', 9: 'grey', 10: 'cream', 11: 'blue', 12: 'lilac', 13: 'mint', 14: 'rose', 21: 'sage'}; W.tones = {}
 WARM = ('cream', 'rose', 'ochre', 'sage')
+COATS = {1: [(.98, 'skmint'), (1.05, 'trim')], 2: [(.90, 'sklilac'), (.97, 'trim')], 3: [(1.02, 'skcream'), (1.09, 'trim')], 4: [(2.95, 'sksky')], 5: [(.95, 'skmint'), (1.02, 'trim'), (2.92, 'hwmint'), (5.84, 'hwcream'), (12, 'hwbutter')], 7: [(1.25, 'skbutter'), (1.32, 'trim')], 8: [(.92, 'skmint'), (.99, 'trim')],
+         9: [(.98, 'skcream'), (1.05, 'trim')], 10: [(.90, 'skpeach'), (.97, 'trim'), (2.70, 'hwpeach'), (12, 'hwcream')], 11: [(1.20, 'sksky'), (1.27, 'trim')], 12: [(1.32, 'sklilac'), (1.39, 'trim')], 13: [(1.06, 'skpista'), (1.13, 'trim')], 14: [(2.66, 'skrose')], 21: [(.80, 'skcream'), (.87, 'trim')]}
+HULLS = [IDX[n] for n in ('hwcream', 'hwbutter', 'hwpeach', 'hwrose', 'hwlilac', 'hwsky', 'hwmint', 'hwpista')]
+def masked(q, h):
+    """cut a wall in two at this height, as clean as masking tape"""
+    z = q.P[..., 2]-h; z[np.abs(z) < 1e-6] = 0; x = np.isin(q.c, HULLS) & (z.min(1) < 0) & (z.max(1) > 0); k = np.nonzero(x)[0]
+    if not len(k): return
+    P, c, N = [], [], []; has = q.N is not None
+    for i in k:
+        p, d, n = q.P[i], z[i], q.N[i] if has else np.zeros((3, 3)); up, dn = [], []
+        for a in range(3):
+            b = (a+1) % 3
+            if d[a] >= 0: up.append((p[a], n[a]))
+            if d[a] <= 0: dn.append((p[a], n[a]))
+            if d[a]*d[b] < 0: u, v = (a, b) if tuple(p[a]) < tuple(p[b]) else (b, a); t = d[u]/(d[u]-d[v]); e = p[u]+(p[v]-p[u])*t; e[2] = h; m = n[u]+(n[v]-n[u])*t; up.append((e, m)); dn.append((e, m))
+        for g in (up, dn):
+            for j in range(1, len(g)-1): P.append([g[0][0], g[j][0], g[j+1][0]]); N.append([g[0][1], g[j][1], g[j+1][1]]); c.append(q.c[i])
+    keep = ~x; q.P = np.concatenate([q.P[keep], np.array(P)]); q.c = np.concatenate([q.c[keep], np.array(c)])
+    if has: q.N = np.concatenate([q.N[keep], np.array(N)])
+def repaint(parts, z0, spec):
+    """two tins of paint and a strip of something shiny where they meet"""
+    for q in parts:
+        if not np.isin(q.c, HULLS).any(): continue
+        for h, _ in spec: masked(q, z0+h)
+        m = np.isin(q.c, HULLS); zc = q.P[..., 2].mean(1)-z0; was = q.c.copy(); lo = -99.
+        for h, c in spec: q.c[m & (zc >= lo) & (zc < h)] = IDX[c]; lo = h
 def lived(n, f, *a):
     """build somebody's house, and then paint the inside of it a colour they'd like. The rooms that weren't going to be that colour get one that goes with it"""
     k, w = len(W.static.parts), W.nwin; o = f(*a); lut = np.arange(len(IDX)); h = HUE[n]; t = 'rm'+h
     for was, now in dict(wallin=t, wallin2=t+'dk', wallrose='rmrose' if h != 'rose' else 'rmlilac', wallmint='rmmint' if h != 'mint' else 'rmblue', wallcream='rmcream' if h != 'cream' else 'rmsage', ceilin='rmcream' if h in WARM else 'rmgrey', floorin='floorin' if h in WARM else 'deckinl', floorin2='floorin2' if h in WARM else 'deckin').items(): lut[IDX[was]] = IDX[now]
     for q in W.static.parts[k:]: q.c = lut[q.c]
+    if n in COATS: repaint(W.static.parts[k:], a[1].o[2], COATS[n])
     W.tones.update({i: TONES.index(HUE[n]) for i in range(w, W.nwin)}); return o
 soften(PR, CREAM, awning=(lambda f: lambda W, F, x, w, z, c, c2, d=1.05, n=7: f(W, F, x, w, z, {'edge': 'sheet', 'awnred': 'coral'}.get(c, c), c2, 1.25, 1))(PR.awning)); A_, B_, C_ = lived(21, PR.row, W, ROW); W.anchor('room21', ROW, (0, 0, 3)); skirt(W, ROW, [A_]); halt2(W, ROW.sub(3.0, 1.55)); spiral2(W, ROW.sub(6.75, 1.0, 40), 8.95)
 def shop2(W, F):
