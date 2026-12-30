@@ -34,17 +34,19 @@ export class Mine extends Kart {
   whirr(dt: number) { this.spin = damp(this.spin, 3 + this.speed * 5, 3, dt); if (this.blades) this.blades.rotation.z += this.spin * dt; if (this.helm && this.bits.helm) this.helm.rotation.z = -this.steer * 1.0; else if (this.helm) this.helm.rotation.y = -this.steer * 0.22 }
 }
 
+/** whatever it is they're sitting in, as far as sitting goes */
+export type Ride = Pick<Kart, 'speed' | 'slide' | 'steer' | 'shake' | 'boost' | 'g' | 'body'>
 /** somebody in a seat. Works for Ham and for anybody else with a bottom */
 export class Rider {
   private lean = 0; private nod = 0; private up = 0; /** both arms in the air, for a bit */ cheer = 0; look = 0
   constructor(public a: Biped, public seat: Seat) {}
   /** before they're posed: where everything ought to be */
-  pose(k: Kart, dt: number) {
+  pose(k: Ride, dt: number) {
     const a = this.a, s = this.seat, v = Math.min(1, k.speed / 9); this.cheer = Math.max(0, this.cheer - dt); this.up = damp(this.up, this.cheer > 0 ? 1 : 0, 10, dt); this.lean = damp(this.lean, (k.slide ? k.slide * 11 : k.steer * 7) * v, 7, dt); this.nod = damp(this.nod, k.shake * 60, 18, dt)
     a.speed = 0; a.grounded = true; a.turn = 0; a.sit = s.stand ? 0 : 1; a.seat = { h: s.h, z: 0, knee: s.knee ?? 0.06, spread: s.spread ?? 0.08, feet: s.feet, swing: 0 }; a.posture.side = this.lean; a.posture.lean = (k.boost > 0 ? -9 : 3 + v * 4) + this.nod * 0.6; a.posture.neck = -this.nod; a.posture.chest = 0; a.posture.hip = 0
     const g = s.grip; if (g) { const t = -k.steer * 0.9, y0 = g.y - s.h, u = this.up; for (const [q, m] of [['L', 1], ['R', -1]] as const) { const x = Math.cos(t) * m * g.w, y = Math.sin(t) * m * g.w * 0.8, H = V(x, y0 - 0.20 + y * 0.8, g.z - y * 0.5), W = V(m * 0.26, 0.42 + Math.sin(a.time * 14 + m) * 0.05, 0.10); a.reach[q] = { p: H.lerp(W, u), w: 1, pole: V(m, -0.8 + u * 0.4, -0.35) } } }
     this.look = clamp(-k.steer * 0.42 - k.slide * 0.25, -0.7, 0.7); return this.look
   }
   /** after: on the seat, whichever way up it is */
-  sit(k: Kart) { const r = this.a.root, s = this.seat, b = k.body; k.g.updateMatrixWorld(true); r.position.copy(b.localToWorld(s.at.clone())); b.getWorldQuaternion(r.quaternion) }
+  sit(k: Ride) { const r = this.a.root, s = this.seat, b = k.body; k.g.updateMatrixWorld(true); r.position.copy(b.localToWorld(s.at.clone())); b.getWorldQuaternion(r.quaternion) }
 }

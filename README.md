@@ -93,3 +93,9 @@ A tube ride from Perigee Lane: a lobby with a café, a glass lift, the eighth fl
 - `viewer.html?m=ham&mode=walk&yaw=30` shows one character.
 - `gallery.html?f=robots` shows the loose models in a file.
 - `look.html?eye=x,y,z&at=x,y,z` shows the town from any point.
+
+### Race the planets
+
+The other button on the title screen. Eight neighbours in whatever they could find with wheels on, four roads out among the planets, silly things in boxes, and a cup that used to be a fruit bowl. It's all in `src/gp/`: `roads.ts` lays the roads, `courses.ts` is what's beside them, `drivers.ts` is who's racing, `items.ts` is what's in the boxes, `racer.ts` is how it drives. It keeps its own scores and never touches the story.
+
+Arrows or A/D steer, Space hops (hold it round a corner to slide), Shift uses whatever was in the box. On a phone: slide a thumb, tap Hop, tap the box. It goes by itself.
