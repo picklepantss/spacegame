@@ -24,6 +24,7 @@ export class Sound {
   }
   /** a wooden box meeting something that wasn't going anywhere */
   bonk(k: number, p?: THREE.Vector3) { this.tone(170 + 60 * k, 62, 0.13, 'square', 0.05 + k * 0.10, p); this.tone(320, 120, 0.10, 'triangle', 0.06 + k * 0.10, p); this.puff(520, 1.2, 0.12, 0.35 + k * 0.7, p); if (k > 0.55) this.tone(720, 690, 0.25, 'sine', 0.05, p, 0.03) }
+  beepAt(f: number, dur = 0.2) { this.tone(f, f, dur, 'square', 0.07); this.tone(f * 2, f * 2, dur, 'triangle', 0.05) }
   whoosh(k: number, p?: THREE.Vector3) { this.puff(700, 0.8, 0.5, 0.5 + k * 0.4, p); this.puff(1900, 0.7, 0.35, 0.35, p, 'bandpass', 0.05); this.tone(180, 620 + 200 * k, 0.32, 'sawtooth', 0.045, p) }
   /** what it's got for an engine. v: how fast, body: a fan (0) or a hundred and forty years of yeast (1), skid: is it going sideways? */
   motor(v: number, body: number, skid: number) {
@@ -99,6 +100,7 @@ export class Sound {
   clunk(p: THREE.Vector3) { this.tone(120, 60, 0.12, 'square', 0.12, p); this.puff(500, 2, 0.12, 0.9, p); this.tone(170, 90, 0.1, 'square', 0.08, p, 0.2); this.puff(900, 2, 0.1, 0.7, p, 'bandpass', 0.2) }
   /** small noises that belong to somebody's body language */
   act(what: string, p?: THREE.Vector3) {
+    if (what === 'burp') { this.tone(120, 74, 0.34, 'sawtooth', 0.12, p); this.tone(96, 60, 0.30, 'square', 0.07, p, 0.02); this.puff(300, 1.5, 0.3, 0.8, p); return }
     if (what === 'scrape') { this.puff(1300, 1.2, 0.5, 0.5, p); this.puff(700, 2, 0.4, 0.35, p) } else if (what === 'drip') this.tone(1500, 900, 0.09, 'sine', 0.09, p); else if (what === 'whistle') { [[1180, 0], [1320, 0.17], [1050, 0.36]].forEach(([f, d]) => this.tone(f, f * 1.03, 0.15, 'sine', 0.05, p, d)) }
     else if (what === 'steam') this.puff(3000, 0.7, 0.55, 0.075, p); else if (what === 'gasp') { this.puff(2400, 0.8, 0.22, 0.7, p); this.tone(500, 900, 0.16, 'triangle', 0.08, p) } else if (what === 'wind') this.tone(180, 420, 0.4, 'triangle', 0.07, p); else if (what === 'zip') { this.puff(1800, 0.6, 0.3, 1, p); this.tone(300, 1300, 0.18, 'sawtooth', 0.05, p) } else if (what === 'burst') { this.puff(900, 0.9, 0.16, 1.2, p); this.tone(240, 130, 0.14, 'square', 0.07, p) }
     else if (what === 'crunch') { for (const d of [0, 0.11, 0.22]) setTimeout(() => this.puff(2100, 2.5, 0.05, 0.7, p), d * 1000) } else if (what === 'stomp') { this.tone(110, 50, 0.12, 'sine', 0.22, p); this.puff(500, 1, 0.09, 0.8, p) } else if (what === 'clap') this.puff(1700, 1.4, 0.06, 1, p);

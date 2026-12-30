@@ -86,7 +86,7 @@ export class Perigee extends Place {
   used(s: Spot) { this.street.pal.used(s.id, s.who) }
   arrive() { this.street.pal.arrive() } sent() { this.ends.sent() } landed() { this.ends.landed() }
   leave() { this.folk.leave(); this.guests.leave(); this.street.leave(); this.kin.leave(); super.leave() }
-  hushed(n: Npc) { return this.street.hushed(n) }
+  hushed(n: Npc) { return !!this.game.karts?.race || this.street.hushed(n) }
   /** at home, with the wall between him and the lane. The window doesn't count */
   get lofty() { return !!this.sat?.in }
   get shutIn() { return !!this.sat?.in || !!this.home?.in && this.game.player.seat?.how !== 'lean' }
