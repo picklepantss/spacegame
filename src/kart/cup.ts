@@ -9,6 +9,7 @@ import { Course, HOUSES, PARADE, Plan } from './course'
 import type { Karting } from './karting'
 import type { Result } from './race'
 import { nth } from './hud'
+import type { Streets } from '../world/streets'
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
 export type Step = 'crate' | 'practice' | 'wheels' | 'houses' | 'tricks' | 'pizza' | 'parade' | 'dolores' | 'final' | 'champion'
@@ -18,14 +19,26 @@ const ALL = ['early', 'duo', 'nib']
 
 /** somewhere to drive to */
 class Ring {
-  g = new THREE.Group(); private a: THREE.Mesh; private b: THREE.Mesh; private t = 0; private up = 0; on = false; p = V()
+  g = new THREE.Group(); private a: THREE.Mesh; private b: THREE.Mesh; private t = 0; private up = 0; on = false; moved = false; p = V()
   constructor(to: THREE.Object3D, public r = 1.7) {
     const flat_ = (o: THREE.BufferGeometry, c: string, k: number) => { const m = new THREE.Mesh(o, new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: k, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.renderOrder = 3; this.g.add(m); return m }
     flat_(new THREE.CircleGeometry(r, 40), '#ffb01f', 0.16); this.a = flat_(new THREE.RingGeometry(r - 0.13, r, 48), '#ffd24a', 0.95); this.b = flat_(new THREE.RingGeometry(r - 0.10, r, 48), '#ff8a1f', 0.8); this.g.visible = false; to.add(this.g)
   }
-  put(p: THREE.Vector3 | null) { this.on = !!p; if (p) { this.p.copy(p); this.g.position.copy(p); this.g.position.y += 0.05 } }
+  put(p: THREE.Vector3 | null) { this.on = !!p; if (p) { this.moved = true; this.p.copy(p); this.g.position.copy(p); this.g.position.y += 0.05 } }
   update(dt: number) { this.t += dt; this.up = damp(this.up, this.on ? 1 : 0, 8, dt); this.g.visible = this.up > 0.02; this.g.scale.setScalar(this.up); const k = (this.t * 0.8) % 1; this.b.scale.setScalar(1 - k * 0.75); (this.b.material as THREE.MeshBasicMaterial).opacity = 0.85 * (1 - k); void this.a }
   has(q: THREE.Vector3) { return this.on && Math.hypot(q.x - this.p.x, q.z - this.p.z) < this.r && Math.abs(q.y - this.p.y) < 1.5 }
+}
+/** the way there, by road */
+class Trail {
+  private m: THREE.InstancedMesh; private q = new THREE.Object3D(); private pts: THREE.Vector3[] = []; private readT = 0; private t = 0; private on = 0
+  constructor(to: THREE.Object3D, private S: Streets, private y: (p: THREE.Vector3) => number) { const g = new THREE.CircleGeometry(0.17, 14); g.rotateX(-Math.PI / 2); this.m = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ color: '#ffd24a', transparent: true, opacity: 0.95, depthWrite: false }), 14); this.m.frustumCulled = false; this.m.renderOrder = 3; this.m.visible = false; to.add(this.m) }
+  /** where to look, if you're here and it's there */
+  to(a: THREE.Vector3, b: THREE.Vector3 | null, dt: number): THREE.Vector3 | null {
+    this.t += dt; this.readT -= dt; const round = !!b && this.S.which(a) !== this.S.which(b) && flat(a, b) > 12; this.on = damp(this.on, round ? 1 : 0, 6, dt); this.m.visible = this.on > 0.02; if (!b) return null
+    if (round && this.readT < 0) { this.readT = 0.25; let L = this.S.between(a, b); /* not back to go forwards */ while (L.length > 2 && flat(L[0], a) + 0.01 > flat(L[1], a) - 0.4) L = L.slice(1); const out: THREE.Vector3[] = []; let from = a.clone(), left = 2.4; for (const p of [...L, b]) { let d = flat(from, p); while (d > left && out.length < 14) { const q = from.clone().lerp(p, left / d); out.push(q); from = q; d = flat(from, p); left = 1.7 } left -= d; if (left < 0.1) left = 0.1; from = p.clone(); if (out.length >= 14) break } for (const p of out) p.y = this.y(p) + 0.05; this.pts = out }
+    if (this.m.visible) for (let i = 0; i < 14; i++) { const p = this.pts[i], q = this.q; if (p) q.position.copy(p); q.scale.setScalar(p ? this.on * (0.75 + 0.55 * Math.max(0, Math.sin(this.t * 6 - i * 0.9))) * Math.min(1, i * 0.4 + 0.4) : 0); q.updateMatrix(); this.m.setMatrixAt(i, q.matrix); this.m.instanceMatrix.needsUpdate = true }
+    return round ? this.pts[Math.min(5, this.pts.length - 1)] ?? b : b
+  }
 }
 /** a wheel, with plans of its own */
 class Runaway {
@@ -39,10 +52,10 @@ class Runaway {
 }
 
 export class Cup {
-  step: Step; private ring: Ring; busy = false; private t = 0; private runaways: Runaway[] = []; private aim: THREE.Vector3 | null = null; private words = ''; private showT = 0; private act: ((dt: number) => void) | null = null; private tries: number; private nag = 14; private idle = 0; private line = 0
+  step: Step; private ring: Ring; private trail: Trail; busy = false; private t = 0; private runaways: Runaway[] = []; private aim: THREE.Vector3 | null = null; private words = ''; private showT = 0; private act: ((dt: number) => void) | null = null; private tries: number; private nag = 14; private idle = 0; private line = 0
   private houses: Course; private parade: Course; private boxes: THREE.Object3D[] = []; private bread: Dough | null = null; private away_ = false; private doors = {}
   constructor(public K: Karting) {
-    const D = K.game.diary, col = K.lane.town.col, y = (x: number, z: number) => col.ground(x, z); this.step = D.get<Step>('cup', 'crate'); this.tries = D.get('cup.tries', 0); this.ring = new Ring(K.g); this.houses = new Course(HOUSES, y); this.parade = new Course(PARADE, y); const tape = (p: THREE.Vector3) => { p.y = K.road.floor(p, 0.4); return K.road.clear(p, 0.5, 0.24) }; this.houses.measure(tape); this.parade.measure(tape)
+    const D = K.game.diary, col = K.lane.town.col, y = (x: number, z: number) => col.ground(x, z); this.step = D.get<Step>('cup', 'crate'); this.tries = D.get('cup.tries', 0); this.ring = new Ring(K.g); this.trail = new Trail(K.g, K.lane.streets, p => col.floor(V(p.x, p.y + 0.5, p.z), 0.6)); this.houses = new Course(HOUSES, y); this.parade = new Course(PARADE, y); const tape = (p: THREE.Vector3) => { p.y = K.road.floor(p, 0.4); return K.road.clear(p, 0.5, 0.24) }; this.houses.measure(tape); this.parade.measure(tape)
   }
   /** once everybody's in the street */
   begin() { if (this.K.mine.bits.oomph) this.bread = this.K.lane.cast.dough[0]; void this.enter(true) }
@@ -85,18 +98,19 @@ export class Cup {
 
   // ---------------------------------------------------------------- every frame
   update(dt: number) {
-    const K = this.K, G = this.G, m = K.mine; this.t += dt; this.ring.update(dt); if (K.race) { this.H.mark(null); return }
+    const K = this.K, G = this.G, m = K.mine; this.t += dt; this.ring.update(dt); if (K.race) { this.H.mark(null); this.trail.to(m.pos, null, dt); return }
     this.showT -= dt; if (this.showT < 0) this.H.goal(''); const P = G.player, inside = K.lane.shutIn || K.lane.town.indoor(P.pos)
     // where to look
-    let to = this.step === 'crate' ? m.pos : this.aim; if (to && !K.on && this.step !== 'dolores') to = m.pos; if (this.runaways.length) { const near = this.runaways.filter(r => !r.got).sort((a, b) => flat(a.pos, m.pos) - flat(b.pos, m.pos))[0]; to = near?.pos ?? null; if (!K.on) to = m.pos } this.H.mark(inside || G.mode !== 'play' || this.quiet ? null : to, G.rig.cam, P.pos); this.idle = P.vel.lengthSq() < 0.01 && !K.on ? this.idle + dt : 0
+    let to = this.step === 'crate' ? m.pos : this.aim; if (to && !K.on && this.step !== 'dolores') to = m.pos; if (this.runaways.length) { const near = this.runaways.filter(r => !r.got).sort((a, b) => flat(a.pos, m.pos) - flat(b.pos, m.pos))[0]; to = near?.pos ?? null; if (!K.on) to = m.pos } const far = to && P.pos.distanceTo(to), hide = inside || G.mode !== 'play'; const via = this.trail.to(P.pos, hide ? null : to, dt); this.H.mark(via, G.rig.cam, P.pos, far ?? 0); this.idle = P.vel.lengthSq() < 0.01 && !K.on ? this.idle + dt : 0
     this.act?.(dt); if (this.busy || G.mode !== 'play') return
     if (this.step === 'crate') { if (!inside && flat(P.pos, m.pos) < 5.2 && !this.away_) { this.away_ = true; void this.hello() } if (K.on) { G.diary.first('kart.first'); this.set('practice'); this.lessons() } return }
-    if (K.on && this.ring.has(m.pos)) { const go = this.starts[this.step]; if (go) { this.busy = true; this.ring.put(null); void go().catch(e => console.error(e)).finally(() => (this.busy = false)) } return }
+    /* one that turns up underneath you doesn't count till you've been away and come back, or got out and in */ const here = this.ring.has(m.pos); if (this.ring.moved) { this.ring.moved = false; this.armed = !K.on || !here } if (!here || !K.on) this.armed = true
+    if (K.on && here && this.armed) { const go = this.starts[this.step]; if (go) { this.busy = true; this.ring.put(null); void go().catch(e => console.error(e)).finally(() => (this.busy = false)) } return }
     // on foot, on the spot where a kart ought to be
     if (!K.on && this.ring.has(P.pos) && (this.nag -= dt) < 12) { this.nag = 30; this.H.hint(this.step === 'dolores' ? 'Bring the kart round for her' : 'You\u2019ll want the kart for this', 3) }
   }
-  private quiet = false
   private async hello() { await this.talk([['early', 'HAM! Ham. Look. LOOK what I found.', 'excited'], ['early', 'It\u2019s a CRATE. With WHEELS on.', 'amazement'], ['early', 'It\u2019s yours. I\u2019ve got this one. It came with a hole.', 'proud'], ['early', 'Get IN! The Cup\u2019s TODAY!', 'excited']]) }
+  private armed = true
   private lessons() { const t = this.G.input.touch; this.H.hint(t ? 'Push the way you want to go. Pull back to stop' : '<kbd>W</kbd> go &nbsp; <kbd>A</kbd> <kbd>D</kbd> steer &nbsp; <kbd>S</kbd> stop', 6) }
 
   private starts: Partial<Record<Step, () => Promise<void>>> = {
@@ -110,7 +124,7 @@ export class Cup {
       await this.G.wait(0.5); await this.fit('moon', 'Moon wheels!', this.slideHelp()); this.set('houses')
     },
     houses: async () => {
-      const r = await this.race(HOUSES, ALL, 0.93, { laps: 4, hint: this.slideHelp() }); const ok = r.place <= 2; if (!ok) return this.again(r); this.G.diary.did('kart.heat1'); this.after(); this.set('tricks'); void this.talk([['nib', 'Hmph. You\u2019re steering with STRING.', 'suspicious'], ['nib', 'I\u2019ve got a real steering wheel. It came off a ferry.', 'smug'], ['nib', 'You can have it if you do something COOL.', 'mischievous']])
+      const r = await this.race(HOUSES, ALL, 0.905, { laps: 4, hint: this.slideHelp() }); const ok = r.place <= 2; if (!ok) return this.again(r); this.G.diary.did('kart.heat1'); this.after(); this.set('tricks'); void this.talk([['nib', 'Hmph. You\u2019re steering with STRING.', 'suspicious'], ['nib', 'I\u2019ve got a real steering wheel. It came off a ferry.', 'smug'], ['nib', 'You can have it if you do something COOL.', 'mischievous']])
     },
     tricks: async () => {
       const K = this.K, G = this.G; this.ramps(); let n = 0; const N = 3, say = () => { this.words = `Do tricks for Nib <b>${n} of ${N}</b>`; this.showT = 1e9; this.H.goal(this.words) }; say(); this.aim = null
@@ -130,14 +144,14 @@ export class Cup {
       void this.talk([['nino', hot === 4 ? 'ALL hot? All FOUR? I am going to sit down. No! I\u2019m not! You have the chair!' : 'They RANG me! To say THANK you! Nobody rings to say thank you!', 'delighted']]); await G.wait(1.5); await this.fit('armchair', 'Nino\u2019s good armchair!', 'It\u2019s heavy. Now THEY bounce off YOU'); this.set('parade')
     },
     parade: async () => {
-      const r = await this.race(PARADE, ALL, 0.955, { laps: 3, hint: 'Hop at the top of a ramp for a trick, and a push when you land' }); if (r.place > 2) return this.again(r); this.G.diary.did('kart.heat2'); this.after(); this.set('dolores')
+      const r = await this.race(PARADE, ALL, 0.925, { laps: 3, hint: 'Hop at the top of a ramp for a trick, and a push when you land' }); if (r.place > 2) return this.again(r); this.G.diary.did('kart.heat2'); this.after(); this.set('dolores')
       void this.talk([['early', 'You\u2019re in the FINAL! Against HER!', 'amazement'], ['early', 'Her kart does a hundred and it\u2019s got CURTAINS.', 'panicked'], ['early', 'You need something with\u2026 OOMPH.', 'proud'], ...(this.G.quest.done ? [] : [['early', 'What\u2019s the gassiest thing you KNOW?', 'curious'] as Says])] as Says[]); await this.K.trail('early')
     },
     dolores: async () => {
       const K = this.K, G = this.G, d = K.lane.cast.dough[0]; void this.talk([['dolores', 'I hear you need gas.', 'smug'], ['dolores', 'Darling, I\u2019m SOURDOUGH.', 'proud']]); await G.wait(3.4); const from = d.pos.clone(); await this.fit('oomph', 'Dolores!', this.G.input.touch ? 'Collect fizz, then press the <b>lightning button</b>' : 'Collect fizz, then press <kbd>Shift</kbd>', () => { this.bread = d; void from }); this.set('final'); void this.talk([['dolores', 'Oh, it\u2019s WARM in here. Oh, I\u2019m RISING.', 'delighted']])
     },
     final: async () => {
-      void this.talk([['vander', 'Hammond. You\u2019ve brought\u2026 bread.', 'suspicious'], ['dolores', 'She\u2019s brought a RUG.', 'smug']]); await this.G.wait(3.6); const r = await this.race(null, ['vander', ...ALL], 0.985, { laps: 2, hint: 'It floats a bit, out here. Hold your nerve' }); if (r.place > 1) return this.again(r); const first = this.G.diary.first('kart.cup'); this.after(); this.set('champion'); if (first) await this.ceremony()
+      void this.talk([['vander', 'Hammond. You\u2019ve brought\u2026 bread.', 'suspicious'], ['dolores', 'She\u2019s brought a RUG.', 'smug']]); await this.G.wait(3.6); const r = await this.race(null, ['vander', ...ALL], 0.945, { laps: 2, hint: 'It floats a bit, out here. Hold your nerve' }); if (r.place > 1) return this.again(r); const first = this.G.diary.first('kart.cup'); this.after(); this.set('champion'); if (first) await this.ceremony()
     },
     champion: async () => { const n = [HOUSES, PARADE, null][this.pick]; const r = await this.race(n, n ? ALL : ['vander', ...ALL], 1.0 + this.pick * 0.01, { laps: n === HOUSES ? 4 : n ? 3 : 2 }); void r; this.after(); this.free() },
   }
@@ -172,5 +186,5 @@ export class Cup {
   }
   private async ceremony() { const G = this.G; await G.wait(0.5); void this.talk([['vander', 'Well DONE, Hammond. I shall have the shelf taken down.', 'happy'], ['vander', '\u2026Same time tomorrow?', 'smug'], ['early', 'WE WON! I didn\u2019t DO anything! WE WON!', 'excited'], ['dolores', 'I\u2019d like to thank the yeast.', 'proud']]); this.K.trophy(true); G.sound.fanfare(); this.K.me.cheer = 5; for (let i = 0; i < 24; i++) { G.fx.star(this.K.mine.pos.clone().add(V(rnd(-1.6, 1.6), rnd(0.4, 2.4), rnd(-1.6, 1.6))), 0.2); await G.wait(0.09) } }
   /** it's all his now. Anywhere, any time, against anybody */
-  private free(first = false) { this.K.trophy(true); if (!first) this.H.hint('The Cup is yours. Every start line in town is open', 6); const spots: [THREE.Vector3, number, string][] = [[this.at(this.houses.at(-3)), 0, 'Round the Houses'], [this.at(this.parade.at(-6)), 1, 'The Parade'], [this.at(V(0, 0, 11.6)), 2, 'The Ring Road']]; this.words = 'Champion of the Perigee Cup. Every start line is open'; this.showT = 0; this.aim = null; this.act = () => { const p = this.K.mine.pos, n = [...spots].sort((a, b) => flat(a[0], p) - flat(b[0], p))[0]; if (n[1] !== this.pick || !this.ring.on) { this.pick = n[1]; this.ring.put(n[0]) } if (this.ring.has(p) && this.K.on) this.H.hint(n[2] + '!', 2) } }
+  private free(first = false) { let told = true; this.K.trophy(true); if (!first) this.H.hint('The Cup is yours. Every start line in town is open', 6); const spots: [THREE.Vector3, number, string][] = [[this.at(this.houses.at(-3)), 0, 'Round the Houses'], [this.at(this.parade.at(-6)), 1, 'The Parade'], [this.at(V(0, 0, 11.6)), 2, 'The Ring Road']]; this.words = 'Champion of the Perigee Cup. Every start line is open'; this.showT = 0; this.aim = null; this.act = () => { const p = this.K.mine.pos, n = [...spots].sort((a, b) => flat(a[0], p) - flat(b[0], p))[0]; if (n[1] !== this.pick || !this.ring.on) { this.pick = n[1]; this.ring.put(n[0]) } const near = this.K.on && flat(n[0], p) < 9; if (near && !told) this.H.hint(n[2], 3); told = near } }
 }

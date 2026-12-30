@@ -4,7 +4,7 @@
 export type Drawing = 'town' | 'roomy' | 'aboard'
 export const DRAWINGS: Drawing[] = ['town', 'roomy', 'aboard']
 /** the paint box each was drawn for, and what it's called on the pause menu */
-export const MEANT: Record<Drawing, { look: string; n: string }> = { aboard: { look: 'aboard', n: 'New' }, roomy: { look: 'both', n: 'Painted' }, town: { look: 'lamplit', n: 'Before' } }
+export const MEANT: Record<Drawing, { look: string; n: string }> = { aboard: { look: 'aboard', n: 'Starship' }, roomy: { look: 'both', n: 'Painted' }, town: { look: 'lamplit', n: 'Cartoon' } }
 /** a lane somebody went and picked from the menu is kept for them; one they were only given isn't */
 const asked = (): string | null => { const q = new URLSearchParams(location.search).get('street') ?? new URLSearchParams(location.hash.slice(1)).get('street'); if (q) return q; try { const s = JSON.parse(localStorage.getItem('perigee') ?? '{}'); return s.picked ? s.street ?? null : null } catch { return null } }
 export const drawn = { id: DRAWINGS.find(d => d === asked()) ?? 'town' }
