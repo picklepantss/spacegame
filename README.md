@@ -24,6 +24,11 @@ npm run build      # static site in dist/, works from any folder
 | Run / jump | Shift / Space | the two buttons | X or right trigger / A |
 | Talk, use, sit | E | orange button (appears when useful) | B or Y |
 | Pause | Esc or P | top right | Start |
+| Drive | WASD, Space to hop and slide, Shift for fizz, E to get out | left thumb, jump to hop and slide, lightning for fizz | the same as walking |
+
+## The Perigee Cup
+
+Early's found a crate with wheels on. Four parts to win from the neighbours, three races, and a champion who's had it nine years. It's all in `src/kart/`: `cup.ts` is the story, `course.ts` and `ringroad.ts` are the roads, `rivals.ts` is who's on them, `kart.ts` is how it drives.
 
 ## Where things are
 
