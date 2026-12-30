@@ -13,6 +13,9 @@ export class Course {
     const c = new THREE.CatmullRomCurve3(plan.pts.map(p => V(p[0], p.length > 2 ? p[1] : 0, p[p.length - 1])), true, 'centripetal'); c.arcLengthDivisions = 1200; const L = c.getLength(), n = Math.round(L / step); this.pts = c.getSpacedPoints(n).slice(0, n); if (plan.pts[0].length < 3) for (const p of this.pts) p.y = y(p.x, p.z); this.len = L; this.step = L / n; this.bends(); this.lo = this.pts.map(() => -plan.width); this.hi = this.pts.map(() => plan.width)
   }
   private bends() { const n = this.pts.length; const yaw = (i: number) => { const a = this.pts[(i + n) % n], b = this.pts[(i + 1 + n) % n]; return Math.atan2(b.x - a.x, b.z - a.z) }; this.bend = this.pts.map((_, i) => { let s = 0; for (let k = -3; k <= 3; k++) s += wrap(yaw(i + k + 1) - yaw(i + k)); return -s / 7 / this.step }) }
+  /** bits that aren't there */ gaps: [number, number][] = []
+  hole(s: number) { const q = ((s % this.len) + this.len) % this.len; return this.gaps.some(g => q > g[0] && q < g[1]) }
+  /** the next place there's any road */ safe(s: number) { const q = ((s % this.len) + this.len) % this.len, g = this.gaps.find(g => q > g[0] - 1.5 && q < g[1] + 1); return g ? g[1] + 1.5 : s }
   private ix(s: number) { const n = this.pts.length, f = (((s % this.len) + this.len) % this.len) / this.step, i = Math.floor(f) % n; return [i, (i + 1) % n, f - Math.floor(f)] as const }
   at(s: number, x = 0, out = V()) { const [i, j, k] = this.ix(s); out.lerpVectors(this.pts[i], this.pts[j], k); if (x) { const y = this.yaw(s); out.x -= Math.cos(y) * x; out.z += Math.sin(y) * x } return out }
   yaw(s: number) { const a = this.at(s - 0.6), b = this.at(s + 0.6); return Math.atan2(b.x - a.x, b.z - a.z) }
@@ -25,8 +28,8 @@ export class Course {
     const n = this.pts.length, q = V(), one = (i: number, sg: number) => { const s = i * this.step; for (let d = 0; d <= most; d += 0.15) if (solid(q.copy(this.at(s, sg * d)))) return d - 0.15; return most }, L = this.pts.map((_, i) => -one(i, -1)), H = this.pts.map((_, i) => one(i, 1)); this.tight = []; const ease = (a: number[], f: (...n: number[]) => number) => a.map((_, i) => f(...[-3, -2, -1, 0, 1, 2, 3].map(k => a[(i + k + n) % n]))); L.forEach((l, i) => { if (H[i] - l < 0.7) this.tight.push(i * this.step) }); this.lo = ease(L, Math.max); this.hi = ease(H, Math.min)
   } /** where it's too narrow for one, never mind two */ tight: number[] = []
   /** how far round this is, looking near where it was a moment ago; and how far off to the right */
-  find(p: THREE.Vector3, hint: number | null) {
-    const n = this.pts.length; let b = 1e9, at = 0; const h = hint === null ? 0 : this.ix(hint)[0], r = hint === null ? n : Math.ceil(9 / this.step); for (let k = hint === null ? 0 : -r; k < r; k++) { const i = (((h + k) % n) + n) % n, q = this.pts[i], d = (q.x - p.x) ** 2 + (q.z - p.z) ** 2 + (q.y - p.y) ** 2 * 0.5; if (d < b) { b = d; at = i } }
+  find(p: THREE.Vector3, hint: number | null, high = 0.5) {
+    const n = this.pts.length; let b = 1e9, at = 0; const h = hint === null ? 0 : this.ix(hint)[0], r = hint === null ? n : Math.ceil(9 / this.step); for (let k = hint === null ? 0 : -r; k < r; k++) { const i = (((h + k) % n) + n) % n, q = this.pts[i], d = (q.x - p.x) ** 2 + (q.z - p.z) ** 2 + (q.y - p.y) ** 2 * high; if (d < b) { b = d; at = i } }
     const q = this.pts[at], w = this.pts[(at + 1) % n], dx = w.x - q.x, dz = w.z - q.z, l = Math.hypot(dx, dz) || 1, a = clamp(((p.x - q.x) * dx + (p.z - q.z) * dz) / l, -this.step, this.step), x = -((p.x - q.x) * dz - (p.z - q.z) * dx) / l; return { s: (at * this.step + a + this.len) % this.len, x, d: Math.sqrt(b) }
   }
 }

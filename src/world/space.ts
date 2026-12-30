@@ -55,6 +55,8 @@ export class Space {
   private neon: THREE.Object3D[] = []; private skyline: THREE.Object3D[] = []; private habs: THREE.Object3D[] = []; private still = false; private arc!: THREE.Object3D; private dusk!: THREE.Group; private biscuit!: THREE.Mesh; private liner: THREE.Object3D | null = null; private wanted = false
   /** how far through her crossing she is: below 0 she's still on her way, above 1 she's gone. People look up at about .45 */
   pass = -0.10
+  /** what's flying about */ fleet() { return this.ships.map(s => s.o) }
+  /** out in it, instead of looking up at it */ aloft(on: boolean) { void on }
   /** an emptier sky: one planet, close enough to be somebody, a few lights a very long way off, and the dark. Black isn't what's left over. It's what everything else is standing in front of */
   quiet(on: boolean) { this.still = on; for (const o of this.skyline) o.visible = !on; this.habs.forEach((o, i) => (o.visible = !on || FAR.includes(i))); this.planet.scale.setScalar(on ? 132 : 84); this.arc.visible = !on; for (const o of this.sats) o.visible = !on; this.dusk.visible = on; this.biscuit.position.copy(on ? polar(212, 13.5, 700) : polar(243, 13, 1100)); this.biscuit.scale.setScalar(on ? 15 : 30); if (on && !this.wanted) { this.wanted = true; void this.board() } if (this.liner) this.liner.visible = on }
   /** the Long Weekend. She isn't lit like the houses, being half a mile of ship: moonlight on her back, and a street's worth of lamps on her belly as she goes over */

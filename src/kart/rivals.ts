@@ -1,6 +1,6 @@
 /** Who else is in it, what they turned up in, and what they shout. */
 import * as THREE from 'three'
-import { Biped } from '../characters/actor'
+import { Biped, Crawler } from '../characters/actor'
 import { Slug } from '../characters/cast'
 import { Performer } from '../acting/performer'
 import type { Emotion } from '../acting/expressions'
@@ -26,15 +26,16 @@ export const RIVALS: Record<string, Spec> = {
 }
 /** one of them, in theirs, with a mind of their own */
 export class Rival extends Kart {
+  /** and somebody who's just come for the wind in their face */ pet: Crawler | null = null
   riders: Rider[] = []; perfs: Performer[] = []; name: string; pilot: Pilot; private words = {} as Record<Moment, () => string>;
   constructor(public spec: Spec, K: Map<string, THREE.Object3D>, road: Road) {
     super({ top: 9, go: 7, turn: 2.45, grip: 9, slide: true, weight: 1, ...spec.stats }, { ...spec.shape }, road); this.name = spec.name; this.pilot = new Pilot(this, spec.tidy); this.body.add(copy(K, spec.model)); this.wheels = spec.shape.wheels.map(w => { const o = copy(K, spec.wheel); o.position.set(w.x, w.r, w.z); this.g.add(o); return o }); for (const k in spec.says) this.words[k as Moment] = bag(spec.says[k as Moment])
   }
-  async load() { for (const s of this.spec.sits) { const a = s.slug ? new Slug() : new Biped(); await a.load(s.id); const r = new Rider(a, s.seat); this.riders.push(r); const p = new Performer(a, s.id); p.fidget = false; this.perfs.push(p) } return this }
+  async load() { for (const s of this.spec.sits) { const a = s.slug ? new Slug() : new Biped(); await a.load(s.id); const r = new Rider(a, s.seat); this.riders.push(r); const p = new Performer(a, s.id); p.fidget = false; this.perfs.push(p) } if (this.spec.id === 'vander') { const c = (this.pet = new Crawler()); await c.load('gerald'); c.root.scale.setScalar(0.8); c.root.position.set(0, 0.42, -0.62); c.root.rotation.x = -0.95; this.body.add(c.root) } return this }
   line(m: Moment) { return this.words[m]() }
   feel(e: Emotion, k = 1, secs = 2) { for (const p of this.perfs) p.feel(e, k, secs) }
   head() { return this.riders[0].a.bonePos('head').add(V(0, 0.45, 0)) }
   show(on: boolean) { this.g.visible = on; for (const r of this.riders) r.a.root.visible = on }
   /** and what it looks like from the outside */
-  act(dt: number) { for (let i = 0; i < this.riders.length; i++) { const r = this.riders[i], a = r.a, yaw = r.pose(this, dt); if (!r.seat.grip) { /* the big one waves */ const t = a.time; a.reach.R = { p: V(-0.42, 0.55 + Math.sin(t * 7) * 0.08, 0.10), w: 1, pole: V(-1, -0.6, 0) }; a.reach.L = { p: V(0.42, 0.02, 0.30), w: 1, pole: V(1, -0.7, 0) } } a.headYaw = yaw; this.perfs[i].update(dt, false); a.update(dt); r.sit(this) } }
+  act(dt: number) { for (let i = 0; i < this.riders.length; i++) { const r = this.riders[i], a = r.a, yaw = r.pose(this, dt); if (!r.seat.grip) { /* the big one waves */ const t = a.time; a.reach.R = { p: V(-0.42, 0.55 + Math.sin(t * 7) * 0.08, 0.10), w: 1, pole: V(-1, -0.6, 0) }; a.reach.L = { p: V(0.42, 0.02, 0.30), w: 1, pole: V(1, -0.7, 0) } } a.headYaw = yaw; this.perfs[i].update(dt, false); a.update(dt); r.sit(this) } if (this.pet) { this.pet.speed = this.speed > 1 ? 0.35 : 0; this.pet.headPitch = 0.75 + Math.sin(this.pet.time * 9) * 0.05; this.pet.headYaw = -this.steer * 0.5; this.pet.update(dt) } }
 }

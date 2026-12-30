@@ -9,6 +9,7 @@ export interface Hands { steer: number; gas: number; brake: boolean; hop: boolea
 export interface Road {
   floor(p: THREE.Vector3, step: number): number
   /** push it out of anything solid. True if there was anything */ clear(p: THREE.Vector3, r: number, step: number): boolean
+  /** how much it pulls. Less, further out */ pull?: number
   /** 1: road. Less: something you'd rather not drive on */ drag(p: THREE.Vector3): number
 }
 /** how long, how wide, where the wheels are */
@@ -64,7 +65,7 @@ export class Kart {
     // up and down
     const y = this.road.floor(p, STEP + 0.06)
     if (this.grounded) { if (y < p.y - 0.10 - v * dt * 0.45) { this.grounded = false; this.air = 0; this.vy = Math.max(0, this.rise) } else { const want = (y - p.y) / Math.max(dt, 1e-3); this.rise = damp(this.rise, clamp(want, -8, 8), 14, dt); if (y > p.y + 0.05) this.humpV += Math.min(1.6, (y - p.y) * v * 1.2); p.y = y; /* the top of a ramp */ if (this.rise > 1.1 && this.crest(p, v)) { this.grounded = false; this.air = 0; this.vy = this.rise * 1.04; this.off = 1 } } }
-    else { this.air += dt; this.vy -= G * dt; p.y += this.vy * dt; if (p.y <= y && this.vy <= 0.5) { const hard = -this.vy; p.y = y; this.vy = 0; this.rise = 0; this.grounded = true; this.landed(hard, h) } }
+    else { this.air += dt; this.vy -= (this.road.pull ?? G) * dt; p.y += this.vy * dt; if (p.y <= y && this.vy <= 0.5) { const hard = -this.vy; p.y = y; this.vy = 0; this.rise = 0; this.grounded = true; this.landed(hard, h) } }
   } private rise = 0
   /** about to run out of road, going up */
   private crest(p: THREE.Vector3, v: number) { const q = this.ahead(Math.max(0.35, v * 0.06)); return this.road.floor(q.setY(p.y), STEP) < p.y - 0.14 }

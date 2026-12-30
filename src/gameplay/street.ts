@@ -55,7 +55,7 @@ export class Street {
       beside: r => { const y = P.yaw, p = P.pos, s = Math.sign((r.pos.x - p.x) * Math.cos(y) - (r.pos.z - p.z) * Math.sin(y)) || 1; for (const k of [s, -s]) { const q = V(p.x + Math.cos(y) * k * 1.05 + Math.sin(y) * 0.35, 0.1, p.z - Math.sin(y) * k * 1.05 + Math.cos(y) * 0.35); if (this.nav.free(q) && this.nav.clear(p, q, 0)) return q } return null } }
     this.early.join(this.house); this.early.haste = 1.32; this.early.away = true; this.early.solid.off = true; this.early.perch(T.at('early'), T.at('earlyback'), T.yaw('early')); this.presto.place(T.at('shop'), T.yaw('shopdoor'))
     this.notice = new Notice({ col, bonds: this.bonds, folk: () => [...L.npcs, ...L.others()].filter(n => !n.away), bark: (n, s) => { if (g.mode === 'play') g.bark(n, s, 2.2) }, fx: (n, w) => { if (w === 'shock') g.fx.shock(n.a as never, 5); else g.fx.sweat(n.a as never) }, you: () => ({ p: P.a.bonePos('head'), yaw: P.yaw, perf: P.perf, free: g.mode === 'play' && !P.seated, npcs: [] }) })
-    const L8 = late(this); const list: Incident[] = [...pizza(this), ...L8, ...small(this), ...off(this)]; this.inc = new Incidents(list, () => { const f = g.rig.forward(); return { p: P.pos, yaw: Math.atan2(f.x, f.z), busy: g.mode !== 'play' || this.quiet || this.L.shutIn } }, this.bonds); return this
+    const L8 = late(this); const list: Incident[] = [...pizza(this), ...L8, ...small(this), ...off(this)]; this.inc = new Incidents(list, () => { const f = g.rig.forward(); return { p: P.pos, yaw: Math.atan2(f.x, f.z), busy: g.mode !== 'play' || this.quiet || this.L.shutIn || !!g.karts?.taken } }, this.bonds); return this
   }
   /** where there's room to sit down next to you */
   private places() {

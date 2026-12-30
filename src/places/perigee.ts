@@ -86,13 +86,13 @@ export class Perigee extends Place {
   used(s: Spot) { this.street.pal.used(s.id, s.who) }
   arrive() { this.street.pal.arrive() } sent() { this.ends.sent() } landed() { this.ends.landed() }
   leave() { this.folk.leave(); this.guests.leave(); this.street.leave(); this.kin.leave(); super.leave() }
-  hushed(n: Npc) { return !!this.game.karts?.race || this.street.hushed(n) }
+  hushed(n: Npc) { return !!this.game.karts?.race || !!this.game.karts?.twin(n) || this.street.hushed(n) }
   /** at home, with the wall between him and the lane. The window doesn't count */
   get lofty() { return !!this.sat?.in }
   get shutIn() { return !!this.sat?.in || !!this.home?.in && this.game.player.seat?.how !== 'lean' }
   muffled(n: Npc) { if (this.game.open.side) return false; if (this.sat?.in) return n !== this.sat.eve.nino; return this.shutIn && !this.kin.within(n.pos) && n.near > 2.2 && !(n.near < 6 && this.town.autos.get('front6')!.open > 0.5) }
   async drink(v: string) { const G = this.game; G.diary.did('can'); const c = G.bits.get('can')!.clone(); c.scale.setScalar(1.15); const p = this.town.at(v + 'can'); this.town.vendT[v === 'vend1' ? 0 : 1] = 1.6; G.sound.clunk(p); G.player.take(c, 'drink'); await G.wait(1.5) }
-  goal() { const q = this.game.quest; return q.hummed ? 'Nothing needs doing. Something behind the hatch knows the tune.' : q.done ? 'Dolores is home. She mentioned a round door at the end of the alley.' : q.found === 3 ? 'All of Dolores is in your backpack. Take her back to Nino at Saturnino\u2019s.' : q.met ? `Find Nino\u2019s runaway sourdough (${q.found} of 3). She likes a view, a swing and her programmes.` : 'Nothing much on. Somebody is shouting at a jar in Saturnino\u2019s.' }
+  goal() { const k = this.game.karts?.cup?.goal(); if (k) return k; const q = this.game.quest; return q.hummed ? 'Nothing needs doing. Something behind the hatch knows the tune.' : q.done ? 'Dolores is home. She mentioned a round door at the end of the alley.' : q.found === 3 ? 'All of Dolores is in your backpack. Take her back to Nino at Saturnino\u2019s.' : q.met ? `Find Nino\u2019s runaway sourdough (${q.found} of 3). She likes a view, a swing and her programmes.` : 'Nothing much on. Somebody is shouting at a jar in Saturnino\u2019s.' }
   inside() { const s = this.town.at('shop'), y = this.town.yaw('shop'), d = this.game.player.pos.clone().sub(s), x = d.x * Math.cos(y) - d.z * Math.sin(y), z = d.x * Math.sin(y) + d.z * Math.cos(y); return Math.abs(x) < 5.4 && Math.abs(z) < 4.3 }
   wood() { const p = this.game.player.pos; return p.y > 0.7 || this.inside() }
   /** what it's like to live in one of these */ hull: Hull | null = null

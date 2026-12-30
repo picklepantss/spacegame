@@ -20,6 +20,6 @@ export class Pilot {
     // wedged: back out of it, the other way about. If that doesn't do it, somebody picks them up
     this.back -= dt; if (this.back > 0) { h.brake = true; h.gas = 0; h.hop = false; h.steer = clamp(err * 3, -1, 1); return h }
     this.stuck = K.u < 1.3 ? this.stuck + dt : Math.max(0, this.stuck - dt * 0.35); if (this.stuck > 0.55 && this.back < -0.5) { this.back = 0.75; this.tries++ } if (K.u > 5) this.tries = 0
-    if (this.tries > 2 || f.d > 6) { this.stuck = this.tries = 0; this.lost++; const q = C.at(f.s + 1.2, C.within(f.s + 1.2, 0)); q.y += 0.5; K.place(q, C.yaw(f.s + 1.2)); K.ghost = 1.6 } return h
+    if (this.tries > 2 || f.d > 6 || K.pos.y < C.at(f.s).y - 2.2) { this.stuck = this.tries = 0; this.lost++; const s = C.safe(f.s + 1.2), q = C.at(s, C.within(s, 0)); q.y += 0.5; K.place(q, C.yaw(s)); K.ghost = 1.6 } return h
   } private back = 0; private tries = 0
 }

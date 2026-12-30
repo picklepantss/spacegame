@@ -1,6 +1,9 @@
 /** Where you're coming, how far there is to go, and who won. */
 import './kart.css'
+import * as THREE from 'three'
 import type { Course } from './course'
+
+const P0 = new THREE.Vector3()
 
 const el = (c: string, html = '', to?: HTMLElement, t = 'div') => { const e = document.createElement(t); e.className = c; e.innerHTML = html; to?.append(e); return e }
 export const nth = (n: number) => n + (['', 'st', 'nd', 'rd'][n] ?? 'th')
@@ -21,6 +24,15 @@ export class Hud {
   hint(s: string, secs = 4) { this.tell.innerHTML = s; this.tell.classList.toggle('on', !!s); this.tellT = secs }
   /** what he's supposed to be doing. Small, and out of the way */
   goal(s: string) { if (s === this.line) return; this.line = s; this.goal_.innerHTML = s; this.goal_.classList.toggle('on', !!s); this.goal_.classList.remove('new'); void this.goal_.offsetWidth; if (s) this.goal_.classList.add('new') }
+  private pin: HTMLElement | null = null; private hot: HTMLElement | null = null
+  /** a pointer to somewhere: over it if it's in view, round the edge if it isn't */
+  mark(p: THREE.Vector3 | null, cam?: THREE.PerspectiveCamera, from?: THREE.Vector3) {
+    const e = (this.pin ??= el('kpin', '<svg viewBox="0 0 40 50"><path d="M20 47 5 25Q-2 4 20 3 42 4 35 25Z"/><circle cx="20" cy="19" r="6"/></svg><b></b>', this.root.parentElement!)); const d = p && from ? Math.hypot(p.x - from.x, p.z - from.z) : 0; if (!p || !cam || d < 2.6) { e.classList.remove('on'); return }
+    const q = P0.set(p.x, p.y + 1.7, p.z).project(cam), W = innerWidth, H = innerHeight, back = q.z > 1; let x = q.x, y = q.y; if (back) { x = -x; y = -y } const mx = 1 - 60 / W, top = 1 - 230 / H, low = -1 + (W < H ? 460 : 210) / H; let a = 0; if (back || Math.abs(x) > mx || y > top || y < low) { const cx = x || 0.001, k = Math.min(mx / Math.abs(cx), y > 0 ? Math.max(0.1, top) / Math.max(1e-3, y) : low / Math.min(-1e-3, y)); if (k < 1 || back) { x *= k; y *= k } x = Math.max(-mx, Math.min(mx, x)); y = Math.max(low, Math.min(top, y)); a = Math.atan2(x * W, y * H) + Math.PI; if (!back && Math.abs(q.x) <= mx) a = q.y > top ? Math.PI : 0 }
+    e.style.transform = `translate(${((x * 0.5 + 0.5) * W).toFixed(1)}px, ${((0.5 - y * 0.5) * H).toFixed(1)}px)`; (e.firstElementChild as HTMLElement).style.rotate = a.toFixed(2) + 'rad'; const m = Math.round(d) + 'm', b = e.lastElementChild!; if (b.textContent !== m) b.textContent = m; e.classList.add('on')
+  }
+  /** how hot it still is, 0..1 */
+  heat(k: number | null) { const e = (this.hot ??= el('kheat', '<i></i><span>HOT</span>', this.root.parentElement!)); e.classList.toggle('on', k !== null); if (k !== null) { (e.firstElementChild as HTMLElement).style.width = (k * 100).toFixed(1) + '%'; const w = k > 0.6 ? 'PIPING HOT' : k > 0.25 ? 'HOT' : k > 0 ? 'WARMISH' : 'COLD'; if (e.lastElementChild!.textContent !== w) e.lastElementChild!.textContent = w; e.dataset.k = k > 0.25 ? 'hot' : 'cold' } }
   update(dt: number) { if (this.tellT > 0 && (this.tellT -= dt) <= 0) this.tell.classList.remove('on') }
   /** who came where. Resolves with whichever button */
   results(title: string, sub: string, rows: { n: number; name: string; colour: string; time: string; me?: boolean }[], buttons: string[]) {

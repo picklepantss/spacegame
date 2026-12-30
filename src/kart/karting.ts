@@ -5,16 +5,20 @@ import type { Perigee } from '../places/perigee'
 import type { Rig } from '../gameplay/camera'
 import { clamp, damp, rnd } from '../core/math'
 import { Hands, Kart, Road } from './kart'
-import { Bits, Mine, parts, Rider } from './crew'
+import { Bits, copy, Mine, parts, Rider } from './crew'
 import { Course, Plan } from './course'
 import { Hud } from './hud'
 import { Course_, Race, Result } from './race'
 import { Rival, RIVALS } from './rivals'
+import { Cup } from './cup'
+import { Ringroad, RING } from './ringroad'
+import { wrap } from '../core/math'
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
+/** a middle, a way round, half a width, half a length, how high at the far end */ export interface Ramp { p: THREE.Vector3; yaw: number; w: number; l: number; h: number; o: THREE.Object3D }
 /** the streets, as far as anything with wheels is concerned */
 export class Streetwise implements Road {
-  /** things put out for driving over: a middle, a way round, half a width, half a length, how high at the far end */ ramps: { p: THREE.Vector3; yaw: number; w: number; l: number; h: number; o: THREE.Object3D }[] = []; private q = V()
+  /** things put out for driving over */ ramps: Ramp[] = []; private q = V()
   constructor(private lane: Perigee) {}
   floor(p: THREE.Vector3, step: number) {
     let y = this.lane.town.col.floor(p, step, 0.06); for (const r of this.ramps) { if (!r.o.visible) continue; const dx = p.x - r.p.x, dz = p.z - r.p.z, s = Math.sin(r.yaw), c = Math.cos(r.yaw), a = dx * s + dz * c, b = dx * c - dz * s; if (Math.abs(b) > r.w || Math.abs(a) > r.l) continue; const h = r.p.y + ((a + r.l) / (2 * r.l)) * r.h; if (h < p.y + step + 0.25 && h > y) y = h } return y
@@ -26,12 +30,12 @@ export class Streetwise implements Road {
 }
 
 export class Karting {
-  /** is he in it? */ on = false; mine!: Mine; me!: Rider; road!: Streetwise; K!: Map<string, THREE.Object3D>; g = new THREE.Group(); private hands: Hands = { steer: 0, gas: 0, brake: false, hop: false }; private slow = 0; private dustT = 0; private trailT = 0; ready = false; hud!: Hud; race: Race | null = null; /** bottles in the crate */ fizz = 0; private cast = new Map<string, Rival>(); /** foot down before the green. Not long before */ private gasT = 0; get keen() { return this.gasT > 0 && this.gasT < 0.75 }
+  /** is he in it? */ on = false; mine!: Mine; me!: Rider; road!: Road & { ramps: Ramp[] }; private street!: Streetwise; private ring: Ringroad | null = null; K!: Map<string, THREE.Object3D>; g = new THREE.Group(); private hands: Hands = { steer: 0, gas: 0, brake: false, hop: false }; private slow = 0; private dustT = 0; private trailT = 0; ready = false; hud!: Hud; race: Race | null = null; cup!: Cup; /** resolves when there's something to look at */ set_: Promise<void> = Promise.resolve(); /** bottles in the crate */ fizz = 0; private cast = new Map<string, Rival>(); /** foot down before the green. Not long before */ private gasT = 0; get keen() { return this.gasT > 0 && this.gasT < 0.75 }
   constructor(public game: Game, public lane: Perigee) {}
   async load() {
-    this.hud = new Hud(this.game.ui.root); this.K = await parts(); this.road = new Streetwise(this.lane); this.lane.g.add(this.g); const G = this.game, m = (this.mine = new Mine(this.K, this.road)); m.fit(G.diary.get<Bits>('kart', { moon: false, armchair: false, helm: false, oomph: false })); this.g.add(m.g); this.me = new Rider(G.player.a, m.seat)
-    const at = G.diary.get<number[]>('kart.at', [-44.2, 0.2, -3.6, Math.PI]); m.place(V(at[0], at[1], at[2]), at[3]); this.ears(m, true); this.ready = true
-    G.spot({ id: 'kart', kind: 'sit', verb: 'Get in', r: 1.9, on: () => this.ready && !this.on, at: () => m.pos.clone().add(V(0, 1.15, 0)), act: async () => { await this.aboard() } })
+    this.hud = new Hud(this.game.ui.root); this.K = await parts(); this.road = this.street = new Streetwise(this.lane); this.lane.g.add(this.g); const G = this.game, m = (this.mine = new Mine(this.K, this.road)); m.fit(G.diary.get<Bits>('kart', { moon: false, armchair: false, helm: false, oomph: false })); this.g.add(m.g); this.me = new Rider(G.player.a, m.seat)
+    const at = G.diary.get<number[]>('kart.at', [-44.2, 0.2, -3.6, Math.PI]); m.place(V(at[0], at[1], at[2]), at[3]); this.ears(m, true); this.ready = true; this.cup = new Cup(this)
+    G.spot({ id: 'kart', kind: 'sit', verb: 'Get in', r: 1.9, on: () => this.ready && !this.on, at: () => m.pos.clone().add(V(0, 1.15, 0)), act: async () => { await this.aboard() } }); this.cup.begin()
     return this
   }
   /** what it sounds like, and what comes off it */
@@ -70,20 +74,44 @@ export class Karting {
     list.push({ solid: c.scooter.solid, hide: () => { c.scooter.g.visible = false } }, { solid: L.shuttle.solid, hide: () => { L.shuttle.g.visible = false } }); this.indoors = list.map(q => ({ ...q, was: q.solid.off })); this.game.ui.clearBarks()
   }
   private everybodyOut() { for (const q of this.indoors ?? []) q.solid.off = q.was; this.lane.cast.scooter.g.visible = this.lane.shuttle.g.visible = true; this.indoors = null }
-  tidy() { if (this.indoors) for (const q of this.indoors) { q.solid.off = true; q.hide() } }
+  // ---------------------------------------------------------------- people who've turned up in theirs
+  private parked = new Map<Rival, { to: THREE.Vector3; yaw: number; hands: Hands; t: number }>()
+  /** wait here, facing that way */
+  async park(id: string, p: THREE.Vector3, yaw: number) { const r = await this.rival(id); if (this.race) return r; const seen = r.g.visible && this.parked.has(r) && r.pos.distanceTo(p) < 40; if (!seen) { r.place(p, yaw); r.show(true) } this.parked.set(r, { to: p.clone(), yaw, hands: { steer: 0, gas: 0, brake: false, hop: false }, t: 0 }); return r }
+  /** come along too, for a bit */
+  async trail(id: string) { const m = this.mine, p = m.ahead(-2.4).add(V(Math.cos(m.yaw) * 1.3, 0, -Math.sin(m.yaw) * 1.3)); this.road.clear(p, 0.6, 0.24); const r = await this.park(id, p, m.yaw); r.place(p, m.yaw) }
+  unpark() { for (const r of this.parked.keys()) r.show(false); this.parked.clear() }
+  private waiting(dt: number) {
+    for (const [r, w] of this.parked) { const h = w.hands, dx = w.to.x - r.pos.x, dz = w.to.z - r.pos.z, d = Math.hypot(dx, dz); w.t += dt; const e = wrap(Math.atan2(dx, dz) - r.yaw); h.brake = false; if (d > 0.9 && w.t < 9) { h.steer = clamp(-e * 2.4, -1, 1); h.gas = Math.min(1, d * 0.3) * (Math.abs(e) > 1.4 ? 0.4 : 1) } else { h.steer = 0; h.gas = 0; h.brake = r.u > 0.3; if (Math.abs(r.u) < 0.4) { r.u = 0; r.yaw += clamp(wrap(w.yaw - r.yaw), -dt * 1.5, dt * 1.5); r.course = r.yaw } if (w.t > 9) w.to.copy(r.pos) } const far = r.pos.distanceTo(this.game.rig.cam.position) > 55; if (far) continue; r.step(dt, h); r.act(dt); if (this.mine.meet(r) > 1.2) { this.game.sound.bonk(0.5); if (Math.random() < 0.7) void this.cup.talk([[r.spec.id, r.line('bump'), 'shocked']]) } }
+  }
+  /** is there enough going on already? */ get taken() { return !!this.race || this.cup?.busy || this.parked.size > 0 }
+  /** is this somebody who's currently somewhere else, in a kart? */ twin(n: unknown) { return this.away_.has(n) } private away_ = new Set<unknown>()
+  /** nobody's in two places at once */
+  private elsewhere() { this.away_.clear(); const L = this.lane, c = L.cast, out = (...a: { a: { root: THREE.Object3D }; solid: { off?: boolean } }[]) => { for (const n of a) { n.a.root.visible = false; this.away_.add(n) } }; for (const r of this.parked.keys()) { const i = r.spec.id; if (i === 'early') out(L.street.early); else if (i === 'nib') out(c.nib); else if (i === 'duo') out(c.bench.plunk, c.bench.iris); else if (i === 'vander') out(c.vander, c.gerald) } }
+  /** he's got a shelf for this */ trophy(on: boolean) { if (on === !!this.gold) return; if (on) { const o = (this.gold = copy(this.K, 'cup', 0.62)); o.position.set(0.30, 0.42, 0.52); this.mine.body.add(o) } else { this.gold!.removeFromParent(); this.gold = null } } private gold: THREE.Object3D | null = null
+  async ringroad(who: string[], level: number, laps: number): Promise<Result> { return this.hold(RING, who, level, { laps }) }
+  /** which road everybody's on */ private onto(r: Road & { ramps: Ramp[] }) { this.road = r; this.mine.road = r; for (const k of this.cast.values()) k.road = r }
+  tidy(dt = 0) { if (!this.ready) return; this.elsewhere(); this.cup.loaf(dt); if (this.indoors) for (const q of this.indoors) { q.solid.off = true; q.hide() } }
   /** the camera, all at once behind him again */ back() { const G = this.game; if (this.eye) { G.rig.ride(null, 0); G.rig.ride(this.view(), 0) } }
   /** everything it takes to have a race: somewhere to have it, somebody to have it with, and the street to itself */
-  async hold(plan: Plan, ids: string[], level: number, o: { laps?: number; road?: Road } = {}): Promise<Result> {
-    const G = this.game, col = this.lane.town.col, C = new Course(plan, (x, z) => col.ground(x, z)), R = await Promise.all(ids.map(i => this.rival(i))); void o; const set = new Course_(this, C); this.clearStreet(); this.tidy(); C.measure(p => { p.y = this.road.floor(p, 0.4); return this.road.clear(p, 0.5, 0.24) }); if (!this.on) await this.aboard(true); this.fizz = 0; this.hud.bottles(0, this.mine.bits.oomph); document.body.classList.remove('fizzy'); const race = (this.race = new Race(this, set, R, { level, laps: o.laps })); this.back(); await G.wait(0.6)
+  async hold(plan: Plan, ids: string[], level: number, o: { laps?: number } = {}): Promise<Result> {
+    let shown = () => {}; this.set_ = new Promise<void>(ok => (shown = ok))
+    const G = this.game, col = this.lane.town.col, out = plan === RING, C = out ? (this.ring ??= new Ringroad(this)).C : new Course(plan, (x, z) => col.ground(x, z)), R = await Promise.all(ids.map(i => this.rival(i))); this.home = [this.mine.pos.clone(), this.mine.yaw]; if (out) { this.onto(this.ring!); this.g.add(this.ring!.g); G.space.aloft(true) } const set = new Course_(this, C); this.clearStreet(); this.tidy(); if (!out) C.measure(p => { p.y = this.road.floor(p, 0.4); return this.road.clear(p, 0.5, 0.24) }); if (!this.on) await this.aboard(true); this.fizz = 0; this.hud.bottles(0, this.mine.bits.oomph); document.body.classList.remove('fizzy'); const race = (this.race = new Race(this, set, R, { level, laps: o.laps })); this.back(); shown(); await G.wait(0.9)
     const res = await race.start(); this.last = { race, set, R }; return res
-  } private last: { race: Race; set: Course_; R: Rival[] } | null = null
+  } private last: { race: Race; set: Course_; R: Rival[] } | null = null; private home: [THREE.Vector3, number] = [V(), 0]
   /** and everything it takes to have had one */
-  clear() { const l = this.last; if (!l) return; l.set.away(); this.everybodyOut(); for (const r of l.R) r.show(false); this.race = null; this.last = null; this.hud.race(false); this.hud.shout(''); this.mine.u = 0; this.fizz = 0; document.body.classList.remove('fizzy') }
+  clear() { const l = this.last; if (!l) return; l.set.away(); if (this.road !== this.street) { this.onto(this.street); this.ring!.g.removeFromParent(); this.game.space.aloft(false); this.mine.place(this.home[0], this.home[1]); this.back() } this.everybodyOut(); for (const r of l.R) r.show(false); this.race = null; this.last = null; this.hud.race(false); this.hud.shout(''); this.mine.u = 0; this.fizz = 0; document.body.classList.remove('fizzy') }
   before(dt: number) {
     if (!this.ready || dt <= 0) return; const G = this.game, m = this.mine, P = G.player; if (!this.on || G.mode !== 'play') { this.hands.gas = 0; this.hands.steer = 0; this.hands.hop = false; this.hands.brake = this.on }
     if (this.on || m.speed > 0.02 || !m.grounded) { m.step(dt, this.hands); this.fuss(m, dt) } m.whirr(dt)
-    this.hud.update(dt); if (this.race && G.mode === 'play') this.race.step(dt)
+    this.hud.update(dt); this.waiting(dt); if (this.race && G.mode === 'play') this.race.step(dt); if (this.road === this.ring && this.ring) this.ring.update(dt, [this.mine, ...this.cast.values()]); this.cup.update(dt)
+    if (this.on && G.mode === 'play') this.freed(dt)
     if (this.on) { P.pos.copy(m.pos); P.yaw = m.face; P.vel.set(0, 0, 0) }
+  }
+  /** foot down and going nowhere: back to the last place that worked */ private good: [THREE.Vector3, number][] = []; private jam = 0; private goodT = 0
+  private freed(dt: number) {
+    const m = this.mine; this.goodT -= dt; if (this.goodT < 0 && m.grounded && m.speed > 3) { this.goodT = 0.8; this.good.push([m.pos.clone(), m.course]); if (this.good.length > 5) this.good.shift() }
+    const trying = (this.hands.gas > 0.5 || this.hands.brake) && !this.race?.held; this.jam = trying && m.speed < 0.7 ? this.jam + dt : Math.max(0, this.jam - dt * 2); if (this.jam < 2.4 || !this.good.length) return; this.jam = 0; if (this.race && !this.race.over) return this.race.rescue(); const [p, y] = this.good.shift()!; m.place(p, y); m.ghost = 1; this.game.sound.boing(); this.back()
   }
   /** after everybody's been posed */
   after(dt: number) {

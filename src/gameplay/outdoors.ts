@@ -214,7 +214,7 @@ export class Outdoors {
   }
   movers() { return this.errand ? [{ p: this.errand.walk.pos, r: 0.36 }] : [] }
   update(dt: number, c: Ctx) {
-    const eye = this.G.rig.cam.position, shut = this.L.shutIn; for (const s of this.sets) { const on = !shut && eye.distanceTo(s.at()) < s.far; for (const g of s.who) g.e.shown = on }
+    const eye = this.G.rig.cam.position, shut = this.L.shutIn || !!this.G.karts?.race; if (this.errand) this.errand.walk.solid.off = shut; for (const s of this.sets) { const on = !shut && eye.distanceTo(s.at()) < s.far; for (const g of s.who) g.e.shown = on }
     if (this.it && this.all.hoops.e.shown) this.it.update(dt, c); if (this.nosy && this.all.sister.e.shown) this.nosy.update(dt); this.errand?.update(dt, c); this.missed?.update(dt)
   }
 }
