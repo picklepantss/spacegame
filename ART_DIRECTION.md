@@ -15,7 +15,7 @@ Nothing here is in the live game yet. The live game is `main`, and it is also ke
 
 ## Aboard: Ham's home, and the lane it's on
 
-The one place that has been taken all the way, before anything else is. Pause, then **The lane**: *New* is this, *Painted* is the milestone before it (also `safe/painted-world`), *Before* is the look the live game has.
+The one place that has been taken all the way, before anything else is. Pause, then **The lane**: *New* is this, *Painted* is the milestone before it (also `safe/painted-world`), *Before* is the drawn look with the black lines, and since 30 December 2026 it's the one the game opens with.
 
 **The idea.** Somebody who grew up here finds none of it remarkable. The hull is ninety years old and has a line of paint round it because great-grandma chose one. The house computer used to do navigation. Now it's mostly milk.
 

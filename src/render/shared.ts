@@ -22,6 +22,7 @@ export const U = {
   uRes: { value: new THREE.Vector2(1, 1) },
   uPower: { value: 1 }, // station lighting level
   /** things that make plants lean out of the way: x, z, how hard, how far. First is whoever is playing */
+  uDuck: { value: [new THREE.Vector4(), new THREE.Vector4()] },
   uShy: { value: [new THREE.Vector4(0, 0, 0, 1), new THREE.Vector4(0, 0, 0, 1)] },
   /** 0: the original look, everything below unused. 1: lit by the air */
   uStyle: { value: 0 },
@@ -85,14 +86,19 @@ export const THIN_F = /* glsl */`${CUT_U} uniform float uCutP, uCutU[6]; uniform
   void thin() { float q = 1.0 / gl_FragCoord.w; if (uCutP > 0.0) { vec3 s = vec3(1.0, gl_FragCoord.xy) * q; if (cutHere(s, cutPlan(s), uCutP)) for (int i = 0; i < 6; i++) if (uCutK[i] > 0.5 && uCut[i].x + dot(uCut[i].yzw, s) > uCutU[i]) discard; }
     float g = GONE; if (g > 0.0 && (g >= 1.0 || weave(gl_FragCoord.xy * 0.5) * 0.25 + weave(gl_FragCoord.xy) < g)) discard; }`
 export const PARS_V = /* glsl */`
-  uniform float uTime; uniform vec4 uInk; uniform vec4 uShy[2];
+  uniform float uTime; uniform vec4 uInk; uniform vec4 uShy[2]; uniform vec4 uDuck[2];
   vec3 swayed(vec3 p, float s) {
+    bool bed = s > 5.0; if (bed) s -= 10.0; // ten too many means it grows in a bed, and has manners
     if (s <= 0.0) return p;
     float t = uTime * 1.15 + p.x * 0.7 + p.z * 0.9;
     p.x += (sin(t) + 0.45 * sin(t * 2.3 + 1.0)) * 0.055 * s;
     p.z += (cos(t * 0.83) + 0.4 * sin(t * 1.9)) * 0.055 * s;
     #ifndef ACTOR
     for (int i = 0; i < 2; i++) { vec2 d = p.xz - uShy[i].xy; float l = length(d), k = uShy[i].z * s * smoothstep(0.25, 0.5, l) * (1.0 - smoothstep(0.5, 0.5 + uShy[i].w, l)); if (k > 0.0) { p.xz += d / l * k * 0.42; p.y -= k * 0.10; } }
+    // and it ducks, if it's standing between you and Ham. [0] is your eye (and how much it minds), [1] is his shoes
+    if (bed && uDuck[0].w > 0.0 && p.y < uDuck[1].y + 3.0) { vec2 a = uDuck[0].xz, d = uDuck[1].xz - a; float t = dot(p.xz - a, d) / max(dot(d, d), 0.01), l = length(p.xz - a - d * clamp(t, 0.0, 1.0));
+      float w = uDuck[0].w * smoothstep(0.0, 0.12, s) * (1.0 - smoothstep(0.55, 1.35, l)) * (1.0 - smoothstep(0.92, 1.12, t)), h = p.y - uDuck[1].y;
+      if (w > 0.0 && h > 0.0) p.y = uDuck[1].y + h * mix(1.0, clamp(mix((uDuck[0].y - uDuck[1].y) * 0.42, 0.18, clamp(t, 0.0, 1.0)) / 1.8, 0.12, 1.0), w); }
     #endif
     return p;
   }
