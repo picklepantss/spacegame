@@ -31,6 +31,7 @@ import type { Studio } from './studio/studio'
 import type { Shelf } from './gameplay/shelf'
 import { UI } from './ui/ui'
 import { Space, SPACE } from './world/space'
+import { Karting } from './kart/karting'
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), FACE = 3 // portrait layer
 export type { Spot }
@@ -51,10 +52,11 @@ export class Game {
     this.apply()
     const bits = track(loadGLB('bits.glb')), home = (this.places.perigee = new Perigee(this)); this.player = new Player(); this.rig = new Rig(); await Promise.all([this.space.load(), this.player.load(), bits.then(b => { this.bits = dress(b, 'world') })]); await home.build(); whole(this.player.a.root); this.scene.add(this.space.g, this.player.a.root, this.fx.mesh); this.acts(this.player.perf)
     this.shadow = new Shadow(touch ? 1024 : 2048, 13); relit.add(l => this.shadow.soft(l.way?.blur ?? 0))
-    this.enter(home); this.yoo = new Yoo(this); this.yoo.meet(home); this.wire(); this.resize(); addEventListener('resize', () => this.resize()); await home.home.ready(); this.recall(); if (this.diary.fresh) await home.home.abed(); home.titleShot(); addEventListener('resize', () => { if (this.mode === 'title') home.titleShot() })
+    this.enter(home); this.yoo = new Yoo(this); this.yoo.meet(home); this.wire(); this.resize(); addEventListener('resize', () => this.resize()); await home.home.ready(); this.karts = await new Karting(this, home).load(); this.recall(); if (this.diary.fresh) await home.home.abed(); home.titleShot(); addEventListener('resize', () => { if (this.mode === 'title') home.titleShot() })
     for (let i = 0; i < 40; i++) this.step(0.033); this.r.compile(this.scene, this.rig.cam); setCut(true); this.r.compile(this.scene, this.rig.cam); /* and draw one of each while nobody's looking, or the first time through the front door would stutter */ this.render(); setCut(false); this.render(); this.ui.loading(1); this.ui.mode('title'); this.front(); { const q = new URLSearchParams(location.search).get('models'); if (q !== null) await this.shelve(q) } void home.home.later().then(() => home.sat?.load()).catch(e => console.error(e)); await this.ui.dark(false); let last = performance.now()
     const loop = (t: number) => { requestAnimationFrame(loop); if (this.manual) return; const ms = t - last; last = t; if (document.hidden) return; if (this.rehearsing) { this.studio?.frame(clamp(ms / 1000, 0.001, 0.05)); return } if (this.shelving) { this.shelf?.frame(clamp(ms / 1000, 0.001, 0.05)); return } this.pace(ms); this.step(clamp(ms / 1000, 0.001, 0.05)); this.render() }; requestAnimationFrame(loop)
   }
+  /** anything with wheels on */ karts: Karting | null = null
   /** the title */
   private front() { if (this.place instanceof Perigee) this.place.overture(); this.ui.showTitle(() => void this.begin(), { ...(this.diary.fresh ? { tag: 'Perigee Lane. Saturday, probably.', go: 'Wake up' } : { tag: 'Still Saturday, on Perigee Lane.', go: 'Carry on' }), also: { n: 'The other neighbourhoods', f: () => { this.sound.start(); this.sound.pop(); void this.shelve() } } }) }
   /** the shelf of models: what the rest of the station might be like. Fetched the first time somebody asks */
@@ -176,9 +178,10 @@ export class Game {
     if (this.mode === 'title') P.lookAt = P.seat ? null : this.rig.cam.position.clone().add(V(-0.3, 0, 0)); else { P.lookAt = null; if (this.speaker) P.lookAt = this.speaker.head(); else if (this.regard && this.mode === 'talk') P.lookAt = this.regard(); else if (this.near && this.near.kind !== 'sit') P.lookAt = this.near.at().clone().add(V(0, -0.35, 0)); else { let b = 4.6; for (const n of [...this.place.npcs, ...this.place.others()]) if (n.a.root.visible && n.near < b && n.near > 0.3 && Math.abs(n.pos.y - P.pos.y) < 2.4) { b = n.near; P.lookAt = n.head() } if (P.lookAt && P.vel.length() > 3.4) P.lookAt = null } }
     if (this.want !== null) { if (this.mode === 'talk' && !P.seat) P.yaw += wrap(this.want - P.yaw) * (1 - Math.exp(-11 * dt)); else this.want = null }
     P.interest = play && !!this.near && this.near.kind !== 'talk' && this.near.kind !== 'sit'; this.dir.update(dt); this.fx.update(dt)
-    P.update(dt, wish, I.run, () => play && I.takeJump(), f)
+    if (play) this.karts?.steer(dt); this.karts?.before(dt)
+    P.update(dt, wish, I.run, () => play && I.takeJump(), f); this.karts?.after(dt)
     // the neighbours
-    const L = this.place, movers: Mover[] = [{ p: P.pos, r: 0.27 }, ...L.npcs.filter(n => n.a.root.visible && !n.solid.off).map(n => ({ p: n.pos, r: n.radius })), ...L.movers()], x: Ctx = { dt, t: this.time, player: P.pos, eye: P.pos.clone().add(V(0, 1.2, 0)), col, movers: [], bark: (n, s, t) => { if ((this.mode === 'play' || this.mode === 'title') && !L.hushed(n) && this.room(n)) this.bark(n, s, t) } }
+    const L = this.place, movers: Mover[] = [{ p: P.pos, r: this.karts?.on ? 0.95 : 0.27 }, ...L.npcs.filter(n => n.a.root.visible && !n.solid.off).map(n => ({ p: n.pos, r: n.radius })), ...L.movers()], x: Ctx = { dt, t: this.time, player: P.pos, eye: P.pos.clone().add(V(0, 1.2, 0)), col, movers: [], bark: (n, s, t) => { if ((this.mode === 'play' || this.mode === 'title') && !L.hushed(n) && this.room(n)) this.bark(n, s, t) } }
     { const v = Math.hypot(P.vel.x, P.vel.z), S = U.uShy.value[0]; S.set(P.pos.x, P.pos.z, damp(S.z, P.pos.y > 2.4 ? 0 : 0.55 + v * 0.16, 5, dt), 1.05) }
     for (const n of L.npcs) { if (L.asleep(n)) continue; n.a.root.visible = L.visible(n, n.pos.distanceTo(P.pos)); x.movers = movers.filter(m => m.p !== n.pos && !L.ignores(n, m.p)); n.update(x) } L.update(x, movers)
     for (const l of this.loose) { l.t -= dt; l.v.y -= 14 * dt; l.o.position.addScaledVector(l.v, dt); l.o.rotation.x += l.spin * dt; const g = col.ground(l.o.position.x, l.o.position.z) + 0.12; if (l.o.position.y < g) { l.o.position.y = g; if (l.v.y < -1.2) this.sound.bounce(l.o.position); l.v.y *= -0.62; l.v.x *= 0.8; l.v.z *= 0.8; l.spin *= 0.8 } if (l.t < 0) l.o.removeFromParent() } this.loose = this.loose.filter(l => l.t > 0)
