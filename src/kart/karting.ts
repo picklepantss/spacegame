@@ -98,7 +98,7 @@ export class Karting {
   /** he's got a shelf for this */ trophy(on: boolean) { if (on === !!this.gold) return; if (on) { const o = (this.gold = copy(this.K, 'cup', 0.62)); o.position.set(0.30, 0.42, 0.52); this.mine.body.add(o) } else { this.gold!.removeFromParent(); this.gold = null } } private gold: THREE.Object3D | null = null
   async ringroad(who: string[], level: number, laps: number): Promise<Result> { return this.hold(RING, who, level, { laps }) }
   /** which road everybody's on */ private onto(r: Road & { ramps: Ramp[] }) { this.road = r; this.mine.road = r; for (const k of this.cast.values()) k.road = r }
-  tidy(dt = 0) { if (!this.ready) return; this.elsewhere(); this.cup.loaf(dt); if (this.indoors) for (const q of this.indoors) { q.solid.off = true; q.hide() } }
+  tidy(dt = 0) { if (!this.ready) return; this.game.ui.shy = this.hud.shy; this.elsewhere(); this.cup.loaf(dt); if (this.indoors) for (const q of this.indoors) { q.solid.off = true; q.hide() } }
   /** the camera, all at once behind him again */ back() { const G = this.game; if (this.eye) { G.rig.ride(null, 0); G.rig.ride(this.view(), 0) } }
   /** everything it takes to have a race: somewhere to have it, somebody to have it with, and the street to itself */
   async hold(plan: Plan, ids: string[], level: number, o: { laps?: number } = {}): Promise<Result> {
@@ -115,10 +115,10 @@ export class Karting {
     if (this.on && G.mode === 'play') this.freed(dt)
     if (this.on) { P.pos.copy(m.pos); P.yaw = m.face; P.vel.set(0, 0, 0) }
   }
-  /** foot down and going nowhere: back to the last place that worked */ private good: [THREE.Vector3, number][] = []; private jam = 0; private goodT = 0; private backing = 0; private backWay = 1; private nudges = 0; private nose = 0
+  /** foot down and going nowhere: back to the last place that worked */ private good: [THREE.Vector3, number][] = []; private jam = 0; private goodT = 0; private backing = 0; private backWay = 1; private nudges = 0; private nose = 0; private spot = V()
   private freed(dt: number) {
     const m = this.mine; this.goodT -= dt; if (this.goodT < 0 && m.grounded && m.speed > 3) { this.goodT = 0.8; this.good.push([m.pos.clone(), m.course]); if (this.good.length > 5) this.good.shift() }
-    const racing = this.race?.phase === 'go', trying = racing && this.game.input.touch ? !this.hands.brake : this.hands.gas > 0.5; if (this.backing > 0) return; if (m.speed > 2.5) this.nudges = 0; this.nose = trying && m.u < 0.9 ? this.nose + dt : 0; if (this.nose > 0.45 && this.nudges < 3) { this.nose = 0; this.nudges++; this.backing = 0.75; const s = this.hands.steer; this.backWay = Math.abs(s) > 0.1 ? Math.sign(s) : this.backWay * -1; return } this.jam = trying && m.speed < (racing ? 1.2 : 0.7) ? this.jam + dt : Math.max(0, this.jam - dt * 2); if (this.jam < (racing ? 1.3 : 2.4)) return; this.jam = 0; if (racing) return this.race!.rescue(); if (!this.good.length) return; const [p, y] = this.good.shift()!; m.place(p, y); m.ghost = 1; this.game.sound.boing(); this.back()
+    const racing = this.race?.phase === 'go', trying = racing && this.game.input.touch ? !this.hands.brake : this.hands.gas > 0.5; if (!trying && this.backing <= 0) { this.jam = 0; this.spot.copy(m.pos) } else if (Math.hypot(this.spot.x - m.pos.x, this.spot.z - m.pos.z) > 1.3) { this.jam = 0; this.spot.copy(m.pos) } else this.jam += dt; /* it isn't whether the wheels are going round, it's whether he's got anywhere */ if (this.jam < (racing ? 1.9 : 3.2)) { if (this.backing > 0) return; if (m.speed > 2.5) this.nudges = 0; this.nose = trying && m.u < 0.9 ? this.nose + dt : 0; if (this.nose > 0.45 && this.nudges < 3) { this.nose = 0; this.nudges++; this.backing = 0.75; const s = this.hands.steer; this.backWay = Math.abs(s) > 0.1 ? Math.sign(s) : this.backWay * -1 } return } this.backing = 0; this.nudges = 0; this.jam = 0; if (racing) return this.race!.rescue(); if (!this.good.length) return; const [p, y] = this.good.shift()!; m.place(p, y); m.ghost = 1; this.game.sound.boing(); this.back()
   }
   /** after everybody's been posed */
   after(dt: number) {

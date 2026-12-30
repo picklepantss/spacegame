@@ -11,7 +11,7 @@ const BOTTLE = '<svg viewBox="0 0 30 56"><path d="M11 3h8v11q0 5 5 11 3 4 3 9v14
 export class Hud {
   root: HTMLElement; private place: HTMLElement; private lap: HTMLElement; private map: HTMLElement; private big: HTMLElement; private fizz: HTMLElement; private tell: HTMLElement; private goal_: HTMLElement; private dots: SVGCircleElement[] = []; private was = 0; private tellT = 0; private n = -1; private line = ''; private box: number[] = [0, 0, 1, 1]
   constructor(ui: HTMLElement) { const R = (this.root = el('kh', '', ui)); this.goal_ = el('kgoal', '', ui); this.place = el('kplace', '', R); this.lap = el('klap', '', R); this.map = el('kmap', '', R); this.fizz = el('kfizz', '', R); this.big = el('kbig', '', R); this.tell = el('ktell', '', ui) }
-  race(on: boolean) { this.root.classList.toggle('on', on); document.body.classList.toggle('racing', on); this.was = 0 }
+  race(on: boolean) { this.root.classList.toggle('on', on); document.body.classList.toggle('racing', on); this.was = 0; this.corner() }
   course(C: Course, colours: string[]) {
     const X = C.pts.map(p => p.x), Z = C.pts.map(p => p.z), x0 = Math.min(...X), z0 = Math.min(...Z), w = Math.max(...X) - x0, h = Math.max(...Z) - z0, k = 100 / Math.max(w, h); this.box = [x0, z0, k, 0]; const d = C.pts.map((p, i) => `${i ? 'L' : 'M'}${((p.x - x0) * k).toFixed(1)} ${((p.z - z0) * k).toFixed(1)}`).join('') + 'Z', a = C.pts[0], W = (w * k).toFixed(0), H = (h * k).toFixed(0)
     this.map.innerHTML = `<svg viewBox="-9 -9 ${+W + 18} ${+H + 18}"><path d="${d}" class="o"/><path d="${d}" class="i"/><rect x="${((a.x - x0) * k - 5).toFixed(1)}" y="${((a.z - z0) * k - 1.5).toFixed(1)}" width="10" height="3" class="s"/>${colours.map((c, i) => `<circle r="${i ? 4.4 : 6}" fill="${c}" class="${i ? '' : 'me'}"/>`).reverse().join('')}</svg>`; this.dots = [...this.map.querySelectorAll('circle')].reverse()
@@ -23,7 +23,9 @@ export class Hud {
   /** a line at the bottom, for a while */
   hint(s: string, secs = 4) { this.tell.innerHTML = s; this.tell.classList.toggle('on', !!s); this.tellT = secs }
   /** what he's supposed to be doing. Small, and out of the way */
-  goal(s: string) { if (s === this.line) return; this.line = s; this.goal_.innerHTML = s; this.goal_.classList.toggle('on', !!s); this.goal_.classList.remove('new'); void this.goal_.offsetWidth; if (s) this.goal_.classList.add('new') }
+  goal(s: string) { if (s === this.line) return; this.line = s; this.goal_.innerHTML = s; this.goal_.classList.toggle('on', !!s); this.goal_.classList.remove('new'); void this.goal_.offsetWidth; if (s) this.goal_.classList.add('new'); this.corner() }
+  /** which bit of the glass people shouldn't talk over */ shy: number[] | null = null
+  private corner() { const o = this.root.classList.contains('on') ? this.place : this.line ? this.goal_ : null; this.shy = o ? [o.offsetLeft + o.offsetWidth + 8, o.offsetTop + o.offsetHeight + 4] : null }
   private pin: HTMLElement | null = null; private hot: HTMLElement | null = null
   /** a pointer to somewhere: over it if it's in view, round the edge if it isn't */
   mark(p: THREE.Vector3 | null, cam?: THREE.PerspectiveCamera, from?: THREE.Vector3, far?: number) {

@@ -8,6 +8,7 @@ import { Bits, copy } from './crew'
 import { Course, HOUSES, PARADE, Plan } from './course'
 import type { Karting } from './karting'
 import type { Result } from './race'
+import type { Ramp } from './karting'
 import { nth } from './hud'
 import type { Streets } from '../world/streets'
 
@@ -20,7 +21,7 @@ const ALL = ['early', 'duo', 'nib']
 /** somewhere to drive to */
 class Ring {
   g = new THREE.Group(); private a: THREE.Mesh; private b: THREE.Mesh; private t = 0; private up = 0; on = false; moved = false; p = V()
-  constructor(to: THREE.Object3D, public r = 1.7) {
+  constructor(to: THREE.Object3D, public r = 2.3) {
     const flat_ = (o: THREE.BufferGeometry, c: string, k: number) => { const m = new THREE.Mesh(o, new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: k, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.renderOrder = 3; this.g.add(m); return m }
     flat_(new THREE.CircleGeometry(r, 40), '#ffb01f', 0.16); this.a = flat_(new THREE.RingGeometry(r - 0.13, r, 48), '#ffd24a', 0.95); this.b = flat_(new THREE.RingGeometry(r - 0.10, r, 48), '#ff8a1f', 0.8); this.g.visible = false; to.add(this.g)
   }
@@ -34,7 +35,7 @@ class Trail {
   constructor(to: THREE.Object3D, private S: Streets, private y: (p: THREE.Vector3) => number) { const g = new THREE.CircleGeometry(0.17, 14); g.rotateX(-Math.PI / 2); this.m = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ color: '#ffd24a', transparent: true, opacity: 0.95, depthWrite: false }), 14); this.m.frustumCulled = false; this.m.renderOrder = 3; this.m.visible = false; to.add(this.m) }
   /** where to look, if you're here and it's there */
   to(a: THREE.Vector3, b: THREE.Vector3 | null, dt: number): THREE.Vector3 | null {
-    this.t += dt; this.readT -= dt; const round = !!b && this.S.which(a) !== this.S.which(b) && flat(a, b) > 12; this.on = damp(this.on, round ? 1 : 0, 6, dt); this.m.visible = this.on > 0.02; if (!b) return null
+    this.t += dt; this.readT -= dt; const round = !!b && flat(a, b) > (this.on > 0.5 ? 10 : 13); this.on = damp(this.on, round ? 1 : 0, 6, dt); this.m.visible = this.on > 0.02; if (!b) return null
     if (round && this.readT < 0) { this.readT = 0.25; let L = this.S.between(a, b); /* not back to go forwards */ while (L.length > 2 && flat(L[0], a) + 0.01 > flat(L[1], a) - 0.4) L = L.slice(1); const out: THREE.Vector3[] = []; let from = a.clone(), left = 2.4; for (const p of [...L, b]) { let d = flat(from, p); while (d > left && out.length < 14) { const q = from.clone().lerp(p, left / d); out.push(q); from = q; d = flat(from, p); left = 1.7 } left -= d; if (left < 0.1) left = 0.1; from = p.clone(); if (out.length >= 14) break } for (const p of out) p.y = this.y(p) + 0.05; this.pts = out }
     if (this.m.visible) for (let i = 0; i < 14; i++) { const p = this.pts[i], q = this.q; if (p) q.position.copy(p); q.scale.setScalar(p ? this.on * (0.75 + 0.55 * Math.max(0, Math.sin(this.t * 6 - i * 0.9))) * Math.min(1, i * 0.4 + 0.4) : 0); q.updateMatrix(); this.m.setMatrixAt(i, q.matrix); this.m.instanceMatrix.needsUpdate = true }
     return round ? this.pts[Math.min(5, this.pts.length - 1)] ?? b : b
@@ -53,7 +54,7 @@ class Runaway {
 
 export class Cup {
   step: Step; private ring: Ring; private trail: Trail; busy = false; private t = 0; private runaways: Runaway[] = []; private aim: THREE.Vector3 | null = null; private words = ''; private showT = 0; private act: ((dt: number) => void) | null = null; private tries: number; private nag = 14; private idle = 0; private line = 0
-  private houses: Course; private parade: Course; private boxes: THREE.Object3D[] = []; private bread: Dough | null = null; private away_ = false; private doors = {}
+  private houses: Course; private parade: Course; private boxes: THREE.Object3D[] = []; bread: Dough | null = null; private away_ = false; private doors = {}
   constructor(public K: Karting) {
     const D = K.game.diary, col = K.lane.town.col, y = (x: number, z: number) => col.ground(x, z); this.step = D.get<Step>('cup', 'crate'); this.tries = D.get('cup.tries', 0); this.ring = new Ring(K.g); this.trail = new Trail(K.g, K.lane.streets, p => col.floor(V(p.x, p.y + 0.5, p.z), 0.6)); this.houses = new Course(HOUSES, y); this.parade = new Course(PARADE, y); const tape = (p: THREE.Vector3) => { p.y = K.road.floor(p, 0.4); return K.road.clear(p, 0.5, 0.24) }; this.houses.measure(tape); this.parade.measure(tape)
   }
@@ -129,7 +130,7 @@ export class Cup {
     tricks: async () => {
       const K = this.K, G = this.G; this.ramps(); let n = 0; const N = 3, say = () => { this.words = `Do tricks for Nib <b>${n} of ${N}</b>`; this.showT = 1e9; this.H.goal(this.words) }; say(); this.aim = null
       const help = G.input.touch ? 'Drive off a ramp, then tap <b>jump</b> in the air' : 'Drive off a ramp, then hit <kbd>Space</kbd> in the air'; void this.talk([['nib', 'Tricks. Off the ramps. Three. I\u2019m the judge.', 'smug']]); this.H.hint(help, 7); const marks: Says[] = [['nib', '\u2026Six.', 'bored'], ['nib', 'Seven. And a BIT. Don\u2019t get excited.', 'suspicious'], ['nib', '\u2026TEN. Don\u2019t tell anybody I said ten.', 'amazement']]; let idle = 0
-      await new Promise<void>(ok => { const was = K.mine.onTrick; K.mine.onTrick = () => { was(); if (n >= N) return; n++; idle = 0; say(); G.ui.hop(); void this.talk([marks[n - 1]]); if (n === N) { K.mine.onTrick = was; ok() } }; this.act = dt => { idle += dt; if (idle > 22) { idle = 0; this.H.hint(help, 6) } } }); this.act = null
+      await new Promise<void>(ok => { const was = K.mine.onTrick; K.mine.onTrick = () => { was(); if (n >= N) return; n++; idle = 0; say(); G.ui.hop(); void this.talk([marks[n - 1]]); if (n === N) { K.mine.onTrick = was; this.aim = null; ok() } }; let cur: Ramp | null = null, rest = 0; this.act = dt => { rest -= dt; if (rest < 0) { rest = 0.4; const m = K.mine, f = m.face, R = K.road.ramps.filter(r => this.props.includes(r.o)), side = (r: Ramp) => (m.pos.x - r.p.x) * Math.sin(r.yaw) + (m.pos.z - r.p.z) * Math.cos(r.yaw), cost = (r: Ramp) => flat(r.p, m.pos) + (side(r) > -1.5 ? 14 : 0) + Math.abs(Math.atan2(Math.sin(r.yaw - f), Math.cos(r.yaw - f))) * 4 - (r === cur ? 3 : 0); /* the easiest one from here, by the end you go up */ cur = R.sort((a, b) => cost(a) - cost(b))[0] ?? null; if (cur) { const back = side(cur) > -1.5 ? 6 : 0.4; this.aim = V(cur.p.x - Math.sin(cur.yaw) * back, cur.p.y, cur.p.z - Math.cos(cur.yaw) * back) } } idle += dt; if (idle > 22) { idle = 0; this.H.hint(help, 6) } } }); this.act = null
       await G.wait(2.4); await this.fit('helm', 'A real steering wheel!', 'Tighter corners. Much tighter'); this.set('pizza'); void this.talk([['nib', 'It pulls to the left. That\u2019s YOUR problem now.', 'smug']])
     },
     pizza: async () => {

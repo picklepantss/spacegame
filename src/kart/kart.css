@@ -21,3 +21,4 @@ body:not([data-mode=play]) :is(.kgoal, .ktell), .racing .kgoal { opacity: 0 } .r
 @media (max-height: 460px) { .kgoal { top: calc(64px + var(--sat)); font-size: 15px } .kplace { font-size: 62px } .kfizz { top: calc(84px + var(--sat)) } .kcard { padding: 12px 20px } .kcard h2 { font-size: 26px } .kcard ol { gap: 4px; margin-bottom: 10px } .kcard li { padding: 3px 12px 0 } }
 
 [data-mode=pause] .kh.on { opacity: 0 }
+.driving .run svg { display: none } .driving .run::before { content: ''; width: 34px; height: 50px; background: var(--ink); clip-path: polygon(62% 0, 6% 56%, 44% 56%, 30% 100%, 94% 38%, 56% 38%) } .driving.fizzy.touch .run { background: rgb(127 240 220 / .9); animation: fizzy .7s ease-in-out infinite alternate } @keyframes fizzy { to { scale: 1.08 } }
