@@ -137,6 +137,11 @@ export class Town {
   /** the nearest window of one sort: 1 is the kind that looks back */
   paneOf(kind: number, p: THREE.Vector3) { const m = this.nodes.get('panes') as THREE.Mesh | undefined; if (!m) return -1; const c = m.geometry.getAttribute('color'), q = m.geometry.getAttribute('position'); let b = 1e9, k = -1; const v = new THREE.Vector3(); for (let i = 0; i < q.count; i++) { if (Math.round((c.getW(i) * 255) / 20) !== kind) continue; const d = v.fromBufferAttribute(q, i).applyMatrix4(m.matrixWorld).distanceToSquared(p); if (d < b) { b = d; k = Math.round(c.getX(i) * 255) } } return k }
   setPane(i: number, fog: number, open = this.paneGoal[i].y) { this.paneGoal[i].set(fog, open) }
+  /** everything in the beds with a light in it */ get planted() { return this.plants?.lanterns ?? [] }
+  /** which sort each window is: 1 looks back, 2 and 5 have shutters */ sort(i: number) { return this.kinds[i] }
+  private winks = new Map<number, number>()
+  /** a house, shutting its eyes for a moment. later: not yet */
+  blink(i: number, later = 0) { if (!this.winks.has(i)) this.winks.set(i, -later) }
   /** somebody's at the switch */
   lamp(i: number, on: boolean) { if (i >= 0) this.lampGoal[i] = on ? 1 : 0 }
   private outs: { i: number; c: THREE.Vector3; r: number; b: THREE.Box3 }[] | null = null; private sight = new THREE.Ray()
@@ -185,7 +190,7 @@ export class Town {
     }
     if (eye) for (const r of this.rooms) { const d = r.p.distanceTo(eye); for (const o of r.o) { o.visible = d < this.reach.value + 5; for (const h of r.ink) h.visible = d < 17 } }
     this.paneT -= dt; if (this.paneT < 0 && this.kinds.length) { this.paneT = rnd(2.5, 6); const i = Math.floor(rnd(this.kinds.length)), g = this.paneGoal[i], k = this.held.has(i) ? -1 : this.kinds[i]; if (k === 0) g.x = g.x > 0.5 ? 0 : rnd(1) < 0.12 ? 1 : 0; if (k === 1) g.y = choose(this.irises); if (k === 2) g.y = choose([1, 0.75, 0.55, 0.1]) }
-    for (let i = 0; i < this.kinds.length; i++) { const p = this.pane[i], g = this.paneGoal[i]; p.x = damp(p.x, g.x, 3, dt); const v = dt * (this.kinds[i] === 5 ? 5.5 : 0.5); p.y += Math.max(-v, Math.min(v, g.y - p.y)) }
+    for (let i = 0; i < this.kinds.length; i++) { const p = this.pane[i], g = this.paneGoal[i]; p.x = damp(p.x, g.x, 3, dt); const w = this.winks.get(i), v = dt * (w !== undefined && w > 0 ? 6.5 : this.kinds[i] === 5 ? 5.5 : 0.5); let y = g.y; if (w !== undefined) { const t = w + dt; if (t > 1.5) this.winks.delete(i); else { this.winks.set(i, t); if (t > 0) y = t < 0.35 ? 1 : t < 0.52 || t > 0.74 && t < 0.90 ? 0.04 : 1 } } p.y += Math.max(-v, Math.min(v, y - p.y)) }
     this.winT -= dt; if (this.winT < 0) { this.winT = rnd(3.5, 9); const i = Math.floor(rnd(this.data.windows)); this.winGoal[i] = this.winGoal[i] > 0.5 && this.winGoal.slice(0, this.data.windows).reduce((a, b) => a + b, 0) > this.data.windows * 0.72 ? 0 : 1 }
     for (let i = 0; i < this.win.length; i++) this.win[i] = damp(this.win[i], this.winGoal[i], 14, dt)
     { const S = this.state.image.data as unknown as Float32Array; for (let i = 0; i < 256; i++) { S[i * 4] = this.pane[i].x; S[i * 4 + 1] = this.pane[i].y; S[i * 4 + 2] = this.who[i]; this.lamps[i] = damp(this.lamps[i], this.lampGoal[i], 24, dt); S[i * 4 + 3] = this.lamps[i]; S[1024 + i * 4] = this.win[i]; S[1025 + i * 4] = this.data.tones?.[i] ?? 0 } this.state.needsUpdate = true } if (this.gel) this.gel.visible = look.id === 'lamplit'

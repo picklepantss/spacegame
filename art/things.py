@@ -59,6 +59,12 @@ def hopper():
     f = lambda q: q.set(line=0); q = [lathe([(.02, 0), (.20, .03), (.32, .16), (.35, .32), (.30, .49), (.16, .60), (.02, .63)], 'petal2', 20, smooth=80, ink=180, caps=(True, True))]
     for s in (-1, 1): q += [tube([(s*.09, 0, .57), (s*.13, .01, .70), (s*.19, .02, .80)], .032, 'petal2', 8, smooth=80, ink=180), gball(.045, 'coraldk', 8, 6).move(s*.195, .02, .81), f(gball(1, 'white', 10, 8, sq=(.065, .03, .085), hull=.4)).move(s*.105, -.305, .40), f(gball(.028, 'ink', 8, 6, hull=0)).move(s*.095, -.332, .39)]
     return q+[f(tube([(-.10, -.318, .22), (0, -.336, .195), (.10, -.318, .22)], .012, 'ink', 5, hull=0))]
+def springcap():
+    """a toadstool nobody's told is for sitting on. The top's at z=.46"""
+    prof = [(.26, .10), (.50, .09), (.60, .16), (.61, .24), (.54, .35), (.38, .43), (.18, .465), (.02, .47)]; q = [lathe([(.30, 0), (.23, .06), (.22, .12), (.30, .17)], 'bone', 16, smooth=60, ink=180), lathe(prof, ['bonedk', 'bonedk', 'petal', 'petal', 'petal', 'petal', 'petal'], 22, smooth=70, ink=180, caps=(False, True))]
+    rr, zz = zip(*prof[3:][::-1])
+    for j in range(8): R, a = (.02, 0) if j == 0 else ((.34 if j % 2 else .52), j*TAU/7+.3); z = float(np.interp(R, rr, zz)); q.append(gball((.10 if j == 0 else .085 if j % 2 else .062), 'white', 9, 5, sq=(1, 1, .22), hull=0).rot('y', 52*(R/.6)**2).rot('z', math.degrees(a)).move(R*math.cos(a), R*math.sin(a), z).set(line=0))
+    return q
 def pup():
     """a small one. It floats. Nobody's quite sure which end it thinks with"""
     f = lambda q: q.set(line=0); q = [gball(1, 'petal', 18, 12, sq=(.17, .25, .165)), gball(1, 'petallt', 12, 8, sq=(.115, .10, .085)).move(0, -.215, -.045), f(gball(.040, 'ink', 9, 7)).move(0, -.315, -.015), tube([(0, .23, .05), (.02, .31, .14), (-.01, .36, .22)], .022, 'petal', 7, smooth=80, ink=180), gball(.042, 'petallt', 8, 6).move(-.01, .365, .24), torus(.150, .020, 'mustard', 16, 6).rot('x', 90).move(0, -.125, -.01), gball(.030, 'yellow', 8, 6).move(0, -.13, -.185)]
@@ -85,7 +91,7 @@ ALL = dict(bins=bins, mug=mug, glass=glass, fork=fork, slice=slice_, paper=paper
 from dishes import DISHES
 ALL.update(DISHES)
 ALL.update(pea=pea, boot=boot)
-ALL.update(sofa=sofa, ladder=ladder, hopper=hopper, pup=pup, deckchair=deckchair, roller=roller, tin=tin, squeeze=squeeze, pleat=pleat, hatful=hatful, bulb=bulb, radio=radio, **{f'swatch{i}': swatch(c) for i, c in enumerate(('bone', 'paper', 'cream' if 'cream' in IDX else 'white', 'bone', 'petal2'))})
+ALL.update(sofa=sofa, ladder=ladder, hopper=hopper, pup=pup, deckchair=deckchair, roller=roller, tin=tin, squeeze=squeeze, pleat=pleat, hatful=hatful, bulb=bulb, radio=radio, springcap=springcap, **{f'swatch{i}': swatch(c) for i, c in enumerate(('bone', 'paper', 'cream' if 'cream' in IDX else 'white', 'bone', 'petal2'))})
 if __name__ == '__main__':
     G = GLB()
     for n, f in ALL.items():

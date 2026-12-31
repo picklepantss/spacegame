@@ -12,7 +12,7 @@ const LOW = 2.3
 interface Kind { n: number; m: Float32Array; p: Float32Array; leaf: THREE.InstancedMesh; hull: THREE.InstancedMesh }
 export class Plants {
   g = new THREE.Group(); private kinds: Kind[] = []; private pens: { o: THREE.Object3D; p: THREE.Vector3 }[] = []; private eye = new THREE.Vector3(1e9, 0, 0); private dir = new THREE.Vector3(); private fov = 0; private far = 0
-  /** how many are out, for the curious */ shown = 0
+  /** the ones with a light in: x, y, z, size, and how tall that kind is */ lanterns: number[][] = []; /** how many are out, for the curious */ shown = 0
   /** protos: 'plant_3' and 'plant_3__ink'; at: x, y, z, yaw, size for each one of that kind */
   constructor(protos: THREE.Object3D[], at: number[][]) {
     const V = new THREE.Vector3(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), M = new THREE.Matrix4(), up = new THREE.Vector3(0, 1, 0), cells = new Map<string, { a: number[]; f: number[] }>()
@@ -20,7 +20,8 @@ export class Plants {
       const mesh = protos.find(o => o.name === 'plant_' + i) as THREE.Mesh | undefined, pen = protos.find(o => o.name === `plant_${i}__ink`) as THREE.LineSegments | undefined; if (!mesh) return
       const n = A.length / 5, m = new Float32Array(n * 16), p = new Float32Array(n * 4); stockUp(mesh.geometry); { const F = mesh.geometry.getAttribute('_fx'), f = new Float32Array(F.count * 4); for (let j = 0; j < F.count; j++) f.set([F.getX(j), (F.getY(j) % BED) + BED, F.getZ(j), F.getW(j)], j * 4); mesh.geometry.setAttribute('_fx', new THREE.BufferAttribute(f, 4)) }
       mesh.geometry.computeBoundingBox(); const low = mesh.geometry.boundingBox!.max.y < LOW
-      for (let k = 0; k < n; k++) { const [x, y, z, yaw, s] = A.slice(k * 5, k * 5 + 5); M.compose(V.set(x, y, z), Q.setFromAxisAngle(up, yaw), S.set(s, s, s)).toArray(m, k * 16); p.set([x, y, z, s], k * 4)
+      const lit = low && (() => { const F = mesh.geometry.getAttribute('_fx'); for (let j = 0; j < F.count; j++) if (F.getZ(j) > 0.5) return true; return false })(), tall = mesh.geometry.boundingBox!.max.y
+      for (let k = 0; k < n; k++) { const [x, y, z, yaw, s] = A.slice(k * 5, k * 5 + 5); if (lit) this.lanterns.push([x, y, z, s, tall]); M.compose(V.set(x, y, z), Q.setFromAxisAngle(up, yaw), S.set(s, s, s)).toArray(m, k * 16); p.set([x, y, z, s], k * 4)
         if (pen && !low) { const key = `${Math.floor(x / 9)},${Math.floor(z / 9)}`; let c = cells.get(key); if (!c) cells.set(key, (c = { a: [], f: [] })); const P = pen.geometry.getAttribute('position'), F = pen.geometry.getAttribute('_fx'); for (let j = 0; j < P.count; j++) { V.fromBufferAttribute(P, j).applyMatrix4(M); c.a.push(V.x, V.y, V.z); c.f.push(F.getX(j), (F.getY(j) % BED) + BED) } } }
       const leaf = new THREE.InstancedMesh(mesh.geometry, toon(low ? 'bed' : 'plant', { side: THREE.DoubleSide }), n), hull = new THREE.InstancedMesh(inked(mesh.geometry), low ? hullBed : hullMat, n); hull.instanceMatrix = leaf.instanceMatrix; leaf.instanceMatrix.setUsage(THREE.DynamicDrawUsage); hull.renderOrder = 1
       for (const o of [leaf, hull]) { o.frustumCulled = false; o.matrixAutoUpdate = false; o.count = 0; o.visible = false; this.g.add(o) } this.kinds.push({ n, m, p, leaf, hull })

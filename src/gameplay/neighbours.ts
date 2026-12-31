@@ -107,7 +107,7 @@ class Skipping extends Stage {
   }
   private stop() { this.w = 0; this.th = 0.12; this.out = 2.6 }
   protected live(dt: number) {
-    const S = this.spots, inn = this.inside(); if (inn !== this.ham1 && this.swap <= 0) { this.ham1 = inn; this.hamN = 0; this.n = 0; if (inn) { this.grace = 2; if (this.swap < 0) this.swap = 0; this.out = Math.min(this.out, 0.9); for (const g of this.who) g.perf.feel('delighted', 1.2, 3) } else { this.want = 1; this.line = 0 } }
+    const S = this.spots, inn = this.inside(); if (inn !== this.ham1 && this.swap <= 0) { if (!inn && this.hamN > Math.max(1, this.best)) { this.best = this.hamN; this.G.diary.put('skipbest', this.best); this.say(this.star, [`${this.best}! And he just walked OFF!`, 'amazement', 'point']) } this.ham1 = inn; this.hamN = 0; this.n = 0; if (inn) { this.grace = 2; if (this.swap < 0) this.swap = 0; this.out = Math.min(this.out, 0.9); for (const g of this.who) g.perf.feel('delighted', 1.2, 3) } else { this.want = 1; this.line = 0 } }
     if (this.out > 0) { this.out -= dt; if (this.out <= 0) { if (this.swap === -1) { this.swap = 1.5; this.from = this.who.map(g => g.e.root.position.clone()); const e = this.end[this.line++ % 2 ? 1 : 0], k = this.end.indexOf(e); this.end[k] = this.mid; this.mid = e } else this.reset() } }
     if (this.swap > 0) { this.swap -= dt; if (this.swap <= 0) { this.swap = 0; this.reset() } }
     const go = this.out <= 0 && this.swap === 0 ? (TAU / (this.ham1 ? 1.18 : 1.02)) * this.want : 0, was = this.th; this.w = damp(this.w, go, go ? 3 : 14, dt); this.th += this.w * dt; if (this.th > TAU) { this.th -= TAU; if (was < TAU) this.under() }
@@ -127,10 +127,10 @@ class Sofa extends Stage {
   constructor(N: Neighbours, who: Guest[], line: number[][]) {
     super(N, who, V(), 46); this.path = new Path(line).clear(N.L.town.col, 0.62); this.path.at(0, this.p); this.p.y = this.ground(this.p.x, this.p.z); this.c = this.p; const f = this.path.at(0.8).sub(this.path.at(0)); this.yaw = Math.atan2(f.x, f.z) - Math.PI / 2; this.o = this.prop('sofa', this.p, this.yaw); who[0].layer = this.hold(1); who[1].layer = this.hold(-1); void this.dir.run('sofa', this.move1())
     const s: Solid = { c: [0, 0, 0.62], x: this.p.x, z: this.p.z, r: 0.62, y0: 0, y1: 0.7, t: 'who' } as Solid; this.solids.push(s); N.L.town.col.solids.push(s); this.hello = [['Mind your BACKS!', 'panicked'], ['\u2019Scuse us. SOFA.', 'exhausted'], ['It\u2019s only heavy if you THINK about it.', 'uncomfortable']]
-    N.L.spots.push({ id: 'sofa', kind: 'sit', verb: 'Try the sofa', r: 1.7, at: () => this.p.clone().add(V(0, 0.9, 0)), on: () => this.on && this.down && this.lift < 0.05 && !N.G.player.seat, act: () => { this.told = false; N.G.diary.did('sofa'); N.G.sit(this.place1(0.38).add(V(0, 0.55, 0)), this.yaw, 0) } })
+    N.L.spots.push({ id: 'sofa', kind: 'sit', verb: 'Try the sofa', r: 1.7, at: () => this.p.clone().add(V(0, 0.9, 0)), on: () => this.on && this.down && this.lift < 0.05 && !N.G.player.seat, act: () => { this.told = false; N.G.diary.did('sofa'); N.G.sit(this.place1(0.38).add(V(0, 0.60, 0)), this.yaw, 0, { yaw: this.yaw + 0.45, pitch: 0.12 }) } })
   }
   /** along it, + towards whoever's in front */ private along(k: number, out = V()) { return out.set(this.p.x + Math.cos(this.yaw) * k, this.p.y, this.p.z - Math.sin(this.yaw) * k) }
-  private place1(k: number) { const p = this.along(k), f = forward(this.yaw); return p.addScaledVector(f, 0.02) }
+  private place1(k: number) { const p = this.along(k), f = forward(this.yaw); return p.addScaledVector(f, k > 0 ? 0.32 : 0.02) }
   private hold(sg: number) { const r = V(), l = V(); return (g: Guest) => { const w = smooth(0.0, 0.12, this.lift); if (w <= 0) { if (sg > 0 && this.sitting > 0.5) { g.rest(-1, r); g.rest(1, l); g.hold(r, l); g.e.posture.lean -= 14 } return } const n = V(Math.sin(this.yaw), 0, Math.cos(this.yaw)); for (const [q, s] of [[r, -1], [l, 1]] as const) { this.along(sg * 0.93, q).addScaledVector(n, s * sg * 0.26); q.y += this.lift + 0.24; toChest(g, q) } g.hold(r, l); g.e.reach.R!.w = g.e.reach.L!.w = w; g.e.posture.lean += 7 * w; g.e.posture.hip -= 0.03 * w } }
   private get sat() { const S = this.G.player.seat; return !!S && !S.out && flat(S.p, this.place1(0.38)) < 0.25 }
   private *carry(d: number): Script { const [a, b] = this.who; this.sitting = 0; yield 0.7; this.say(b, choose<Says>([['One\u2026 two\u2026', 'concentrating'], ['Bend your KNEES.', 'irritated'], ['On THREE. Not on two. THREE.', 'concentrating']])); yield 1.1; this.down = false; this.V0.sound('scrape', this.p); if (this.sat) { this.aboard = true; a.perf.feel('exhausted', 1.3); yield 0.9; yield this.say(a, ['It\u2019s got HEAVIER.', 'exhausted']) + 0.2; yield this.say(b, ['That\u2019ll be the CUSHIONS.', 'proud']) + 0.2 } this.go = true; let left = d; yield dt => { left -= this.v * dt; return left <= 0 || (this.dir1 < 0 ? this.s <= 0.01 : this.s >= this.path.len - 0.01) }; this.go = false; yield 0.5 }
@@ -287,6 +287,8 @@ export class Neighbours {
     add('hedge', new Hedge(this, [w.hedgea, w.hedgeb], [-41.35, -13.6, 1.5], [-41.6, -12.5, 2.4]))
     this.L.crowd.laid.add(t => { for (const s of this.stages) if (s.on) for (const p of s.props) t.put(p.what, p.m) }); return this
   }
+  /** there's a race on. Mind out */ away = false
+  clear(away: boolean) { this.away = away; if (away) for (const s of this.stages) s.show(false) }
   movers() { const p = this.by.pup as Pup | undefined; return p?.on ? [p.movers()] : [] }
-  update(dt: number, c: Ctx) { const eye = this.G.rig.cam.position, shut = this.L.shutIn || !!this.G.karts?.race; for (const s of this.stages) { s.show(!shut && eye.distanceTo(s.at()) < s.far); if (s.on) s.update(dt, c) } }
+  update(dt: number, c: Ctx) { const eye = this.G.rig.cam.position, shut = this.L.shutIn || this.away || !!this.G.karts?.race; for (const s of this.stages) { s.show(!shut && eye.distanceTo(s.at()) < s.far); if (s.on) s.update(dt, c) } }
 }

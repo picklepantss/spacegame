@@ -111,6 +111,8 @@ export class Sound {
   pluck(p?: THREE.Vector3, f = 392) { this.tone(f, f * 0.995, 0.9, 'triangle', 0.16, p); this.tone(f * 2.01, f * 2, 0.4, 'sine', 0.05, p); this.tone(f * 3.02, f * 3, 0.16, 'square', 0.012, p); this.puff(2600, 3, 0.03, 0.5, p) }
   /** one note of a squeezebox, and maybe the oompah under it */
   reed(f: number, bass: number, p: THREE.Vector3, v = 1) { if (v <= 0.01) return; this.tone(f, f, 0.30, 'sawtooth', 0.016 * v, p, 0, 0.03); this.tone(f * 1.006, f * 1.006, 0.30, 'square', 0.008 * v, p, 0, 0.03); if (bass) this.tone(bass, bass, 0.22, 'sawtooth', 0.020 * v, p, 0, 0.02) }
+  /** a small glass bell, or a flower that thinks it's one */
+  tinkle(f: number, p: THREE.Vector3, v = 0.1) { this.tone(f, f * 0.999, 1.1, 'sine', v, p); this.tone(f * 2.76, f * 2.74, 0.34, 'sine', v * 0.32, p); this.tone(f * 5.4, f * 5.3, 0.10, 'sine', v * 0.12, p) }
   boing(p?: THREE.Vector3) { this.tone(150, 420, 0.22, 'sine', 0.2, p); this.tone(420, 240, 0.15, 'sine', 0.12, p, 0.2) }
   squelch(p?: THREE.Vector3) { this.puff(700, 4, 0.16, 1.2, p); this.tone(260, 90, 0.16, 'triangle', 0.13, p) }
   bounce(p: THREE.Vector3) { this.tone(190, 80, 0.12, 'triangle', 0.22, p) }
