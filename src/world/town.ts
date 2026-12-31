@@ -4,7 +4,8 @@ import { choose, damp, rnd } from '../core/math'
 import { cuttable } from '../render/cutaway'
 import { toon } from '../render/materials'
 import { Air } from '../render/air'
-import { look, setLook } from '../render/look'
+import { look, owners, setLook } from '../render/look'
+import { COATS, tinAt } from './paints'
 import { paintTexture, strokeTexture, U } from '../render/shared'
 import { Collide } from './collide'
 import { Plants } from './plants'
@@ -35,8 +36,8 @@ export class Town {
   facing(n: string) { const y = this.yaw(n); return new THREE.Vector3(Math.sin(y), 0, Math.cos(y)) }
   /** files: <id>.json, <id>.glb, and the light and height maps */
   async load(id: string, ground = id + '_ground.png', height = id + '_height.png') {
-    this.data = JSON.parse(new TextDecoder().decode(await track(bytes(id + '.json')))); const tex = track(new THREE.TextureLoader().loadAsync(BASE + ground)); this.col = new Collide(this.data.cols, this.data.rect, [this.data.dome, ...(this.data.domes ?? [])]); await track(this.col.heights(BASE + height))
-    this.air = await track(Air.load(id)).catch(() => null); const s = await track(loadGLB(id + '.glb')); this.g.add(s); if (this.data.plants) { const seeds = s.children.filter(o => /^plant_\d/.test(o.name)); for (const o of seeds) s.remove(o); this.plants = new Plants(seeds, this.data.plants); this.g.add(this.plants.g) } this.nodes = dress(s, 'world', { ground: n => n.startsWith('ground'), hull: n => !n.startsWith('ground') && !/glass|windows|bubbles|spill|pools/.test(n) })
+    if (id === 'town') owners(COATS, tinAt); this.data = JSON.parse(new TextDecoder().decode(await track(bytes(id + '.json')))); const tex = track(new THREE.TextureLoader().loadAsync(BASE + ground)); this.col = new Collide(this.data.cols, this.data.rect, [this.data.dome, ...(this.data.domes ?? [])]); await track(this.col.heights(BASE + height))
+    this.air = await track(Air.load(id)).catch(() => null); const s = await track(loadGLB(id + '.glb')); this.g.add(s); if (this.data.plants) { const seeds = s.children.filter(o => /^plant_\d/.test(o.name)); for (const o of seeds) s.remove(o); this.plants = new Plants(seeds, this.data.plants); this.g.add(this.plants.g) } this.nodes = dress(s, 'world', { owned: id === 'town', ground: n => n.startsWith('ground'), hull: n => !n.startsWith('ground') && !/glass|windows|bubbles|spill|pools/.test(n) })
     const t = (this.light = await tex); t.colorSpace = THREE.NoColorSpace; t.flipY = false; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.needsUpdate = true; U.uPaint.value ??= paintTexture(); U.uStroke.value ??= strokeTexture()
     for (const [k, o] of this.nodes) { if (o.userData.yaw !== undefined) o.rotation.y = o.userData.yaw; if (/^(town|ground|dome|bubbles|room)/.test(k)) { o.updateMatrixWorld(); o.matrixAutoUpdate = false; o.traverse(c => { c.matrixAutoUpdate = false }) } }
     this.windows(); this.glass(); this.panes(); { const m = this.nodes.get('spill') as THREE.Mesh | undefined; if (m) this.sheer.add(spill(m, this.state)); const p = this.nodes.get('pools') as THREE.Mesh | undefined; if (p) this.sheer.add(pools(p)) } this.makeHalos(); this.doors(); this.fit(); { const see = this.sheer; see.add(this.clear); for (const n of ['windows', 'waters', 'panes']) { const m = this.nodes.get(n) as THREE.Mesh | undefined; if (m) see.add(m.material as THREE.ShaderMaterial) } for (const [k, o] of this.nodes) if (/glass$/.test(k)) see.add((o as THREE.Mesh).material as THREE.ShaderMaterial); if (this.gel) see.add(this.gel.material as THREE.ShaderMaterial); see.add(this.halos.material as THREE.ShaderMaterial); for (const m of see) cuttable(m, false) }

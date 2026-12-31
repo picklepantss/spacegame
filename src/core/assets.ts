@@ -27,7 +27,7 @@ export function inked(g: THREE.BufferGeometry): THREE.BufferGeometry {
 /** what never moves. Everything else can be, and is drawn as if it might */
 const STILL = /^(town|ground|dome|room|flats|arc|hab)/
 /** Swap loaded materials for the toon set and add hull + crease lines. Returns every node by name. */
-export function dress(root: THREE.Object3D, kind: 'world' | 'actor' = 'world', o: { ground?: (n: string) => boolean; hull?: (n: string) => boolean; unique?: boolean } = {}) {
+export function dress(root: THREE.Object3D, kind: 'world' | 'actor' = 'world', o: { ground?: (n: string) => boolean; hull?: (n: string) => boolean; unique?: boolean; /** is it somebody's? */ owned?: boolean } = {}) {
   const nodes = new Map<string, THREE.Object3D>(), list: THREE.Object3D[] = []; root.traverse(n => list.push(n))
   for (const n of list) {
     if (n.name) nodes.set(n.name, n)
@@ -38,7 +38,7 @@ export function dress(root: THREE.Object3D, kind: 'world' | 'actor' = 'world', o
     }
     const m = n as THREE.SkinnedMesh; if (!m.isMesh || n.name === 'mouth') continue
     m.material = toon(kind === 'actor' ? 'actor' : o.ground?.(n.name) ? 'ground' : STILL.test(n.name) ? 'world' : 'prop', { unique: o.unique })
-    if (kind === 'world') stockUp(m.geometry, !/^(windows|panes|spill|pools|bubbles|waters)|glass$/.test(n.name))
+    if (kind === 'world') stockUp(m.geometry, !/^(windows|panes|spill|pools|bubbles|waters)|glass$/.test(n.name), o.owned ? (m.updateWorldMatrix(true, false), m.matrixWorld) : undefined)
     if (o.hull && !o.hull(n.name)) continue
     const mu = (m.material as THREE.ShaderMaterial).uniforms, hm = kind === 'actor' ? actorHull({ uMouldC: mu.uMouldC as any, uMouldV: mu.uMouldV as any }) : STILL.test(n.name) ? hullMat : hullProp, hg = inked(m.geometry), h: THREE.Mesh = m.isSkinnedMesh ? new THREE.SkinnedMesh(hg, hm) : new THREE.Mesh(hg, hm)
     if (m.isSkinnedMesh) (h as unknown as THREE.SkinnedMesh).bind(m.skeleton, m.bindMatrix)

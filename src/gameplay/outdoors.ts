@@ -13,7 +13,7 @@ import type { Extra } from '../render/crowd'
 import { cast, dressed, KID, Part } from './folk'
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
-type Says = [string, Emotion?, Gesture?]
+export type Says = [string, Emotion?, Gesture?]
 
 /** what they look like when they go out */
 const OUT: Record<string, Part> = {
@@ -27,7 +27,7 @@ const OUT: Record<string, Part> = {
 }
 
 /** somebody in the street, with something to say if anybody's near enough to hear */
-class Voices {
+export class Voices {
   constructor(public G: Game, public L: Perigee) {}
   /** how well he'd hear it, 0..1 */ near(p: THREE.Vector3, r = 13) { return this.G.mode === 'play' && !this.L.shutIn ? clamp(1.3 - this.G.player.pos.distanceTo(p) / r, 0, 1) : 0 }
   say(g: Guest, [s, e, act]: Says, r = 13) {
@@ -37,7 +37,7 @@ class Voices {
   sound(what: string, p: THREE.Vector3) { if (this.G.mode !== 'title' && this.near(p, 16) > 0) this.G.sound.act(what, p) }
 }
 /** somewhere, as seen from their own chest */
-const toChest = (g: Guest, p: THREE.Vector3) => { const c = g.e.bones.chest; c.updateWorldMatrix(true, false); return c.worldToLocal(p) }
+export const toChest = (g: Guest, p: THREE.Vector3) => { const c = g.e.bones.chest; c.updateWorldMatrix(true, false); return c.worldToLocal(p) }
 
 // ---------------------------------------------------------------- It
 type Mode = 'stand' | 'flee' | 'chase' | 'count'
@@ -164,12 +164,12 @@ class Nosy {
 }
 
 // ---------------------------------------------------------------- the shopping
-class Stroll extends Walker<Extra> {
+export class Stroll extends Walker<Extra> {
   constructor(card: Card, public g: Guest, r: number, h: number) { super(card, g.e, r, h) }
   /** the crowd moves their arms and legs. This only moves them */
   update(c: Ctx) { this.near = flat(c.player, this.pos); this.live(c); this.a.speed = this.v < 0.05 ? 0 : this.v / this.a.size; this.sync() }
 }
-const CARD = (id: string): Card => ({ id, name: '', colour: '#e8c25a', voice: 220, face: [0, 1] })
+export const CARD = (id: string): Card => ({ id, name: '', colour: '#e8c25a', voice: 220, face: [0, 1] })
 /** two arms for the shopping, two for the other shopping, and none left over for the child */
 class Errand {
   walk: Stroll; private at = 0; private v = 0; private lag = 1.3; private look = rnd(6, 12); private gaze: THREE.Vector3 | null = null; private p = V(); private yaw = 0; private called = false; private full = true; private side = 1

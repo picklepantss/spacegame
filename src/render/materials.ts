@@ -3,8 +3,8 @@ import { FACE_V, Moulds, moulds } from '../acting/mouth'
 import { cuttable } from './cutaway'
 import { LIGHT_F, LINE_V, PARS_V, THIN_F, U } from './shared'
 
-/** world: stays put. prop: can be moved, opened or picked up. plant: grows */
-type Kind = 'world' | 'ground' | 'actor' | 'prop' | 'plant'
+/** world: stays put. prop: can be moved, opened or picked up. plant: grows. bed: grows low down, in company, and is meant to be looked past: one soft mass, not four hundred leaves */
+type Kind = 'world' | 'ground' | 'actor' | 'prop' | 'plant' | 'bed'
 const VERT = /* glsl */`
   attribute vec4 color; attribute vec4 _fx;
   varying vec3 vC; varying float vAO; varying vec3 vN; varying vec3 vW; varying vec4 vFx;
@@ -44,6 +44,9 @@ const FRAG = /* glsl */`
       thin();
     #endif
     vec3 N = normalize(vN); if (!gl_FrontFacing) N = -N;
+    #ifdef BED
+      N = normalize(mix(N, vec3(0.0, 1.0, 0.0), 0.62));
+    #endif
     vec3 V = normalize(cameraPosition - vW); float nl = dot(N, uKey); vec3 base = vC * mix(uTint, vec3(1.0), step(0.5, vFx.z));
     #ifndef ACTOR
       vec3 a = abs(N); vec2 q = a.y > max(a.x, a.z) ? vW.xz : a.x > a.z ? vW.zy : vW.xy;
@@ -69,6 +72,9 @@ const FRAG = /* glsl */`
           occ *= mix(1.0, t.g, u);
         #endif
         c = placeWay(base, N, vW, o, occ, sh, wet, floor(vFx.x * 31.875 + 0.5)); } else c = placeLit(base, N, vW, o, k, sh, wet);
+        #ifdef BED
+          c *= 0.80;
+        #endif
         #ifdef PROP
           if (uCel > 0.5) c = bodyLit(base, N, vW, vAO);
         #endif
@@ -155,7 +161,11 @@ export const hullMat = new THREE.ShaderMaterial({
       float t = inkPx(d) * d * uInk.z * _fx.w * 2.0 * uHull * pen(P, n, d);
       mv.xyz += n * t; mv.z -= t * 0.4;
       #ifndef ACTOR
+        #ifdef BED
+        vInk = mix(vec3(0.050, 0.040, 0.070), color.rgb * color.rgb * 0.42, 0.9);
+        #else
         vInk = uMine * uCel > 0.5 ? vec3(0.050, 0.040, 0.070) : lineIn(w.xyz, color.rgb, d);
+        #endif
       #else
         vInk = inked(uPenP, color.rgb);
       #endif
@@ -171,7 +181,9 @@ export const hullMat = new THREE.ShaderMaterial({
 })
 const HULL_F = hullMat.fragmentShader
 /** round things that can move */
-export const hullProp = new THREE.ShaderMaterial({ name: 'hull-prop', side: THREE.BackSide, uniforms: { ...U, uHull: { value: 1 }, uMine: { value: 1 } }, vertexShader: hullMat.vertexShader, fragmentShader: HULL_F }); cuttable(hullMat, false); cuttable(hullProp, false)
+export const hullProp = new THREE.ShaderMaterial({ name: 'hull-prop', side: THREE.BackSide, uniforms: { ...U, uHull: { value: 1 }, uMine: { value: 1 } }, vertexShader: hullMat.vertexShader, fragmentShader: HULL_F }); cuttable(hullMat, false);
+/** and for a flower bed: a thinner pen, dipped in something green */
+export const hullBed = new THREE.ShaderMaterial({ name: 'hull-bed', side: THREE.BackSide, defines: { BED: 1 }, uniforms: { ...U, uHull: { value: 0.55 }, uMine: { value: 0 } }, vertexShader: hullMat.vertexShader, fragmentShader: HULL_F }); cuttable(hullBed, false); cuttable(hullProp, false)
 /** each person has their own, because the outline has to follow their cheeks */
 export const actorHull = (m: Moulds) => new THREE.ShaderMaterial({ name: 'hull-actor', side: THREE.BackSide, defines: { ACTOR: 1 }, uniforms: { ...U, uHull: { value: 1.12 }, ...m }, vertexShader: hullMat.vertexShader, fragmentShader: HULL_F })
 

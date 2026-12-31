@@ -45,10 +45,47 @@ def pea():
 def boot():
     """the other one"""
     return up([lathe([(.050, .05), (.049, .10), (.047, .21), (.057, .235), (.057, .255), (.044, .255)], 'mustard', 12, smooth=60, ink=70, caps=(False, True)), gball(1, 'mustard', 12, 8, sq=(.055, .095, .055)).move(0, -.040, .050), box(.082, .160, .026, 'ink', .009, hull=.4).move(0, -.042, 0)], z=-.20)
+# ------------------------------------------------------------------ for people with something on. These stand on the ground, or on a chest
+def sofa():
+    """seats two. It has been to number four, number two, and number four"""
+    c, d = 'coral', 'coraldk'; q = [bevel(box(1.75, .80, .30, c), .07).move(0, 0, .16), bevel(box(1.75, .26, .74, c), .09).move(0, .32, .20)]
+    for s in (-1, 1): q += [bevel(box(.26, .82, .50, c), .09).move(s*.86, 0, .16), bevel(box(.70, .60, .17, d), .06).move(s*.37, -.08, .42), bevel(box(.66, .16, .40, d), .06).rot('x', -10).move(s*.37, .16, .52)]
+    return q+[cyl(.035, .17, 'wood', 7).move(x, y, 0) for x in (-.80, .80) for y in (-.30, .32)]+[gball(1, 'mustard', 12, 8, sq=(.17, .08, .17)).rot('y', 20).move(-.48, .02, .74)]
+def ladder():
+    """three metres of it. The top's at z=3"""
+    return [bar(s*.24, 0, s*.17, 3.0, -.03, .03, .055, 'mustard') for s in (-1, 1)]+[cyl(.018, .46-.0467*i*.6, 'chrome', 6).rot('y', 90).move(-(.23-.014*i), 0, .28+.3*i) for i in range(9)]
+def hopper():
+    """it's got a face. It doesn't like what happens next"""
+    f = lambda q: q.set(line=0); q = [lathe([(.02, 0), (.20, .03), (.32, .16), (.35, .32), (.30, .49), (.16, .60), (.02, .63)], 'petal2', 20, smooth=80, ink=180, caps=(True, True))]
+    for s in (-1, 1): q += [tube([(s*.09, 0, .57), (s*.13, .01, .70), (s*.19, .02, .80)], .032, 'petal2', 8, smooth=80, ink=180), gball(.045, 'coraldk', 8, 6).move(s*.195, .02, .81), f(gball(1, 'white', 10, 8, sq=(.065, .03, .085), hull=.4)).move(s*.105, -.305, .40), f(gball(.028, 'ink', 8, 6, hull=0)).move(s*.095, -.332, .39)]
+    return q+[f(tube([(-.10, -.318, .22), (0, -.336, .195), (.10, -.318, .22)], .012, 'ink', 5, hull=0))]
+def pup():
+    """a small one. It floats. Nobody's quite sure which end it thinks with"""
+    f = lambda q: q.set(line=0); q = [gball(1, 'petal', 18, 12, sq=(.17, .25, .165)), gball(1, 'petallt', 12, 8, sq=(.115, .10, .085)).move(0, -.215, -.045), f(gball(.040, 'ink', 9, 7)).move(0, -.315, -.015), tube([(0, .23, .05), (.02, .31, .14), (-.01, .36, .22)], .022, 'petal', 7, smooth=80, ink=180), gball(.042, 'petallt', 8, 6).move(-.01, .365, .24), torus(.150, .020, 'mustard', 16, 6).rot('x', 90).move(0, -.125, -.01), gball(.030, 'yellow', 8, 6).move(0, -.13, -.185)]
+    for s in (-1, 1): q += [f(gball(.052, 'white', 10, 8, hull=.4)).move(s*.072, -.215, .078), f(gball(.026, 'ink', 8, 6, hull=0)).move(s*.070, -.256, .084), gball(1, 'petallt', 10, 7, sq=(.030, .060, .115)).rot('y', s*24).move(s*.175, -.07, .005), gball(1, 'petallt', 8, 6, sq=(.045, .075, .020)).rot('y', s*-14).move(s*.17, .10, -.10)]
+    return q
+def deckchair():
+    """for lying about in under a lamp"""
+    q = [sweep(np.array([(0, -.62, .22), (0, -.30, .20), (0, .02, .26), (0, .34, .56), (0, .60, .92)]), np.array([(-.27, -.012), (.27, -.012), (.27, .012), (-.27, .012)]), 'petal2', smooth=60, ink=40)]
+    for s in (-1, 1): q += [tube([(s*.30, -.70, .24), (s*.30, -.28, .22), (s*.30, .02, .27), (s*.30, .36, .57), (s*.30, .66, 1.00)], .024, 'wood', 6), tube([(s*.30, -.62, 0), (s*.30, .30, .54)], .022, 'wood', 6), tube([(s*.30, .56, 0), (s*.30, -.30, .24)], .022, 'wood', 6)]
+    return q+[cyl(.022, .60, 'wood', 6).rot('y', 90).move(-.30, y, z) for y, z in ((-.70, .24), (.66, 1.0), (-.62, .02), (.56, .02))]
+def roller():
+    """a long way up, for somebody not very tall. The wet end's at z=-1.35"""
+    return [tube([(0, 0, .42), (0, 0, -1.10)], .015, 'wood', 6, ink=180), tube([(0, 0, -1.10), (.15, 0, -1.16), (.15, 0, -1.30), (.12, 0, -1.33)], .010, 'chrome', 5), cyl(.055, .25, 'petal3', 12, smooth=30, ink=60).rot('y', 90).move(-.13, 0, -1.33)]
+def tin(): return [cyl(.13, .24, 'chrome', 14, bev=.008, smooth=30, ink=50), cyl(.115, .006, 'petal3', 14, hull=0).move(0, 0, .238), tube(bez([(-.13, 0, .20), (-.12, -.06, .05), (.12, -.06, .05), (.13, 0, .20)], 7), .007, 'chromedk', 5), gball(1, 'petal3', 8, 6, sq=(.035, .012, .075), hull=.5).move(.05, -.128, .17)]
+def squeeze():
+    """squeezebox, right-hand end. The left one's the same; the middle's bellows"""
+    return [bevel(box(.075, .20, .34, 'red'), .02).move(0, 0, -.17), *[box(.012, .03, .030, 'white', hull=.5).move(-.040, -.075, -.13+.038*i).set(line=.6) for i in range(7)], *[box(.078, .012, .02, 'mustard', hull=0).move(0, -.10, z) for z in (-.14, .12)]]
+def pleat(): return [front(crect(-.145, .145, -.09, .09, .02), -.010, .010, 'petal3', ink=30).rot('z', 90)]
+def hatful(): return [lathe([(.10, 0), (.12, .02), (.125, .10), (.21, .115), (.215, .125), (.12, .12), (.105, .04)], 'shoenavy', 16, smooth=40, ink=60, caps=(True, True)), *[cyl(.022, .006, 'yellow', 8).rot('x', a).move(x, y, .055) for x, y, a in ((.03, .02, 20), (-.04, .01, -15), (.0, -.04, 10), (.06, -.03, 30))]]
+def bulb(): return [gball(1, 'lampglow', 14, 10, sq=(.095, .095, .115), glow=1).move(0, 0, .13), cyl(.042, .07, 'chrome', 9, bev=.006).move(0, 0, -.03)]
+def swatch(c): return lambda: [front(np.array([(-.19, -.16), (-.06, -.18), (.08, -.165), (.20, -.17), (.19, .02), (.205, .15), (.05, .17), (-.10, .16), (-.20, .17), (-.185, 0)]), -.006, .0, c, hull=.3)]
+def radio(): return [bevel(box(.42, .15, .25, 'aqua'), .035), *[cyl(.075, .01, 'ink', 14, hull=.5).rot('x', 90).move(s*.12, -.080, .12) for s in (-1, 1)], *[cyl(.035, .014, 'mustard', 10, hull=0).rot('x', 90).move(s*.12, -.088, .12) for s in (-1, 1)], tube(bez([(-.15, 0, .24), (-.13, 0, .35), (.13, 0, .35), (.15, 0, .24)], 7), .013, 'chrome', 6), tube([(.17, .04, .25), (.27, .05, .60)], .006, 'chrome', 5), gball(.014, 'red', 6, 5).move(.27, .05, .61)]
 ALL = dict(bins=bins, mug=mug, glass=glass, fork=fork, slice=slice_, paper=paper, book=book, ladle=ladle, phone=phone, game=game, knit=knit, menu=menu, tray=tray, drinks=drinks, balloon=balloon, can=can, bag=bag, box=box_)
 from dishes import DISHES
 ALL.update(DISHES)
 ALL.update(pea=pea, boot=boot)
+ALL.update(sofa=sofa, ladder=ladder, hopper=hopper, pup=pup, deckchair=deckchair, roller=roller, tin=tin, squeeze=squeeze, pleat=pleat, hatful=hatful, bulb=bulb, radio=radio, **{f'swatch{i}': swatch(c) for i, c in enumerate(('bone', 'paper', 'cream' if 'cream' in IDX else 'white', 'bone', 'petal2'))})
 if __name__ == '__main__':
     G = GLB()
     for n, f in ALL.items():
